@@ -1,0 +1,1657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KrishiSense - Farmer Performance &amp; History Dashboard</title>
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0a3d24">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="KrishiSense">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}?v=4">
+    <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}?v=4">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/voice-assistant.css', v='20261028_1') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+    <style>
+        :root {
+            --primary: #0a3d24;
+            --primary-light: #15803d;
+            --primary-dark: #062a18;
+            --emerald-500: #10b981;
+            --emerald-600: #059669;
+            --gold: #f59e0b;
+            --gold-light: #fbbf24;
+            --gold-gradient: linear-gradient(135deg, #f59e0b, #d97706);
+            --emerald-gradient: linear-gradient(135deg, #10b981, #059669);
+            --dark-forest: linear-gradient(135deg, #0a3d24, #14532d);
+            --light-green: #f0fdf4;
+            --light-green-dark: #dcfce7;
+            --dark: #0f172a;
+            --dark-soft: #334155;
+            --text-muted: #64748b;
+            --surface-card: #ffffff;
+            --surface-border: #e2e8f0;
+            --shadow-subtle: 0 4px 12px rgba(0, 0, 0, 0.04);
+            --shadow-premium: 0 10px 25px -5px rgba(10, 61, 36, 0.08), 0 8px 10px -6px rgba(10, 61, 36, 0.04);
+            --shadow-hover: 0 20px 35px -5px rgba(10, 61, 36, 0.12), 0 10px 10px -5px rgba(10, 61, 36, 0.05);
+            --radius-premium: 20px;
+            --radius-card: 14px;
+            --transition: all 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background:
+                radial-gradient(1000px circle at 10% 10%, rgba(16, 185, 129, 0.07), transparent 60%),
+                radial-gradient(800px circle at 90% 80%, rgba(245, 158, 11, 0.06), transparent 50%),
+                linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+            background-attachment: fixed;
+            color: var(--dark);
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        /* Topbar Header */
+        .topbar-dashboard {
+            background: #0a3d24;
+            border-bottom: 3px solid var(--gold);
+            padding: 12px 0;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+        }
+
+        .topbar-inner {
+            max-width: 1240px;
+            margin: 0 auto;
+            padding: 0 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .topbar-left { display: flex; align-items: center; gap: 12px; }
+        .topbar-left .brand-logo-img {
+            width: 42px; height: 42px; border-radius: 50%;
+            background: #ffffff; padding: 2px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+            object-fit: contain;
+            border: 2px solid var(--gold);
+        }
+        .topbar-left .logo-text {
+            font-weight: 800; font-size: 1.45rem;
+            color: #ffffff; letter-spacing: -0.5px;
+        }
+        .topbar-left .logo-text .gold { color: var(--gold); }
+        .topbar-left .logo-sub {
+            font-size: 0.72rem; color: #cbd5e1;
+            letter-spacing: 0.05em; text-transform: uppercase;
+            padding-left: 10px; border-left: 1px solid rgba(255,255,255,0.2);
+            font-weight: 600;
+        }
+
+        .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+        .lang-toggle {
+            display: flex; background: rgba(255, 255, 255, 0.12);
+            border-radius: 30px; padding: 2px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .lang-btn {
+            background: transparent; border: none; color: #cbd5e1;
+            font-size: 0.72rem; font-weight: 700; padding: 4px 10px;
+            border-radius: 20px; cursor: pointer; transition: all 0.2s ease;
+        }
+        .lang-btn.active {
+            background: var(--gold); color: #0f172a;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+        }
+
+        .btn-nav {
+            background: transparent; color: #cbd5e1;
+            padding: 6px 14px; border-radius: 50px;
+            border: 1px solid rgba(255,255,255,0.18);
+            text-decoration: none; font-size: 0.76rem;
+            font-weight: 600; transition: var(--transition);
+            display: inline-flex; align-items: center; gap: 6px;
+        }
+        .btn-nav:hover {
+            background: rgba(255,255,255,0.1);
+            border-color: var(--gold); color: #ffffff;
+        }
+        .btn-nav.active {
+            background: rgba(16, 185, 129, 0.25);
+            border-color: #10b981; color: #ffffff;
+            box-shadow: 0 0 12px rgba(16, 185, 129, 0.3);
+        }
+
+        .btn-logout {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.35);
+            color: #fca5a5; padding: 6px 14px;
+            border-radius: 50px; font-size: 0.76rem;
+            font-weight: 600; text-decoration: none;
+            transition: var(--transition);
+        }
+        .btn-logout:hover { background: #dc2626; color: #fff; border-color: #dc2626; }
+
+        /* Main Container */
+        .container {
+            max-width: 1240px; margin: 0 auto;
+            padding: 28px 24px 60px;
+        }
+
+        /* Hero Banner */
+        .farmer-hero {
+            background: var(--dark-forest);
+            border-radius: var(--radius-premium);
+            padding: 32px 36px; color: #ffffff;
+            position: relative; overflow: hidden;
+            box-shadow: 0 12px 30px rgba(10, 61, 36, 0.25);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            margin-bottom: 28px;
+            display: flex; justify-content: space-between; align-items: center;
+            flex-wrap: wrap; gap: 24px;
+        }
+        .farmer-hero::before {
+            content: ''; position: absolute; top: -60px; right: -60px;
+            width: 260px; height: 260px; border-radius: 50%;
+            background: radial-gradient(circle, rgba(245, 158, 11, 0.25), transparent 70%);
+            pointer-events: none;
+        }
+        .hero-left { display: flex; align-items: center; gap: 20px; z-index: 1; }
+        .farmer-avatar-lg {
+            width: 84px; height: 84px; border-radius: 50%;
+            border: 3px solid var(--gold); object-fit: cover;
+            background: #ffffff; box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+        }
+        .hero-title { font-size: 1.85rem; font-weight: 900; letter-spacing: -0.5px; margin-bottom: 4px; }
+        .hero-title .gold { color: var(--gold-light); }
+        .hero-sub { color: #cbd5e1; font-size: 0.95rem; max-width: 580px; }
+        .hero-badges { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+        .hero-chip {
+            background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 4px 12px; border-radius: 20px; font-size: 0.75rem; font-weight: 600;
+            display: inline-flex; align-items: center; gap: 6px;
+        }
+        .hero-right { z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+        .quick-nav-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+        .quick-pill {
+            background: rgba(255, 255, 255, 0.14); color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.25); text-decoration: none;
+            padding: 8px 14px; border-radius: 10px; font-size: 0.8rem; font-weight: 700;
+            display: inline-flex; align-items: center; gap: 6px; transition: var(--transition);
+        }
+        .quick-pill:hover { background: #ffffff; color: var(--primary-dark); transform: translateY(-2px); }
+
+        /* Score & Overview Grid */
+        .overview-grid {
+            display: grid; grid-template-columns: 340px 1fr;
+            gap: 24px; margin-bottom: 28px;
+        }
+        @media (max-width: 992px) {
+            .overview-grid { grid-template-columns: 1fr; }
+        }
+
+        /* Smart Score Card */
+        .smart-score-card {
+            background: #ffffff; border-radius: var(--radius-premium);
+            padding: 28px; border: 1px solid var(--surface-border);
+            box-shadow: var(--shadow-premium); text-align: center;
+            display: flex; flex-direction: column; justify-content: space-between;
+        }
+        .score-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .score-title { font-size: 0.85rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+        .score-gauge-wrap { position: relative; width: 170px; height: 170px; margin: 10px auto; }
+        .score-svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+        .score-circle-bg { fill: none; stroke: #e2e8f0; stroke-width: 12; }
+        .score-circle-val {
+            fill: none; stroke: url(#scoreGrad); stroke-width: 12;
+            stroke-linecap: round; stroke-dasharray: 440; stroke-dashoffset: 80;
+            transition: stroke-dashoffset 1s ease;
+        }
+        .score-text-center {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            display: flex; flex-direction: column; align-items: center;
+        }
+        .score-number { font-size: 2.8rem; font-weight: 900; line-height: 1; color: var(--primary-dark); }
+        .score-max { font-size: 0.8rem; color: var(--text-muted); font-weight: 700; }
+        .score-badge {
+            background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;
+            padding: 6px 16px; border-radius: 30px; font-size: 0.82rem; font-weight: 800;
+            display: inline-block; margin-top: 10px;
+        }
+        .score-desc { font-size: 0.85rem; color: var(--dark-soft); margin-top: 12px; line-height: 1.5; }
+
+        /* Performance 4-Card Grid */
+        .cards-4-grid {
+            display: grid; grid-template-columns: repeat(2, 1fr);
+            gap: 18px;
+        }
+        @media (max-width: 640px) {
+            .cards-4-grid { grid-template-columns: 1fr; }
+        }
+        .perf-card {
+            background: #ffffff; border-radius: var(--radius-card);
+            padding: 22px; border: 1px solid var(--surface-border);
+            box-shadow: var(--shadow-subtle); transition: var(--transition);
+            display: flex; flex-direction: column; justify-content: space-between;
+        }
+        .perf-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-hover); border-color: #cbd5e1; }
+        .perf-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+        .perf-icon-wrap {
+            width: 44px; height: 44px; border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.25rem;
+        }
+        .icon-price { background: #fef3c7; color: #d97706; }
+        .icon-crop { background: #dcfce7; color: #15803d; }
+        .icon-leaf { background: #ccfbf1; color: #0d9488; }
+        .icon-sensor { background: #e0f2fe; color: #0284c7; }
+
+        .perf-label { font-size: 0.75rem; text-transform: uppercase; font-weight: 800; color: var(--text-muted); letter-spacing: 0.05em; }
+        .perf-val { font-size: 1.9rem; font-weight: 900; color: var(--dark); line-height: 1.2; margin-top: 2px; }
+        .perf-sub { font-size: 0.82rem; color: var(--dark-soft); margin-top: 8px; line-height: 1.4; }
+        .perf-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+        .tag-pill {
+            font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 6px;
+        }
+        .tag-sell { background: #dcfce7; color: #166534; }
+        .tag-store { background: #fef3c7; color: #854d0e; }
+        .tag-wait { background: #fee2e2; color: #991b1b; }
+        .tag-neutral { background: #f1f5f9; color: #475569; }
+
+        /* Charts Row */
+        .charts-row {
+            display: grid; grid-template-columns: 1fr 1fr;
+            gap: 24px; margin-bottom: 32px;
+        }
+        @media (max-width: 860px) {
+            .charts-row { grid-template-columns: 1fr; }
+        }
+        .chart-box {
+            background: #ffffff; border-radius: var(--radius-premium);
+            padding: 24px; border: 1px solid var(--surface-border);
+            box-shadow: var(--shadow-premium);
+        }
+        .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+        .chart-title { font-size: 1rem; font-weight: 800; color: var(--primary-dark); display: flex; align-items: center; gap: 8px; }
+        .chart-canvas-wrap { position: relative; height: 230px; width: 100%; }
+
+        /* History Section */
+        .history-section {
+            background: #ffffff; border-radius: var(--radius-premium);
+            padding: 30px; border: 1px solid var(--surface-border);
+            box-shadow: var(--shadow-premium);
+        }
+        .history-topbar {
+            display: flex; justify-content: space-between; align-items: center;
+            flex-wrap: wrap; gap: 16px; margin-bottom: 20px;
+            padding-bottom: 18px; border-bottom: 1px solid #f1f5f9;
+        }
+        .history-title-group h2 {
+            font-size: 1.45rem; font-weight: 900; color: var(--primary-dark);
+            display: flex; align-items: center; gap: 10px;
+        }
+        .history-title-group p { font-size: 0.88rem; color: var(--text-muted); margin-top: 3px; }
+
+        /* Filter Toolbar */
+        .filter-toolbar {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 12px; flex-wrap: wrap; margin-bottom: 18px;
+            background: #f8fafc; padding: 12px 16px; border-radius: 12px; border: 1px solid #e2e8f0;
+        }
+        .filter-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .filter-chip-btn {
+            background: #ffffff; border: 1px solid #cbd5e1; border-radius: 20px;
+            padding: 6px 14px; font-size: 0.78rem; font-weight: 700; color: var(--dark-soft);
+            cursor: pointer; transition: all 0.2s ease; display: inline-flex; align-items: center; gap: 6px;
+        }
+        .filter-chip-btn:hover { background: #f1f5f9; border-color: #94a3b8; }
+        .filter-chip-btn.active {
+            background: var(--primary); color: #ffffff; border-color: var(--primary);
+            box-shadow: 0 2px 8px rgba(10, 61, 36, 0.25);
+        }
+        .filter-count-badge {
+            background: #f1f5f9; color: #475569; font-size: 0.7rem; font-weight: 800;
+            padding: 1px 6px; border-radius: 10px;
+        }
+        .filter-chip-btn.active .filter-count-badge {
+            background: rgba(255, 255, 255, 0.25); color: #ffffff;
+        }
+
+        .filter-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .date-picker-wrap {
+            display: inline-flex; align-items: center; gap: 6px;
+            background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px;
+            padding: 5px 10px; font-size: 0.82rem; font-weight: 600;
+        }
+        .date-picker-wrap input {
+            border: none; outline: none; font-family: inherit; font-size: 0.82rem;
+            color: var(--dark); cursor: pointer;
+        }
+        .search-box {
+            display: inline-flex; align-items: center; gap: 8px;
+            background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px;
+            padding: 6px 12px; font-size: 0.82rem; min-width: 200px;
+        }
+        .search-box input {
+            border: none; outline: none; width: 100%; font-family: inherit;
+            font-size: 0.82rem; color: var(--dark);
+        }
+
+        .btn-reset-filters {
+            background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px;
+            padding: 6px 12px; font-size: 0.78rem; font-weight: 700; color: #475569;
+            cursor: pointer; transition: all 0.2s ease; display: inline-flex; align-items: center; gap: 4px;
+        }
+        .btn-reset-filters:hover { background: #e2e8f0; color: var(--dark); }
+
+        /* Available Dates Bar */
+        .available-dates-bar {
+            display: flex; gap: 8px; overflow-x: auto; padding: 6px 2px 14px;
+            margin-bottom: 20px; scrollbar-width: thin;
+        }
+        .date-pill-btn {
+            background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 10px;
+            padding: 7px 14px; font-size: 0.8rem; font-weight: 700; color: var(--dark-soft);
+            white-space: nowrap; cursor: pointer; transition: all 0.2s ease;
+            display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+        }
+        .date-pill-btn:hover { border-color: #cbd5e1; background: #f8fafc; }
+        .date-pill-btn.active {
+            background: var(--light-green); border-color: #10b981; color: #065f46;
+            box-shadow: 0 2px 8px rgba(16, 185, 129, 0.2);
+        }
+        .date-pill-count {
+            background: #f1f5f9; color: #475569; border-radius: 12px;
+            padding: 1px 6px; font-size: 0.7rem; font-weight: 800;
+        }
+        .date-pill-btn.active .date-pill-count { background: #10b981; color: #ffffff; }
+
+        /* Timeline History Items */
+        .timeline-group { margin-bottom: 24px; }
+        .timeline-date-header {
+            display: flex; align-items: center; gap: 10px;
+            font-size: 0.92rem; font-weight: 800; color: var(--primary-dark);
+            margin-bottom: 12px; padding-bottom: 6px; border-bottom: 2px dashed #e2e8f0;
+        }
+        .timeline-date-header i { color: var(--gold); }
+        .timeline-date-badge {
+            font-size: 0.72rem; font-weight: 700; background: #f1f5f9; color: #475569;
+            padding: 2px 8px; border-radius: 10px;
+        }
+
+        .history-card {
+            background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 12px;
+            padding: 16px 20px; margin-bottom: 10px; display: flex;
+            justify-content: space-between; align-items: center;
+            cursor: pointer; transition: all 0.2s ease; position: relative;
+        }
+        .history-card:hover {
+            border-color: #10b981; transform: translateX(4px);
+            box-shadow: 0 6px 18px rgba(10, 61, 36, 0.08); background: #fcfdfd;
+        }
+        .history-card-left { display: flex; align-items: center; gap: 16px; flex: 1; }
+        .history-card-icon {
+            width: 42px; height: 42px; border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.15rem; flex-shrink: 0;
+        }
+        .history-card-info h4 { font-size: 0.98rem; font-weight: 800; color: var(--dark); margin-bottom: 2px; }
+        .history-card-info p { font-size: 0.82rem; color: var(--text-muted); line-height: 1.4; }
+        .history-card-right { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+        .history-time { font-size: 0.78rem; font-weight: 600; color: #94a3b8; }
+        .click-hint { font-size: 0.72rem; font-weight: 700; color: #059669; display: flex; align-items: center; gap: 4px; }
+
+        /* Badges */
+        .badge-sell { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; padding: 4px 10px; border-radius: 20px; font-size: 0.74rem; font-weight: 800; }
+        .badge-store { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; padding: 4px 10px; border-radius: 20px; font-size: 0.74rem; font-weight: 800; }
+        .badge-wait { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; padding: 4px 10px; border-radius: 20px; font-size: 0.74rem; font-weight: 800; }
+        .badge-crop { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; padding: 4px 10px; border-radius: 20px; font-size: 0.74rem; font-weight: 800; }
+        .badge-healthy { background: #d1fae5; color: #047857; border: 1px solid #a7f3d0; padding: 4px 10px; border-radius: 20px; font-size: 0.74rem; font-weight: 800; }
+        .badge-diseased { background: #ffe4e6; color: #be123c; border: 1px solid #fecdd3; padding: 4px 10px; border-radius: 20px; font-size: 0.74rem; font-weight: 800; }
+        .badge-sensor { background: #f3e8ff; color: #7e22ce; border: 1px solid #e9d5ff; padding: 4px 10px; border-radius: 20px; font-size: 0.74rem; font-weight: 800; }
+        .badge-profile { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; padding: 4px 10px; border-radius: 20px; font-size: 0.74rem; font-weight: 800; }
+        .badge-neutral { background: #f1f5f9; color: #475569; padding: 4px 10px; border-radius: 20px; font-size: 0.74rem; font-weight: 800; }
+
+        /* Empty state */
+        .empty-history {
+            text-align: center; padding: 48px 20px; color: var(--text-muted);
+        }
+        .empty-history i { font-size: 3rem; color: #cbd5e1; margin-bottom: 12px; }
+        .empty-history h3 { font-size: 1.15rem; font-weight: 800; color: var(--dark-soft); margin-bottom: 6px; }
+
+        /* Detail Modal */
+        .detail-modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(4px);
+            display: none; align-items: center; justify-content: center;
+            z-index: 1000; padding: 20px; animation: fadeIn 0.2s ease;
+        }
+        .detail-modal-box {
+            background: #ffffff; width: 100%; max-width: 680px; max-height: 90vh;
+            border-radius: var(--radius-premium); box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            border: 1px solid var(--surface-border); display: flex; flex-direction: column;
+            overflow: hidden; animation: slideUp 0.25s ease;
+        }
+        .modal-header {
+            background: #0a3d24; color: #ffffff; padding: 20px 24px;
+            display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 3px solid var(--gold);
+        }
+        .modal-title-group h3 { font-size: 1.25rem; font-weight: 900; letter-spacing: -0.3px; }
+        .modal-title-group p { font-size: 0.8rem; color: #cbd5e1; margin-top: 2px; }
+        .modal-close-btn {
+            background: rgba(255, 255, 255, 0.15); border: none; color: #ffffff;
+            width: 32px; height: 32px; border-radius: 50%; font-size: 1rem;
+            cursor: pointer; transition: all 0.2s ease; display: flex; align-items: center; justify-content: center;
+        }
+        .modal-close-btn:hover { background: #dc2626; }
+
+        .modal-body { padding: 24px; overflow-y: auto; max-height: calc(90vh - 140px); }
+        .detail-card-section {
+            background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px;
+            padding: 18px 20px; margin-bottom: 18px;
+        }
+        .section-headline {
+            font-size: 0.8rem; font-weight: 800; text-transform: uppercase;
+            letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 12px;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .detail-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+        @media (max-width: 520px) { .detail-grid { grid-template-columns: 1fr; } }
+        .detail-item {
+            background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px;
+            padding: 10px 14px;
+        }
+        .detail-item .d-label { font-size: 0.72rem; text-transform: uppercase; font-weight: 700; color: #64748b; }
+        .detail-item .d-val { font-size: 1.05rem; font-weight: 800; color: var(--dark); margin-top: 2px; }
+
+        .decision-highlight-box {
+            background: linear-gradient(135deg, #f0fdf4, #dcfce7);
+            border: 1.5px solid #86efac; border-radius: 12px;
+            padding: 18px 20px; margin-bottom: 18px;
+        }
+        .decision-highlight-box.store-mode {
+            background: linear-gradient(135deg, #fffbeb, #fef3c7);
+            border-color: #fde68a;
+        }
+        .decision-highlight-box.wait-mode {
+            background: linear-gradient(135deg, #fef2f2, #fee2e2);
+            border-color: #fecaca;
+        }
+
+        .modal-footer {
+            padding: 16px 24px; background: #f8fafc; border-top: 1px solid #e2e8f0;
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+        }
+
+        .btn-modal-action {
+            padding: 9px 18px; border-radius: 10px; font-size: 0.85rem; font-weight: 700;
+            cursor: pointer; transition: all 0.2s ease; text-decoration: none; display: inline-flex;
+            align-items: center; gap: 6px; border: none;
+        }
+        .btn-launch { background: linear-gradient(135deg, #10b981, #059669); color: #fff; }
+        .btn-launch:hover { background: #047857; }
+        .btn-delete-entry { background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; }
+        .btn-delete-entry:hover { background: #dc2626; color: #fff; }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        .leaf-preview-img {
+            width: 100%; max-height: 220px; object-fit: contain;
+            border-radius: 10px; background: #0f172a; margin-top: 8px;
+        }
+    </style>
+</head>
+<body>
+
+<!-- ========== TOPBAR ========== -->
+<header class="topbar-dashboard">
+    <div class="topbar-inner">
+        <div class="topbar-left">
+            <a href="{{ url_for('landing') }}" style="text-decoration:none; display:flex; align-items:center; gap:12px;">
+                <img src="{{ url_for('static', filename='img/logo.png') }}?v=4" alt="KrishiSense" class="brand-logo-img" onerror="this.onerror=null; this.src='/static/logo.png?v=4';">
+                <span class="logo-text"><span class="gold">Krishi</span>Sense</span>
+            </a>
+            <span class="logo-sub" data-i18n="cd.navSub">Farmer Dashboard</span>
+        </div>
+
+        <div class="topbar-right">
+            <!-- Language Toggle -->
+            <div class="lang-toggle" id="langToggle">
+                <button type="button" class="lang-btn active" data-lang="en">EN</button>
+                <button type="button" class="lang-btn" data-lang="kn">ಕನ</button>
+            </div>
+
+            <!-- Main Navigation Links (Dashboard has modern table-columns layout logo) -->
+            <a href="{{ url_for('client_dashboard.client_dashboard') }}" class="btn-nav active" data-i18n="nav.clientdashboard">
+                <i class="fa-solid fa-table-columns"></i> Dashboard
+            </a>
+            <a href="{{ url_for('dashboard') }}" class="btn-nav" data-i18n="nav.pricedss">
+                <i class="fas fa-chart-pie"></i> Price DSS
+            </a>
+            <a href="{{ url_for('crop_bp.crop_form') }}" class="btn-nav" data-i18n="nav.cropadvisor">
+                <i class="fas fa-seedling"></i> Crop Advisor
+            </a>
+            <a href="{{ url_for('disease_bp.disease_index') }}" class="btn-nav" data-i18n="nav.leafscan">
+                <i class="fas fa-leaf"></i> Leaf Scan
+            </a>
+            <a href="{{ url_for('telemetry_bp.telemetry_dashboard') }}" class="btn-nav" data-i18n="nav.sensornode">
+                <i class="fas fa-satellite-dish"></i> Sensor Node
+            </a>
+
+            {% if session.get('is_admin') %}
+            <a href="{{ url_for('model_insights') }}" class="btn-nav" data-i18n="nav.insights">
+                <i class="fas fa-chart-line"></i> Insights
+            </a>
+            <a href="{{ url_for('admin_dashboard.admin_dashboard') }}" class="btn-nav" data-i18n="nav.admin">
+                <i class="fas fa-cogs"></i> Admin
+            </a>
+            {% endif %}
+
+            <!-- User Avatar & Profile Badge -->
+            <div class="user-profile-badge" id="openProfileModalBtn" onclick="openKrishiProfileModal()" style="display:inline-flex; align-items:center; gap:8px; cursor:pointer; padding:3px 10px 3px 4px; border-radius:24px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:#ffffff; user-select:none; transition:all 0.2s ease;" title="Click to view & change profile photo">
+                <img src="{{ profile_image }}" alt="{{ username }}" class="topbar-user-avatar" width="34" height="34" style="width:34px; height:34px; border-radius:50%; object-fit:cover; border:2px solid #f59e0b; background:#fff;" onerror="this.onerror=null; this.src='/static/img/default-avatar.png';">
+                <span style="font-weight:700; font-size:0.86rem; color:#ffffff;">{{ username }}</span>
+                <span style="font-size:0.72rem; font-weight:700; background:rgba(245,158,11,0.25); color:#fef08a; border:1px solid rgba(245,158,11,0.6); padding:2px 8px; border-radius:12px;"><i class="fa-solid fa-camera"></i> Change</span>
+            </div>
+
+            <a href="{{ url_for('logout') }}" class="btn-logout" id="logoutBtn">
+                <i class="fa-solid fa-arrow-right-from-bracket" style="margin-right: 4px;"></i>Logout
+            </a>
+        </div>
+    </div>
+</header>
+
+<!-- ========== MAIN DASHBOARD CONTENT ========== -->
+<main class="container">
+
+    <!-- Farmer Hero Profile -->
+    <div class="farmer-hero">
+        <div class="hero-left">
+            <img src="{{ profile_image }}" alt="{{ username }}" class="farmer-avatar-lg" onerror="this.onerror=null; this.src='/static/img/default-avatar.png';">
+            <div>
+                <h1 class="hero-title">Welcome back, <span class="gold">{{ username }}</span>! 👨‍🌾</h1>
+                <p class="hero-sub" data-i18n="cd.heroSub">Your All-in-One Farm Performance &amp; Activity Intelligence Center. Track every price check, crop consultation, leaf scan, and field sensor reading in one place.</p>
+                <div class="hero-badges">
+                    <span class="hero-chip"><i class="fa-solid fa-shield-halved" style="color:var(--gold);"></i> <span id="heroRoleBadge">Verified Farmer</span></span>
+                    <span class="hero-chip"><i class="fa-solid fa-calendar-check" style="color:#86efac;"></i> Active Days: <b id="heroActiveDays">--</b></span>
+                    <span class="hero-chip"><i class="fa-solid fa-list-check" style="color:#93c5fd;"></i> Total Actions: <b id="heroTotalActions">--</b></span>
+                </div>
+            </div>
+        </div>
+        <div class="hero-right">
+            <span style="font-size:0.75rem; font-weight:700; text-transform:uppercase; color:#94a3b8; letter-spacing:0.06em;">Quick Module Jump</span>
+            <div class="quick-nav-pills">
+                <a href="{{ url_for('dashboard') }}" class="quick-pill"><i class="fa-solid fa-chart-pie" style="color:#f59e0b;"></i> Price DSS</a>
+                <a href="{{ url_for('crop_bp.crop_form') }}" class="quick-pill"><i class="fa-solid fa-seedling" style="color:#10b981;"></i> Crop Advisor</a>
+                <a href="{{ url_for('disease_bp.disease_index') }}" class="quick-pill"><i class="fa-solid fa-leaf" style="color:#14b8a6;"></i> Leaf Scan</a>
+                <a href="{{ url_for('telemetry_bp.telemetry_dashboard') }}" class="quick-pill"><i class="fa-solid fa-satellite-dish" style="color:#38bdf8;"></i> IoT Sensors</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Smart Farm Score & 4-Card Performance Overview -->
+    <div class="overview-grid">
+
+        <!-- Smart Farm Score Card -->
+        <div class="smart-score-card">
+            <div class="score-header">
+                <span class="score-title" data-i18n="cd.smartScoreTitle">Farm Intelligence Score</span>
+                <i class="fa-solid fa-award" style="color:var(--gold); font-size:1.2rem;"></i>
+            </div>
+            
+            <div class="score-gauge-wrap">
+                <svg class="score-svg" viewBox="0 0 160 160">
+                    <defs>
+                        <linearGradient id="scoreGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#10b981" />
+                            <stop offset="100%" stop-color="#f59e0b" />
+                        </linearGradient>
+                    </defs>
+                    <circle class="score-circle-bg" cx="80" cy="80" r="70" />
+                    <circle id="scoreCircleProgress" class="score-circle-val" cx="80" cy="80" r="70" />
+                </svg>
+                <div class="score-text-center">
+                    <span class="score-number" id="smartScoreNum">--</span>
+                    <span class="score-max">/ 100</span>
+                </div>
+            </div>
+
+            <div class="score-badge" id="smartScoreBadge">Evaluating Farm Metrics...</div>
+            <p class="score-desc" id="smartScoreDesc">Regular price predictions and proactive leaf scans keep your farm output optimized.</p>
+        </div>
+
+        <!-- 4 All-in-One Performance Cards -->
+        <div class="cards-4-grid">
+
+            <!-- Card 1: Price Intelligence -->
+            <div class="perf-card">
+                <div>
+                    <div class="perf-top">
+                        <span class="perf-label" data-i18n="cd.kpiPrice">Price Intelligence</span>
+                        <div class="perf-icon-wrap icon-price"><i class="fa-solid fa-chart-pie"></i></div>
+                    </div>
+                    <div class="perf-val" id="kpiPriceTotal">--</div>
+                    <p class="perf-sub" id="kpiPriceSub">Price forecasts analyzed across regional mandis.</p>
+                </div>
+                <div class="perf-tags" id="kpiPriceTags">
+                    <span class="tag-pill tag-sell" id="tagSellCount"><i class="fa-solid fa-circle-check"></i> Sell: 0</span>
+                    <span class="tag-pill tag-store" id="tagStoreCount"><i class="fa-solid fa-warehouse"></i> Store: 0</span>
+                    <span class="tag-pill tag-wait" id="tagWaitCount"><i class="fa-solid fa-clock"></i> Wait: 0</span>
+                </div>
+            </div>
+
+            <!-- Card 2: Crop Advisory -->
+            <div class="perf-card">
+                <div>
+                    <div class="perf-top">
+                        <span class="perf-label" data-i18n="cd.kpiCrop">Crop Advisor</span>
+                        <div class="perf-icon-wrap icon-crop"><i class="fa-solid fa-seedling"></i></div>
+                    </div>
+                    <div class="perf-val" id="kpiCropTotal">--</div>
+                    <p class="perf-sub" id="kpiCropSub">Soil suitability &amp; regional harvest recommendations.</p>
+                </div>
+                <div class="perf-tags" id="kpiCropTags">
+                    <span class="tag-pill tag-neutral" id="tagTopCrop">Top: Waiting for runs</span>
+                </div>
+            </div>
+
+            <!-- Card 3: Crop Health / Leaf Scan -->
+            <div class="perf-card">
+                <div>
+                    <div class="perf-top">
+                        <span class="perf-label" data-i18n="cd.kpiLeaf">Leaf Disease Sentinel</span>
+                        <div class="perf-icon-wrap icon-leaf"><i class="fa-solid fa-leaf"></i></div>
+                    </div>
+                    <div class="perf-val" id="kpiLeafTotal">--</div>
+                    <p class="perf-sub" id="kpiLeafSub">Crop leaves scanned with multimodal AI &amp; CNN.</p>
+                </div>
+                <div class="perf-tags" id="kpiLeafTags">
+                    <span class="tag-pill tag-sell" id="tagHealthyRatio"><i class="fa-solid fa-shield-virus"></i> Healthy: 100%</span>
+                </div>
+            </div>
+
+            <!-- Card 4: Field Telemetry -->
+            <div class="perf-card">
+                <div>
+                    <div class="perf-top">
+                        <span class="perf-label" data-i18n="cd.kpiSensor">IoT Sensor Node</span>
+                        <div class="perf-icon-wrap icon-sensor"><i class="fa-solid fa-tower-broadcast"></i></div>
+                    </div>
+                    <div class="perf-val" id="kpiSensorTotal">--</div>
+                    <p class="perf-sub" id="kpiSensorSub">Moisture, Air Temp, Humidity &amp; Soil pH audits.</p>
+                </div>
+                <div class="perf-tags" id="kpiSensorTags">
+                    <span class="tag-pill tag-neutral" id="tagLatestMoisture">Moisture: Optimal</span>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Performance Charts Row -->
+    <div class="charts-row">
+        <!-- Chart 1: Activity Distribution -->
+        <div class="chart-box">
+            <div class="chart-header">
+                <span class="chart-title"><i class="fa-solid fa-chart-pie" style="color:var(--emerald-500);"></i> <span data-i18n="cd.chartActivityTitle">Module Utilization Breakdown</span></span>
+                <span style="font-size:0.75rem; color:var(--text-muted); font-weight:700;">ALL MODULES</span>
+            </div>
+            <div class="chart-canvas-wrap">
+                <canvas id="moduleDoughnutChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Chart 2: Daily Activity Trend -->
+        <div class="chart-box">
+            <div class="chart-header">
+                <span class="chart-title"><i class="fa-solid fa-chart-column" style="color:var(--gold);"></i> <span data-i18n="cd.chartTrendTitle">Daily Activity Frequency (Last 14 Days)</span></span>
+                <span style="font-size:0.75rem; color:var(--text-muted); font-weight:700;">TIMELINE TREND</span>
+            </div>
+            <div class="chart-canvas-wrap">
+                <canvas id="trendBarChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== DATE-BASED HISTORY EXPLORER ========== -->
+    <section class="history-section" id="historySection">
+        <div class="history-topbar">
+            <div class="history-title-group">
+                <h2><i class="fa-solid fa-clock-rotate-left" style="color:var(--emerald-600);"></i> <span data-i18n="cd.historyTitle">Your Farming History by Date</span></h2>
+                <p data-i18n="cd.historySubtitle">All actions, recommendations, leaf diagnoses, and sensor audits saved chronologically. Click any record to inspect full inputs &amp; results.</p>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+                <button type="button" class="btn-reset-filters" id="btnResetFilters" onclick="resetAllFilters()">
+                    <i class="fa-solid fa-filter-circle-xmark"></i> Reset Filters
+                </button>
+                <button type="button" class="filter-chip-btn" onclick="refreshHistory()">
+                    <i class="fa-solid fa-rotate"></i> Refresh
+                </button>
+            </div>
+        </div>
+
+        <!-- Available Dates Carousel Strip -->
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <span style="font-size:0.75rem; font-weight:800; text-transform:uppercase; color:var(--text-muted); letter-spacing:0.04em;">Filter by Date:</span>
+            <span id="activeFilterSummary" style="font-size:0.78rem; font-weight:700; color:#059669;">Showing all history</span>
+        </div>
+        <div class="available-dates-bar" id="availableDatesBar">
+            <button class="date-pill-btn active" data-date="all" onclick="selectDateFilter('all')">
+                <i class="fa-solid fa-calendar-days"></i> All Dates <span class="date-pill-count" id="countAllDates">0</span>
+            </button>
+            <!-- Injected by JavaScript -->
+        </div>
+
+        <!-- Filter & Search Toolbar -->
+        <div class="filter-toolbar">
+            <div class="filter-left">
+                <span style="font-size:0.75rem; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Module:</span>
+                <button class="filter-chip-btn active" data-module="all" onclick="setModuleFilter('all')">
+                    All <span class="filter-count-badge" id="badgeCountAll">0</span>
+                </button>
+                <button class="filter-chip-btn" data-module="price" onclick="setModuleFilter('price')">
+                    <i class="fa-solid fa-chart-pie" style="color:#f59e0b;"></i> Price DSS <span class="filter-count-badge" id="badgeCountPrice">0</span>
+                </button>
+                <button class="filter-chip-btn" data-module="crop" onclick="setModuleFilter('crop')">
+                    <i class="fa-solid fa-seedling" style="color:#10b981;"></i> Crops <span class="filter-count-badge" id="badgeCountCrop">0</span>
+                </button>
+                <button class="filter-chip-btn" data-module="leaf" onclick="setModuleFilter('leaf')">
+                    <i class="fa-solid fa-leaf" style="color:#14b8a6;"></i> Leaves <span class="filter-count-badge" id="badgeCountLeaf">0</span>
+                </button>
+                <button class="filter-chip-btn" data-module="telemetry" onclick="setModuleFilter('telemetry')">
+                    <i class="fa-solid fa-tower-broadcast" style="color:#0284c7;"></i> Sensors <span class="filter-count-badge" id="badgeCountTelemetry">0</span>
+                </button>
+                <button class="filter-chip-btn" data-module="profile" onclick="setModuleFilter('profile')">
+                    <i class="fa-solid fa-user-check" style="color:#6366f1;"></i> Account <span class="filter-count-badge" id="badgeCountProfile">0</span>
+                </button>
+            </div>
+            <div class="filter-right">
+                <div class="date-picker-wrap" title="Pick an exact date">
+                    <i class="fa-regular fa-calendar" style="color:var(--text-muted);"></i>
+                    <input type="date" id="historyDatePicker" onchange="onCustomDatePicked(this.value)" oninput="onCustomDatePicked(this.value)">
+                    <button type="button" id="btnClearDate" onclick="selectDateFilter('all')" title="Clear date filter" style="display:none; background:none; border:none; color:var(--text-muted); cursor:pointer; padding:0 2px; font-size:0.85rem;">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                <div class="search-box">
+                    <i class="fa-solid fa-magnifying-glass" style="color:var(--text-muted);"></i>
+                    <input type="text" id="historySearchInput" placeholder="Search crops, mandis, diseases..." oninput="onSearchInput(this.value)">
+                </div>
+            </div>
+        </div>
+
+        <!-- History Feed Container (Grouped by Date) -->
+        <div id="historyTimelineFeed">
+            <div class="empty-history">
+                <i class="fa-solid fa-circle-notch fa-spin"></i>
+                <h3>Loading your farming history...</h3>
+            </div>
+        </div>
+
+    </section>
+
+</main>
+
+<!-- ========== INTERACTIVE CLICK-TO-VIEW DETAIL MODAL ========== -->
+<div class="detail-modal-overlay" id="detailModalOverlay" onclick="closeDetailModalOnOutsideClick(event)">
+    <div class="detail-modal-box" id="detailModalBox">
+        <div class="modal-header">
+            <div class="modal-title-group">
+                <h3 id="modalTitle">Activity Details</h3>
+                <p id="modalSub"><span id="modalDate">Nov 17, 2026</span> · <span id="modalTime">10:00 AM</span></p>
+            </div>
+            <button type="button" class="modal-close-btn" onclick="closeDetailModal()">&times;</button>
+        </div>
+
+        <div class="modal-body" id="modalBody">
+            <!-- Dynamically populated by JavaScript -->
+        </div>
+
+        <div class="modal-footer">
+            <button type="button" class="btn-modal-action btn-delete-entry" id="modalDeleteBtn" onclick="deleteCurrentActivity()">
+                <i class="fa-solid fa-trash-can"></i> Delete
+            </button>
+            <div style="display:flex; gap:8px;">
+                <button type="button" class="btn-modal-action filter-chip-btn" onclick="closeDetailModal()">Close</button>
+                <a href="#" class="btn-modal-action btn-launch" id="modalLaunchBtn">
+                    <i class="fa-solid fa-arrow-up-right-from-square"></i> Re-run in Module
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Profile Modal Include -->
+{% include 'profile_modal.html' %}
+
+<!-- Voice Assistant Script -->
+<script src="{{ url_for('static', filename='js/voice-assistant.js', v='20261028_1') }}"></script>
+<!-- Language Toggle Script -->
+<script src="{{ url_for('static', filename='js/lang-toggle.js') }}"></script>
+
+<!-- Client Dashboard Interactive Script -->
+<script>
+    let currentSelectedDate = "all";
+    let currentSelectedModule = "all";
+    let currentSearchTerm = "";
+    let allActivities = [];
+    let cachedDatesByModule = {};
+    let cachedModuleCounts = {};
+    let cachedAvailableDates = [];
+    let currentActiveRecordId = null;
+
+    let moduleChartInstance = null;
+    let trendChartInstance = null;
+
+    document.addEventListener("DOMContentLoaded", function () {
+        loadStats();
+        loadHistory();
+    });
+
+    // -------------------------------------------------------------
+    // Fetch & Render Performance Stats
+    // -------------------------------------------------------------
+    function loadStats() {
+        fetch("/api/client/stats")
+            .then(res => res.json())
+            .then(data => {
+                renderPerformanceStats(data);
+                renderCharts(data);
+            })
+            .catch(err => {
+                console.error("Failed to load client stats:", err);
+            });
+    }
+
+    function renderPerformanceStats(stats) {
+        // Hero counters
+        document.getElementById("heroActiveDays").textContent = stats.days_active || 0;
+        document.getElementById("heroTotalActions").textContent = stats.total_activities || 0;
+
+        // Smart Score Circle
+        const score = stats.smart_score || 50;
+        document.getElementById("smartScoreNum").textContent = score;
+        document.getElementById("smartScoreBadge").textContent = stats.score_title || "Active Farm Manager";
+        document.getElementById("smartScoreDesc").textContent = stats.score_desc || "";
+
+        // Animate circular progress
+        const circle = document.getElementById("scoreCircleProgress");
+        if (circle) {
+            const circumference = 2 * Math.PI * 70; // 440
+            const offset = circumference - (score / 100) * circumference;
+            circle.style.strokeDashoffset = offset;
+        }
+
+        // Price KPI Card
+        const pStats = stats.price_stats || {};
+        document.getElementById("kpiPriceTotal").textContent = pStats.total || 0;
+        document.getElementById("tagSellCount").innerHTML = `<i class="fa-solid fa-circle-check"></i> Sell: ${pStats.sell_count || 0}`;
+        document.getElementById("tagStoreCount").innerHTML = `<i class="fa-solid fa-warehouse"></i> Store: ${pStats.store_count || 0}`;
+        document.getElementById("tagWaitCount").innerHTML = `<i class="fa-solid fa-clock"></i> Wait: ${pStats.wait_count || 0}`;
+        if (pStats.top_commodity && pStats.top_commodity !== "None yet") {
+            document.getElementById("kpiPriceSub").textContent = `Top tracked: ${pStats.top_commodity} @ ${pStats.top_market}`;
+        }
+
+        // Crop KPI Card
+        const cStats = stats.crop_stats || {};
+        document.getElementById("kpiCropTotal").textContent = cStats.total || 0;
+        if (cStats.top_crops && cStats.top_crops.length > 0) {
+            const topName = cStats.top_crops[0].name;
+            document.getElementById("tagTopCrop").innerHTML = `<i class="fa-solid fa-award"></i> Top: <b>${topName}</b> (${cStats.top_crops[0].count}x)`;
+            document.getElementById("kpiCropSub").textContent = `Avg Tested: N=${cStats.avg_n || 0}, P=${cStats.avg_p || 0}, K=${cStats.avg_k || 0}, pH=${cStats.avg_ph || 0}`;
+        }
+
+        // Leaf KPI Card
+        const lStats = stats.leaf_stats || {};
+        document.getElementById("kpiLeafTotal").textContent = lStats.total || 0;
+        const hRatio = lStats.health_ratio !== undefined ? lStats.health_ratio : 100;
+        document.getElementById("tagHealthyRatio").innerHTML = `<i class="fa-solid fa-heart-pulse"></i> Healthy: ${hRatio}%`;
+        if (lStats.top_diseases && lStats.top_diseases.length > 0) {
+            document.getElementById("kpiLeafSub").textContent = `Top issue detected: ${lStats.top_diseases[0].name}`;
+        }
+
+        // Telemetry KPI Card
+        const tStats = stats.telemetry_stats || {};
+        document.getElementById("kpiSensorTotal").textContent = tStats.total_checks || 0;
+        if (tStats.latest_reading) {
+            const m = tStats.latest_reading.moisture_pct;
+            const t = tStats.latest_reading.air_temp_c;
+            document.getElementById("tagLatestMoisture").innerHTML = `<i class="fa-solid fa-droplet"></i> Moisture: ${m || '--'}%`;
+            document.getElementById("kpiSensorSub").textContent = `Latest Reading: ${m || '--'}% Moisture, ${t || '--'}°C Air Temp`;
+        }
+    }
+
+    function renderCharts(stats) {
+        // Chart 1: Doughnut Chart
+        const mb = stats.module_breakdown || {};
+        const ctxDoughnut = document.getElementById("moduleDoughnutChart").getContext("2d");
+        if (moduleChartInstance) moduleChartInstance.destroy();
+
+        const dData = [mb.price || 0, mb.crop || 0, mb.leaf || 0, mb.telemetry || 0, mb.profile || 0];
+        const hasData = dData.some(v => v > 0);
+
+        moduleChartInstance = new Chart(ctxDoughnut, {
+            type: "doughnut",
+            data: {
+                labels: ["Price DSS", "Crop Advisor", "Leaf Scan", "Sensors", "Account"],
+                datasets: [{
+                    data: hasData ? dData : [1, 1, 1, 1, 1],
+                    backgroundColor: ["#f59e0b", "#10b981", "#059669", "#0284c7", "#6366f1"],
+                    borderWidth: 2,
+                    borderColor: "#ffffff"
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: "right", labels: { font: { family: "Inter", size: 12, weight: 600 } } }
+                },
+                cutout: "68%"
+            }
+        });
+
+        // Chart 2: Bar Trend Chart
+        const trend = stats.activity_trend || [];
+        const ctxBar = document.getElementById("trendBarChart").getContext("2d");
+        if (trendChartInstance) trendChartInstance.destroy();
+
+        const labels = trend.map(t => {
+            const parts = t.date.split("-");
+            return `${parts[1]}/${parts[2]}`;
+        });
+        const values = trend.map(t => t.count);
+
+        trendChartInstance = new Chart(ctxBar, {
+            type: "bar",
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: "Activities",
+                    data: values,
+                    backgroundColor: "rgba(16, 185, 129, 0.75)",
+                    hoverBackgroundColor: "#059669",
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { grid: { display: false }, ticks: { font: { family: "Inter", size: 10 } } },
+                    y: { beginAtZero: true, ticks: { precision: 0, font: { family: "Inter", size: 10 } } }
+                }
+            }
+        });
+    }
+
+    // -------------------------------------------------------------
+    // History & Filter Controller (Reactive In-Memory + API)
+    // -------------------------------------------------------------
+    function loadHistory() {
+        // Show loading state
+        const feed = document.getElementById("historyTimelineFeed");
+        if (feed) {
+            feed.innerHTML = `
+                <div class="empty-history">
+                    <i class="fa-solid fa-circle-notch fa-spin"></i>
+                    <h3>Loading your farming history...</h3>
+                </div>`;
+        }
+
+        fetch(`/api/client/history?limit=1000`)
+            .then(res => res.json())
+            .then(data => {
+                allActivities = data.items || [];
+                cachedDatesByModule = data.dates_by_module || {};
+                cachedModuleCounts = data.module_counts || {};
+                cachedAvailableDates = data.available_dates || [];
+
+                // Update module count badges
+                renderModuleCountBadges(cachedModuleCounts);
+
+                // Run filter and render
+                applyFiltersAndRender();
+            })
+            .catch(err => {
+                console.error("Failed to load history:", err);
+                if (feed) {
+                    feed.innerHTML = `
+                        <div class="empty-history">
+                            <i class="fa-solid fa-triangle-exclamation" style="color:#ef4444;"></i>
+                            <h3>Could not load history</h3>
+                            <p>Please try refreshing the page.</p>
+                            <button type="button" class="btn-reset-filters" style="margin:12px auto 0;" onclick="refreshHistory()">
+                                <i class="fa-solid fa-rotate"></i> Retry
+                            </button>
+                        </div>`;
+                }
+            });
+    }
+
+    function renderModuleCountBadges(counts) {
+        if (!counts) return;
+        const elAll = document.getElementById("badgeCountAll");
+        const elPrice = document.getElementById("badgeCountPrice");
+        const elCrop = document.getElementById("badgeCountCrop");
+        const elLeaf = document.getElementById("badgeCountLeaf");
+        const elTelemetry = document.getElementById("badgeCountTelemetry");
+        const elProfile = document.getElementById("badgeCountProfile");
+
+        if (elAll) elAll.textContent = counts.all || 0;
+        if (elPrice) elPrice.textContent = counts.price || 0;
+        if (elCrop) elCrop.textContent = counts.crop || 0;
+        if (elLeaf) elLeaf.textContent = counts.leaf || 0;
+        if (elTelemetry) elTelemetry.textContent = counts.telemetry || 0;
+        if (elProfile) elProfile.textContent = counts.profile || 0;
+    }
+
+    function renderAvailableDatePills(moduleDates) {
+        const bar = document.getElementById("availableDatesBar");
+        if (!bar) return;
+
+        // Total count for active module
+        const totalForModule = (cachedModuleCounts && cachedModuleCounts[currentSelectedModule] !== undefined)
+            ? cachedModuleCounts[currentSelectedModule]
+            : (cachedModuleCounts && cachedModuleCounts["all"] || allActivities.length || 0);
+
+        const countAllEl = document.getElementById("countAllDates");
+        if (countAllEl) countAllEl.textContent = totalForModule;
+
+        let html = `
+            <button class="date-pill-btn ${currentSelectedDate === 'all' ? 'active' : ''}" data-date="all" onclick="selectDateFilter('all')">
+                <i class="fa-solid fa-calendar-days"></i> All Dates <span class="date-pill-count">${totalForModule}</span>
+            </button>`;
+
+        if (moduleDates && moduleDates.length > 0) {
+            moduleDates.forEach(d => {
+                const isAct = currentSelectedDate === d.date ? "active" : "";
+                html += `
+                    <button class="date-pill-btn ${isAct}" data-date="${d.date}" onclick="selectDateFilter('${d.date}')">
+                        <i class="fa-regular fa-calendar"></i> ${d.friendly_date} <span class="date-pill-count">${d.count}</span>
+                    </button>`;
+            });
+        }
+
+        bar.innerHTML = html;
+    }
+
+    function applyFiltersAndRender() {
+        // 1. Determine dates available for the active module
+        const modKey = currentSelectedModule || "all";
+        let moduleDates = (cachedDatesByModule && cachedDatesByModule[modKey]) ? cachedDatesByModule[modKey] : [];
+        if (!moduleDates.length && modKey === "all") {
+            moduleDates = cachedAvailableDates || [];
+        }
+
+        renderAvailableDatePills(moduleDates);
+
+        // 2. Perform in-memory filtering over allActivities
+        let filtered = (allActivities || []).slice();
+
+        // Filter by Module
+        if (currentSelectedModule && currentSelectedModule !== "all") {
+            filtered = filtered.filter(item => (item.category || "").toLowerCase() === currentSelectedModule.toLowerCase());
+        }
+
+        // Filter by Date
+        if (currentSelectedDate && currentSelectedDate !== "all") {
+            filtered = filtered.filter(item => (item.date || "").trim() === currentSelectedDate.trim());
+        }
+
+        // Filter by Search Term
+        if (currentSearchTerm) {
+            const st = currentSearchTerm.toLowerCase();
+            filtered = filtered.filter(item => {
+                const desc = (item.description || "").toLowerCase();
+                const det = (item.details || "").toLowerCase();
+                const page = (item.page || "").toLowerCase();
+                const badge = (item.badge_text || "").toLowerCase();
+                const d = (item.date || "").toLowerCase();
+                const mStr = item.meta ? JSON.stringify(item.meta).toLowerCase() : "";
+                return desc.includes(st) || det.includes(st) || page.includes(st) || badge.includes(st) || d.includes(st) || mStr.includes(st);
+            });
+        }
+
+        // 3. Group chronologically by date
+        const groupedMap = {};
+        filtered.forEach(it => {
+            const d = it.date;
+            if (!groupedMap[d]) {
+                groupedMap[d] = {
+                    date: d,
+                    friendly_date: it.friendly_date || d,
+                    activities: []
+                };
+            }
+            groupedMap[d].activities.push(it);
+        });
+        const grouped = Object.values(groupedMap);
+
+        // 4. Render timeline and filter summary
+        renderTimelineFeed(grouped, filtered.length);
+        updateFilterSummary(filtered.length);
+    }
+
+    function updateFilterSummary(totalShowing) {
+        const summaryEl = document.getElementById("activeFilterSummary");
+        if (!summaryEl) return;
+        let parts = [];
+
+        if (currentSelectedModule !== "all") {
+            const labels = {
+                price: "Price DSS",
+                crop: "Crop Advisor",
+                leaf: "Leaf Scan",
+                telemetry: "Sensors",
+                profile: "Account"
+            };
+            parts.push(`Module: <b>${labels[currentSelectedModule] || currentSelectedModule}</b>`);
+        }
+        if (currentSelectedDate !== "all") {
+            parts.push(`Date: <b>${currentSelectedDate}</b>`);
+        }
+        if (currentSearchTerm) {
+            parts.push(`Search: "<b>${escapeHtml(currentSearchTerm)}</b>"`);
+        }
+
+        if (parts.length === 0) {
+            summaryEl.innerHTML = `Showing all <b>${totalShowing}</b> activities`;
+        } else {
+            summaryEl.innerHTML = `Filtered by ${parts.join(" · ")} (<b>${totalShowing}</b> found)`;
+        }
+    }
+
+    function renderTimelineFeed(grouped, total) {
+        const feed = document.getElementById("historyTimelineFeed");
+        if (!feed) return;
+
+        if (!grouped || grouped.length === 0 || total === 0) {
+            let recoveryButtons = ``;
+            if (currentSelectedDate !== "all") {
+                recoveryButtons += `
+                    <button type="button" class="filter-chip-btn" onclick="selectDateFilter('all')">
+                        <i class="fa-solid fa-calendar-days"></i> Show All Dates
+                    </button>`;
+            }
+            if (currentSelectedModule !== "all") {
+                recoveryButtons += `
+                    <button type="button" class="filter-chip-btn" onclick="setModuleFilter('all')">
+                        <i class="fa-solid fa-layer-group"></i> Show All Modules
+                    </button>`;
+            }
+            if (currentSearchTerm) {
+                recoveryButtons += `
+                    <button type="button" class="filter-chip-btn" onclick="clearSearchFilter()">
+                        <i class="fa-solid fa-xmark"></i> Clear Search
+                    </button>`;
+            }
+
+            feed.innerHTML = `
+                <div class="empty-history">
+                    <i class="fa-regular fa-folder-open"></i>
+                    <h3>No history found matching this filter</h3>
+                    <p style="margin-bottom:14px;">Try selecting another module or date filter, or clear your search term.</p>
+                    <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+                        ${recoveryButtons}
+                    </div>
+                    <button type="button" class="btn-reset-filters" style="margin:0 auto;" onclick="resetAllFilters()">
+                        <i class="fa-solid fa-rotate-left"></i> Reset All Filters
+                    </button>
+                </div>`;
+            return;
+        }
+
+        let html = "";
+        grouped.forEach(g => {
+            html += `
+                <div class="timeline-group">
+                    <div class="timeline-date-header">
+                        <i class="fa-solid fa-calendar-check"></i>
+                        <span>${g.friendly_date} (${g.date})</span>
+                        <span class="timeline-date-badge">${g.activities.length} ${g.activities.length === 1 ? 'activity' : 'activities'}</span>
+                    </div>`;
+
+            g.activities.forEach(item => {
+                html += `
+                    <div class="history-card" onclick="openDetailModal(${item.id})">
+                        <div class="history-card-left">
+                            <div class="history-card-icon" style="background:${item.icon_color}18; color:${item.icon_color};">
+                                <i class="fa-solid ${item.icon}"></i>
+                            </div>
+                            <div class="history-card-info">
+                                <h4>${escapeHtml(item.description)}</h4>
+                                <p>${escapeHtml(item.details || '')}</p>
+                            </div>
+                        </div>
+                        <div class="history-card-right">
+                            <span class="${item.badge_class}">${escapeHtml(item.badge_text)}</span>
+                            <span class="history-time">${item.time || ''}</span>
+                            <span class="click-hint"><i class="fa-solid fa-magnifying-glass-plus"></i> View</span>
+                        </div>
+                    </div>`;
+            });
+
+            html += `</div>`;
+        });
+
+        feed.innerHTML = html;
+    }
+
+    function selectDateFilter(dateStr) {
+        currentSelectedDate = (dateStr || "all").trim();
+        const picker = document.getElementById("historyDatePicker");
+        const clearBtn = document.getElementById("btnClearDate");
+
+        if (currentSelectedDate === "all") {
+            if (picker) picker.value = "";
+            if (clearBtn) clearBtn.style.display = "none";
+        } else {
+            if (picker) picker.value = currentSelectedDate;
+            if (clearBtn) clearBtn.style.display = "inline-flex";
+
+            // INTELLIGENT MODULE RESOLUTION:
+            // If a module is active, check if that module has activities on this date.
+            // If not, auto-relax module to 'all' so the user sees everything for this date!
+            if (currentSelectedModule !== "all") {
+                const modDates = (cachedDatesByModule && cachedDatesByModule[currentSelectedModule]) ? cachedDatesByModule[currentSelectedModule] : [];
+                const hasActivities = modDates.some(d => d.date === currentSelectedDate);
+                if (!hasActivities) {
+                    currentSelectedModule = "all";
+                    document.querySelectorAll(".filter-left .filter-chip-btn").forEach(b => {
+                        if (b.getAttribute("data-module") === "all") {
+                            b.classList.add("active");
+                        } else {
+                            b.classList.remove("active");
+                        }
+                    });
+                }
+            }
+        }
+
+        applyFiltersAndRender();
+    }
+
+    function onCustomDatePicked(val) {
+        if (!val || val.trim() === "") {
+            selectDateFilter("all");
+        } else {
+            selectDateFilter(val.trim());
+        }
+    }
+
+    function setModuleFilter(mod) {
+        currentSelectedModule = (mod || "all").trim();
+
+        // Update active UI button
+        document.querySelectorAll(".filter-left .filter-chip-btn").forEach(b => {
+            if (b.getAttribute("data-module") === currentSelectedModule) {
+                b.classList.add("active");
+            } else {
+                b.classList.remove("active");
+            }
+        });
+
+        // INTELLIGENT DATE RESOLUTION:
+        // If a date is currently selected, check if this module has ANY activities on that date!
+        if (currentSelectedDate !== "all") {
+            const modDates = (cachedDatesByModule && cachedDatesByModule[currentSelectedModule]) ? cachedDatesByModule[currentSelectedModule] : [];
+            const hasActivitiesOnDate = modDates.some(d => d.date === currentSelectedDate);
+
+            // If the selected date has 0 activities for this module, auto-reset date to 'all'!
+            if (!hasActivitiesOnDate && currentSelectedModule !== "all") {
+                currentSelectedDate = "all";
+                const picker = document.getElementById("historyDatePicker");
+                if (picker) picker.value = "";
+                const clearBtn = document.getElementById("btnClearDate");
+                if (clearBtn) clearBtn.style.display = "none";
+            }
+        }
+
+        applyFiltersAndRender();
+    }
+
+    let searchTimer = null;
+    function onSearchInput(val) {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+            currentSearchTerm = val.trim();
+            applyFiltersAndRender();
+        }, 150);
+    }
+
+    function clearSearchFilter() {
+        currentSearchTerm = "";
+        const sInput = document.getElementById("historySearchInput");
+        if (sInput) sInput.value = "";
+        applyFiltersAndRender();
+    }
+
+    function resetAllFilters() {
+        currentSelectedDate = "all";
+        currentSelectedModule = "all";
+        currentSearchTerm = "";
+
+        const picker = document.getElementById("historyDatePicker");
+        if (picker) picker.value = "";
+
+        const clearBtn = document.getElementById("btnClearDate");
+        if (clearBtn) clearBtn.style.display = "none";
+
+        const sInput = document.getElementById("historySearchInput");
+        if (sInput) sInput.value = "";
+
+        // Reset module buttons
+        document.querySelectorAll(".filter-left .filter-chip-btn").forEach(b => {
+            if (b.getAttribute("data-module") === "all") {
+                b.classList.add("active");
+            } else {
+                b.classList.remove("active");
+            }
+        });
+
+        applyFiltersAndRender();
+    }
+
+    function refreshHistory() {
+        loadStats();
+        loadHistory();
+    }
+
+    // -------------------------------------------------------------
+    // Interactive Detail Modal (Click to View Complete Details)
+    // -------------------------------------------------------------
+    function openDetailModal(id) {
+        currentActiveRecordId = id;
+        const modalOverlay = document.getElementById("detailModalOverlay");
+        const modalBody = document.getElementById("modalBody");
+
+        modalBody.innerHTML = `
+            <div style="text-align:center; padding:40px; color:var(--text-muted);">
+                <i class="fa-solid fa-circle-notch fa-spin" style="font-size:2rem; margin-bottom:12px;"></i>
+                <p>Loading full analysis...</p>
+            </div>`;
+        modalOverlay.style.display = "flex";
+
+        fetch(`/api/client/history/${id}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) {
+                    modalBody.innerHTML = `<p style="color:#dc2626;">${escapeHtml(data.error)}</p>`;
+                    return;
+                }
+                renderRecordDetail(data);
+            })
+            .catch(err => {
+                modalBody.innerHTML = `<p style="color:#dc2626;">Error loading record details.</p>`;
+            });
+    }
+
+    function renderRecordDetail(item) {
+        document.getElementById("modalTitle").textContent = item.description || "Activity Details";
+        document.getElementById("modalDate").textContent = item.friendly_date ? `${item.friendly_date} (${item.date})` : item.date;
+        document.getElementById("modalTime").textContent = item.time || "";
+
+        const meta = item.meta || {};
+        const actType = (item.action_type || "").toLowerCase();
+        const page = (item.page || "").toLowerCase();
+        const desc = (item.description || "").toLowerCase();
+        const modalBody = document.getElementById("modalBody");
+        const launchBtn = document.getElementById("modalLaunchBtn");
+
+        let contentHtml = "";
+
+        // 1. PRICE PREDICTION / DSS
+        if (
+            actType in { price_prediction: 1, multi_month_forecast: 1 } ||
+            meta.module === "price_prediction" ||
+            page === "/dashboard" ||
+            desc.includes("price") ||
+            desc.includes("predicted") ||
+            desc.includes("forecast")
+        ) {
+            launchBtn.href = "/dashboard";
+            launchBtn.innerHTML = `<i class="fa-solid fa-chart-pie"></i> Re-check in Price DSS`;
+
+            const comm = meta.commodity || "Commodity";
+            const mkt = meta.market || "Market";
+            const curP = meta.current_price ? `₹${meta.current_price}` : "Current Mandi Price";
+            const predP = meta.predicted_price ? `₹${meta.predicted_price}` : (meta.forecast ? `₹${meta.forecast[0]}` : "Forecasted");
+            const action = (meta.recommendation || meta.action || "WAIT").toUpperCase();
+            const reason = meta.reason || item.details || "Optimal market timing based on ARIMA/LSTM historical analysis.";
+            const seasonalTip = meta.seasonal_tip || "";
+
+            let modeClass = "store-mode";
+            if (action === "SELL") modeClass = "";
+            else if (action === "WAIT") modeClass = "wait-mode";
+
+            contentHtml += `
+                <div class="decision-highlight-box ${modeClass}">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <span style="font-size:0.75rem; font-weight:800; text-transform:uppercase; letter-spacing:0.05em; color:var(--dark-soft);">AI Decision Recommendation</span>
+                        <span class="badge-${action.toLowerCase()}">${action}</span>
+                    </div>
+                    <div style="font-size:1.6rem; font-weight:900; color:var(--dark); margin-bottom:6px;">
+                        Predicted Next Modal Price: <span style="color:#0a3d24;">${predP}</span>
+                    </div>
+                    <p style="font-size:0.92rem; color:var(--dark-soft); line-height:1.5;">${escapeHtml(reason)}</p>
+                    ${seasonalTip ? `<p style="font-size:0.85rem; font-weight:700; color:#854d0e; margin-top:8px;"><i class="fa-solid fa-leaf"></i> Seasonal Insight: ${escapeHtml(seasonalTip)}</p>` : ''}
+                </div>
+
+                <div class="detail-card-section">
+                    <div class="section-headline"><i class="fa-solid fa-sliders"></i> Inputs &amp; Market Parameters</div>
+                    <div class="detail-grid">
+                        <div class="detail-item"><div class="d-label">Commodity</div><div class="d-val">${escapeHtml(comm)}</div></div>
+                        <div class="detail-item"><div class="d-label">Market Center</div><div class="d-val">${escapeHtml(mkt)}</div></div>
+                        <div class="detail-item"><div class="d-label">Base / Current Price</div><div class="d-val">${curP}</div></div>
+                        <div class="detail-item"><div class="d-label">Best AI Model Selected</div><div class="d-val">${escapeHtml(meta.best_model || 'Ensemble')}</div></div>
+                    </div>
+                </div>`;
+
+            if (meta.model_predictions && Object.keys(meta.model_predictions).length > 0) {
+                contentHtml += `
+                    <div class="detail-card-section">
+                        <div class="section-headline"><i class="fa-solid fa-layer-group"></i> Models Compared for this Decision</div>
+                        <div style="display:flex; gap:10px; flex-wrap:wrap;">`;
+                for (const [mName, mVal] of Object.entries(meta.model_predictions)) {
+                    if (mVal !== null && mVal !== undefined) {
+                        contentHtml += `<div class="detail-item" style="flex:1; min-width:110px;"><div class="d-label">${escapeHtml(mName)}</div><div class="d-val" style="font-size:0.95rem;">₹${mVal}</div></div>`;
+                    }
+                }
+                contentHtml += `</div></div>`;
+            }
+        }
+        // 2. CROP RECOMMENDATION
+        else if (actType.includes("crop") || meta.module === "crop_recommendation" || page === "/crop") {
+            launchBtn.href = "/crop";
+            launchBtn.innerHTML = `<i class="fa-solid fa-seedling"></i> Open Crop Advisor`;
+
+            const topCrop = meta.top_crop || "Recommended Crop";
+            const advisorType = meta.advisor_type || "scientific";
+            const inputs = meta.inputs || {};
+            const top3 = meta.top3 || [];
+
+            contentHtml += `
+                <div class="decision-highlight-box">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <span style="font-size:0.75rem; font-weight:800; text-transform:uppercase; letter-spacing:0.05em; color:var(--dark-soft);">Primary Recommended Crop</span>
+                        <span class="badge-crop">${advisorType.toUpperCase()} MODEL</span>
+                    </div>
+                    <div style="font-size:1.8rem; font-weight:900; color:#065f46; text-transform:capitalize; margin-bottom:4px;">
+                        ${escapeHtml(topCrop)}
+                    </div>
+                    <p style="font-size:0.88rem; color:#047857;">Best match based on your soil profile, rainfall, and regional weather conditions.</p>
+                </div>
+
+                <div class="detail-card-section">
+                    <div class="section-headline"><i class="fa-solid fa-flask"></i> Soil &amp; Weather Inputs Provided</div>
+                    <div class="detail-grid">
+                        ${inputs.N !== undefined ? `<div class="detail-item"><div class="d-label">Nitrogen (N)</div><div class="d-val">${inputs.N} kg/ha</div></div>` : ''}
+                        ${inputs.P !== undefined ? `<div class="detail-item"><div class="d-label">Phosphorus (P)</div><div class="d-val">${inputs.P} kg/ha</div></div>` : ''}
+                        ${inputs.K !== undefined ? `<div class="detail-item"><div class="d-label">Potassium (K)</div><div class="d-val">${inputs.K} kg/ha</div></div>` : ''}
+                        ${inputs.ph !== undefined ? `<div class="detail-item"><div class="d-label">Soil pH</div><div class="d-val">${inputs.ph}</div></div>` : ''}
+                        ${inputs.temperature !== undefined ? `<div class="detail-item"><div class="d-label">Temperature</div><div class="d-val">${inputs.temperature} °C</div></div>` : ''}
+                        ${inputs.humidity !== undefined ? `<div class="detail-item"><div class="d-label">Humidity</div><div class="d-val">${inputs.humidity} %</div></div>` : ''}
+                        ${inputs.rainfall !== undefined ? `<div class="detail-item"><div class="d-label">Rainfall</div><div class="d-val">${inputs.rainfall} mm</div></div>` : ''}
+                        ${meta.location ? `<div class="detail-item"><div class="d-label">Location</div><div class="d-val">${escapeHtml(meta.location)}</div></div>` : ''}
+                        ${meta.soil_type ? `<div class="detail-item"><div class="d-label">Soil Type</div><div class="d-val">${escapeHtml(meta.soil_type)}</div></div>` : ''}
+                    </div>
+                </div>`;
+
+            if (top3 && top3.length > 0) {
+                contentHtml += `
+                    <div class="detail-card-section">
+                        <div class="section-headline"><i class="fa-solid fa-ranking-star"></i> Top Ranked Crops</div>
+                        <div style="display:flex; flex-direction:column; gap:8px;">`;
+                top3.forEach((c, idx) => {
+                    const cName = c.crop || c.name || "Crop";
+                    const conf = c.confidence ? `${c.confidence}%` : (c.prob ? `${(c.prob * 100).toFixed(1)}%` : '');
+                    contentHtml += `
+                        <div style="display:flex; justify-content:space-between; align-items:center; background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:8px 14px;">
+                            <span style="font-weight:800; font-size:0.95rem; text-transform:capitalize;">#${idx+1} ${escapeHtml(cName)}</span>
+                            <span class="badge-crop">${conf} match</span>
+                        </div>`;
+                });
+                contentHtml += `</div></div>`;
+            }
+        }
+        // 3. LEAF SCAN / DISEASE DIAGNOSIS
+        else if (actType.includes("leaf") || actType.includes("disease") || meta.module === "leaf_scan" || page === "/disease") {
+            launchBtn.href = "/disease";
+            launchBtn.innerHTML = `<i class="fa-solid fa-leaf"></i> Scan Another Leaf`;
+
+            const predClass = meta.predicted_class || item.description || "Leaf Diagnosis";
+            const isHealthy = meta.is_healthy === true || desc.includes("healthy");
+            const conf = meta.confidence_pct ? `${meta.confidence_pct}%` : (meta.confidence || '94%');
+            const imgPath = meta.image_path || "";
+            const remedy = meta.remedy || {};
+
+            contentHtml += `
+                <div class="decision-highlight-box ${isHealthy ? '' : 'wait-mode'}">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <span style="font-size:0.75rem; font-weight:800; text-transform:uppercase; letter-spacing:0.05em; color:var(--dark-soft);">Diagnosis Result</span>
+                        <span class="${isHealthy ? 'badge-healthy' : 'badge-diseased'}">${isHealthy ? 'HEALTHY' : 'INFECTED'}</span>
+                    </div>
+                    <div style="font-size:1.6rem; font-weight:900; color:var(--dark); margin-bottom:4px;">
+                        ${escapeHtml(predClass)}
+                    </div>
+                    <p style="font-size:0.88rem; color:var(--dark-soft);">AI Confidence Score: <b>${conf}</b></p>
+                </div>`;
+
+            if (imgPath) {
+                contentHtml += `
+                    <div class="detail-card-section">
+                        <div class="section-headline"><i class="fa-solid fa-camera"></i> Diagnosed Leaf Image</div>
+                        <img src="${imgPath}" alt="Diagnosed leaf" class="leaf-preview-img" onerror="this.style.display='none';">
+                    </div>`;
+            }
+
+            if (remedy && typeof remedy === "object" && (remedy.cause || remedy.organic || remedy.chemical)) {
+                contentHtml += `
+                    <div class="detail-card-section">
+                        <div class="section-headline"><i class="fa-solid fa-shield-virus"></i> AI Treatment &amp; Remedy Guide</div>
+                        ${remedy.cause ? `<p style="font-size:0.88rem; margin-bottom:8px;"><b>Cause:</b> ${escapeHtml(remedy.cause)}</p>` : ''}
+                        ${remedy.organic ? `<p style="font-size:0.88rem; margin-bottom:8px;"><b>Organic Solution:</b> ${escapeHtml(remedy.organic)}</p>` : ''}
+                        ${remedy.chemical ? `<p style="font-size:0.88rem; margin-bottom:8px;"><b>Chemical Fungicide:</b> ${escapeHtml(remedy.chemical)}</p>` : ''}
+                    </div>`;
+            }
+        }
+        // 4. TELEMETRY SENSOR CHECK
+        else if (actType.includes("telemetry") || actType.includes("sensor") || meta.module === "sensor_telemetry" || page === "/telemetry") {
+            launchBtn.href = "/telemetry";
+            launchBtn.innerHTML = `<i class="fa-solid fa-tower-broadcast"></i> Open Sensor Node`;
+
+            const reading = meta.reading || {};
+            contentHtml += `
+                <div class="decision-highlight-box">
+                    <span style="font-size:0.75rem; font-weight:800; text-transform:uppercase; letter-spacing:0.05em; color:var(--dark-soft);">Field Node Snapshot</span>
+                    <div style="font-size:1.5rem; font-weight:900; color:var(--dark); margin-top:4px;">
+                        IoT Pot Sensor Node Audited
+                    </div>
+                    <p style="font-size:0.88rem; color:#047857; margin-top:4px;">Environment monitored to protect root health and prevent moisture stress.</p>
+                </div>
+
+                <div class="detail-card-section">
+                    <div class="section-headline"><i class="fa-solid fa-microchip"></i> Telemetry Sensor Readings</div>
+                    <div class="detail-grid">
+                        <div class="detail-item"><div class="d-label">Soil Moisture</div><div class="d-val">${reading.moisture_pct !== undefined ? reading.moisture_pct + '%' : 'Optimal'}</div></div>
+                        <div class="detail-item"><div class="d-label">Air Temperature</div><div class="d-val">${reading.air_temp_c !== undefined ? reading.air_temp_c + ' °C' : 'Normal'}</div></div>
+                        <div class="detail-item"><div class="d-label">Humidity</div><div class="d-val">${reading.humidity_pct !== undefined ? reading.humidity_pct + '%' : 'Optimal'}</div></div>
+                        <div class="detail-item"><div class="d-label">Soil pH</div><div class="d-val">${reading.ph !== undefined ? reading.ph : '6.5'}</div></div>
+                    </div>
+                </div>`;
+        }
+        // 5. GENERAL / AUTH ACTION
+        else {
+            launchBtn.href = "#";
+            launchBtn.style.display = "none";
+            contentHtml += `
+                <div class="detail-card-section">
+                    <div class="section-headline"><i class="fa-solid fa-circle-info"></i> Record Summary</div>
+                    <p style="font-size:0.95rem; color:var(--dark); margin-bottom:8px;">${escapeHtml(item.description)}</p>
+                    <p style="font-size:0.85rem; color:var(--text-muted);">${escapeHtml(item.details || 'User session activity.')}</p>
+                </div>`;
+        }
+
+        modalBody.innerHTML = contentHtml;
+    }
+
+    function closeDetailModal() {
+        document.getElementById("detailModalOverlay").style.display = "none";
+        currentActiveRecordId = null;
+    }
+
+    function closeDetailModalOnOutsideClick(e) {
+        if (e.target.id === "detailModalOverlay") {
+            closeDetailModal();
+        }
+    }
+
+    function deleteCurrentActivity() {
+        if (!currentActiveRecordId) return;
+        if (!confirm("Are you sure you want to delete this record from your history?")) return;
+
+        fetch(`/api/client/history/${currentActiveRecordId}`, { method: "DELETE" })
+            .then(res => res.json())
+            .then(res => {
+                if (res.success) {
+                    closeDetailModal();
+                    refreshHistory();
+                } else {
+                    alert("Could not delete record: " + (res.error || "Unknown error"));
+                }
+            })
+            .catch(err => {
+                alert("Error deleting record");
+            });
+    }
+
+    function escapeHtml(text) {
+        if (!text) return "";
+        return String(text)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+</script>
+
+</body>
+</html>

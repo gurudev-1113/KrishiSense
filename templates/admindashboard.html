@@ -6,7 +6,7 @@
     <title>KrishiSense - Admin Model Training</title>
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#0a3d24">
-    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="KrishiSense">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
@@ -997,6 +997,7 @@
                 <span style="font-weight:700; font-size:0.86rem; color:#ffffff;">Admin</span>
                 <span class="badge-change-photo-btn" style="display:inline-flex; align-items:center; gap:4px; font-size:0.72rem; font-weight:700; background:rgba(245,158,11,0.25); color:#fef08a; border:1px solid rgba(245,158,11,0.6); padding:2px 8px; border-radius:12px; margin-left:2px;" title="Upload or Change Photo"><i class="fa-solid fa-camera"></i> Change</span>
             </div>
+            <a href="{{ url_for('client_dashboard.client_dashboard') }}" class="btn-back"><i class="fa-solid fa-table-columns"></i> Farmer Dashboard</a>
             <a href="/admin/dashboard" class="btn-back"><i class="fas fa-chart-pie"></i> Analytics</a>
             <a href="{{ url_for('model_comparison') }}" class="btn-back"><i class="fas fa-table"></i> Compare</a>
             <a href="{{ url_for('model_insights') }}" class="btn-back"><i class="fas fa-chart-line"></i> Insights</a>

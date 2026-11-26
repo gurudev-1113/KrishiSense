@@ -202,9 +202,9 @@ def check_node_offline():
 # ------------------------------------------------------------
 RANGES = {
     "moisture_pct": (0, 100),
-    "ph": (3, 10),
-    "air_temp_c": (-5, 60),
-    "soil_temp_c": (-5, 60),
+    "ph": (0, 14),
+    "air_temp_c": (-10, 70),
+    "soil_temp_c": (-10, 70),
     "humidity_pct": (0, 100),
 }
 
@@ -218,41 +218,70 @@ def _in_range(field, value):
     return lo <= value <= hi
 
 
-@telemetry_bp.route("/api/telemetry", methods=["POST"])
-def api_telemetry():
-    """The only endpoint the field node ever calls."""
-    token = request.headers.get("X-Device-Token")
-    if token != DEVICE_TOKEN:
-        return jsonify({"error": "invalid device token"}), 401
+def record_reading(payload):
+    """Direct in-process database ingestion for local serial hardware
+    or remote field nodes. Stores reading, updates device last_seen,
+    and triggers advisory rules."""
+    device_id = payload.get("device_id", "pot-node-1")
+    ts = payload.get("ts") or datetime.utcnow().isoformat()
+    
+    # Normalize field aliases between JSON, hardware, and schema
+    moisture = payload.get("moisture_pct")
+    if moisture is None:
+        moisture = payload.get("moisture")
+        
+    temp = payload.get("air_temp_c")
+    if temp is None:
+        temp = payload.get("temperature") or payload.get("temp")
+        
+    hum = payload.get("humidity_pct")
+    if hum is None:
+        hum = payload.get("humidity") or payload.get("rh")
+        
+    soil_temp = payload.get("soil_temp_c") or payload.get("soil_temp")
+    ph = payload.get("ph")
 
-    payload = request.get_json(silent=True) or {}
     reading = {
-        "device_id": payload.get("device_id", "pot-node-1"),
-        "ts": payload.get("ts") or datetime.utcnow().isoformat(),
-        "moisture_pct": payload.get("moisture_pct"),
-        "air_temp_c": payload.get("air_temp_c"),
-        "humidity_pct": payload.get("humidity_pct"),
-        "soil_temp_c": payload.get("soil_temp_c"),
-        "ph": payload.get("ph"),
+        "device_id": device_id,
+        "ts": ts,
+        "moisture_pct": float(moisture) if moisture is not None else None,
+        "air_temp_c": float(temp) if temp is not None else None,
+        "humidity_pct": float(hum) if hum is not None else None,
+        "soil_temp_c": float(soil_temp) if soil_temp is not None else None,
+        "ph": float(ph) if ph is not None else None,
     }
 
     quarantined = any(not _in_range(f, reading[f]) for f in RANGES)
 
     conn = get_db()
-    conn.execute(
-        """INSERT INTO readings (device_id, ts, moisture_pct, air_temp_c, humidity_pct, soil_temp_c, ph, quarantined)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-        (reading["device_id"], reading["ts"], reading["moisture_pct"], reading["air_temp_c"],
-         reading["humidity_pct"], reading["soil_temp_c"], reading["ph"], int(quarantined)),
-    )
-    conn.execute("UPDATE devices SET last_seen=? WHERE name=?", (reading["ts"], reading["device_id"]))
-    conn.commit()
-    conn.close()
+    try:
+        conn.execute(
+            """INSERT INTO readings (device_id, ts, moisture_pct, air_temp_c, humidity_pct, soil_temp_c, ph, quarantined)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (reading["device_id"], reading["ts"], reading["moisture_pct"], reading["air_temp_c"],
+             reading["humidity_pct"], reading["soil_temp_c"], reading["ph"], int(quarantined)),
+        )
+        conn.execute("UPDATE devices SET last_seen=? WHERE name=?", (reading["ts"], reading["device_id"]))
+        conn.commit()
+    finally:
+        conn.close()
 
     if not quarantined:
         evaluate_rules(reading)
 
-    return jsonify({"status": "ok", "quarantined": quarantined})
+    return {"status": "ok", "quarantined": quarantined, "ts": ts}
+
+
+@telemetry_bp.route("/api/telemetry", methods=["POST"])
+def api_telemetry():
+    """The HTTP ingest endpoint for field nodes."""
+    token = request.headers.get("X-Device-Token")
+    if token != DEVICE_TOKEN:
+        return jsonify({"error": "invalid device token"}), 401
+
+    payload = request.get_json(silent=True) or {}
+    res = record_reading(payload)
+    return jsonify(res)
 
 
 @telemetry_bp.route("/api/latest")
@@ -265,10 +294,23 @@ def api_latest():
     conn.close()
     if not row:
         return jsonify({"status": "no data yet"}), 200
+
     online = False
+    seconds_ago = None
     if device and device["last_seen"]:
-        online = (datetime.utcnow() - datetime.fromisoformat(device["last_seen"])) < timedelta(minutes=2)
-    return jsonify({**dict(row), "node_online": online})
+        try:
+            diff = (datetime.utcnow() - datetime.fromisoformat(device["last_seen"])).total_seconds()
+            seconds_ago = round(diff, 1)
+            # Active if a reading arrived within the last 10 seconds
+            online = diff <= 10.0
+        except Exception:
+            online = False
+
+    return jsonify({
+        **dict(row),
+        "node_online": online,
+        "seconds_since_last_seen": seconds_ago
+    })
 
 
 @telemetry_bp.route("/api/history")
@@ -303,6 +345,31 @@ def telemetry_dashboard():
     if "user_id" not in session:
         return redirect(url_for("login"))
     username = session.get("username", "User")
+    
+    try:
+        from blueprints.assistant_module import log_activity
+        conn = _get_db()
+        r = conn.execute("SELECT * FROM readings ORDER BY id DESC LIMIT 1").fetchone()
+        conn.close()
+        latest_reading = dict(r) if r else None
+        m_val = latest_reading.get("moisture_pct") if latest_reading else None
+        t_val = latest_reading.get("air_temp_c") if latest_reading else None
+        log_activity(
+            username=username,
+            action_type="sensor_telemetry",
+            description="Inspected IoT Sensor Node",
+            details=f"Moisture: {m_val}%, Temp: {t_val}°C" if m_val is not None else "Sensor node monitored",
+            page="/telemetry",
+            profile_image=session.get("profile_image"),
+            meta_json={
+                "module": "sensor_telemetry",
+                "reading": latest_reading,
+                "hardware_status": get_hardware_status()
+            }
+        )
+    except Exception as e:
+        pass
+
     return render_template(
         "telemetry_dashboard.html",
         username=username,
@@ -344,25 +411,22 @@ def _simulate_loop():
 
 def get_hardware_status():
     """Single source of truth for which sensor-node source is active:
-      - 'serial'   -> real Arduino Uno over USB serial (COM6 etc.)
+      - 'serial'   -> real Arduino Uno over USB serial (connected or auto-scanning)
       - 'simulate' -> demo random-walk data, only when explicitly asked for
-      - 'waiting'  -> neither -- the default. No numbers are fabricated;
-                      the dashboard shows blank gauges until real hardware
-                      (serial or a real ESP32 POSTing to /api/telemetry)
-                      actually sends a reading.
+      - 'waiting'  -> no hardware currently connected (auto-scanning in background)
     """
     hardware_mode = os.environ.get("KRISHISENSE_HARDWARE_MODE", "auto").lower()
-    if hardware_mode == "serial":
-        return "serial"
     if hardware_mode == "simulate" or SIMULATE:
         return "simulate"
-    if hardware_mode == "off":
-        return "waiting"
 
-    # 'auto' (the default): use the real node if a serial device is
-    # actually plugged in right now, otherwise just wait. This is what
-    # made the node look broken before -- the mode defaulted to 'off',
-    # so the reader never started unless you set an env var by hand.
+    try:
+        from blueprints.hardware_serial import get_connection_status
+        status = get_connection_status()
+        if status.get("connected"):
+            return "serial"
+    except Exception:
+        pass
+
     try:
         from blueprints.hardware_serial import list_available_ports
         if list_available_ports():
@@ -373,22 +437,16 @@ def get_hardware_status():
 
 
 def start_simulator_if_enabled():
-    status = get_hardware_status()
-    if status == "serial":
-        from blueprints.hardware_serial import start_hardware_reader
-        start_hardware_reader()
-        print("[telemetry] real hardware mode: reading the Arduino node over serial "
-              "(set KRISHISENSE_HARDWARE_MODE=simulate for the demo, or unset it to just wait)")
-    elif status == "simulate":
+    hardware_mode = os.environ.get("KRISHISENSE_HARDWARE_MODE", "auto").lower()
+    if hardware_mode == "simulate" or SIMULATE:
         t = threading.Thread(target=_simulate_loop, daemon=True)
         t.start()
-        print("[telemetry] demo simulator started on purpose (KRISHISENSE_HARDWARE_MODE=simulate) "
-              "-- set it to 'serial' once the Arduino node is plugged in")
+        print("[telemetry] demo simulator started (KRISHISENSE_HARDWARE_MODE=simulate)")
     else:
-        print("[telemetry] no serial device detected -- waiting for real hardware, "
-              "no demo data will be shown. Plug the Arduino in and restart, "
-              "force it with KRISHISENSE_HARDWARE_MODE=serial, "
-              "or use =simulate for the random-walk demo.")
+        # Start the background serial reader with auto-detection & auto-reconnect
+        from blueprints.hardware_serial import start_hardware_reader
+        start_hardware_reader()
+        print("[telemetry] real hardware mode: background serial monitor active with auto-reconnect.")
 
 
 @telemetry_bp.route("/api/plant-health")

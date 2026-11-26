@@ -6,7 +6,7 @@
     <title>KrishiSense | Crop Advisor</title>
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#0a3d24">
-    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="KrishiSense">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
@@ -238,7 +238,8 @@
           <button type="button" class="lang-btn active" data-lang="en">EN</button>
           <button type="button" class="lang-btn" data-lang="kn">ಕನ</button>
         </div>
-        <a href="{{ url_for('dashboard') }}">Price DSS</a>
+        <a href="{{ url_for('client_dashboard.client_dashboard') }}" data-i18n="nav.clientdashboard"><i class="fa-solid fa-table-columns" style="margin-right:4px;"></i>Dashboard</a>
+        <a href="{{ url_for('dashboard') }}" data-i18n="nav.pricedss">Price DSS</a>
         <a href="{{ url_for('crop_bp.crop_form') }}" class="active-link">Crop Advisor</a>
         <a href="{{ url_for('disease_bp.disease_index') }}">Leaf Scan</a>
         <a href="{{ url_for('telemetry_bp.telemetry_dashboard') }}">Sensor Node</a>
@@ -264,6 +265,22 @@
         <button class="advisor-tab" id="tabRegional" onclick="switchAdvisorTab('regional')" data-i18n="crop.tabRegional"><i class="fa-solid fa-map-location-dot" style="margin-right: 6px;"></i>Regional (Karnataka data)</button>
     </div>
 
+    <!-- Live Sensor Node Integration Banner -->
+    <div id="sensorSyncBanner" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; padding:12px 18px; background:#f0fdf4; border:1.5px solid #86efac; border-radius:14px; margin-bottom:24px; box-shadow:0 4px 12px rgba(16,185,129,0.08);">
+        <div style="display:flex; align-items:center; gap:10px;">
+            <span style="width:10px; height:10px; border-radius:50%; background:#10b981; display:inline-block; box-shadow:0 0 8px #10b981;" id="sensorSyncDot"></span>
+            <div>
+                <span style="font-size:0.88rem; font-weight:800; color:#14532d;" id="sensorSyncMsg">
+                    <i class="fa-solid fa-tower-broadcast" style="margin-right:4px;"></i> Live Sensor Node Connected • Auto-filling Temperature, Humidity &amp; Soil pH
+                </span>
+                <div style="font-size:0.75rem; color:#15803d; margin-top:2px;" id="sensorSyncDetails">Fetching latest live telemetry...</div>
+            </div>
+        </div>
+        <button type="button" onclick="fetchLiveSensorData(true)" style="background:#0a3d24; color:#ffffff; border:1px solid #15803d; padding:7px 16px; border-radius:20px; font-size:0.8rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:all 0.2s ease;">
+            <i class="fa-solid fa-arrows-rotate" id="syncBtnIcon"></i> Sync Live Sensors
+        </button>
+    </div>
+
     <div id="panelScientific" class="advisor-panel active">
     <div class="grid">
         <div class="card">
@@ -272,18 +289,35 @@
                 <div class="field"><label data-i18n="crop.labelN">Nitrogen -- N (kg/ha)</label><input type="number" step="any" name="N" value="90" required></div>
                 <div class="field"><label data-i18n="crop.labelP">Phosphorus -- P (kg/ha)</label><input type="number" step="any" name="P" value="42" required></div>
                 <div class="field"><label data-i18n="crop.labelK">Potassium -- K (kg/ha)</label><input type="number" step="any" name="K" value="43" required></div>
-                <div class="field"><label data-i18n="crop.labelTemp">Temperature (&deg;C)</label><input type="number" step="any" name="temperature" value="25" required></div>
-                <div class="field"><label data-i18n="crop.labelHumidity">Humidity (%)</label><input type="number" step="any" name="humidity" value="80" required>
-                    <div class="hint" data-i18n="crop.sensorHint">Pre-fill this from the live sensor node's latest reading when available.</div>
+                <div class="field">
+                    <label style="display:flex; justify-content:space-between; align-items:center;">
+                        <span><span data-i18n="crop.labelTemp">Temperature (&deg;C)</span></span>
+                        <span style="background:#dcfce7; color:#15803d; font-size:0.68rem; font-weight:800; padding:2px 8px; border-radius:10px; border:1px solid #86efac;"><i class="fa-solid fa-tower-broadcast"></i> LIVE SENSOR</span>
+                    </label>
+                    <input type="number" step="any" name="temperature" id="inputTemp" value="25" required>
+                    <div class="hint" id="hintTemp">Auto-synced with DHT11 temperature.</div>
                 </div>
-                <div class="field"><label data-i18n="crop.labelPh">Soil pH</label><input type="number" step="any" name="ph" value="6.5" required>
-                    <div class="hint">Pre-fill this from the live sensor node's latest reading when available.</div>
+                <div class="field">
+                    <label style="display:flex; justify-content:space-between; align-items:center;">
+                        <span><span data-i18n="crop.labelHumidity">Humidity (%)</span></span>
+                        <span style="background:#dcfce7; color:#15803d; font-size:0.68rem; font-weight:800; padding:2px 8px; border-radius:10px; border:1px solid #86efac;"><i class="fa-solid fa-tower-broadcast"></i> LIVE SENSOR</span>
+                    </label>
+                    <input type="number" step="any" name="humidity" id="inputHum" value="80" required>
+                    <div class="hint" id="hintHum">Auto-synced with DHT11 relative humidity.</div>
+                </div>
+                <div class="field">
+                    <label style="display:flex; justify-content:space-between; align-items:center;">
+                        <span><span data-i18n="crop.labelPh">Soil pH</span></span>
+                        <span style="background:#dcfce7; color:#15803d; font-size:0.68rem; font-weight:800; padding:2px 8px; border-radius:10px; border:1px solid #86efac;"><i class="fa-solid fa-tower-broadcast"></i> LIVE SENSOR</span>
+                    </label>
+                    <input type="number" step="any" name="ph" id="inputPh" value="6.5" required>
+                    <div class="hint" id="hintPh">Auto-synced with A0 pH probe reading.</div>
                 </div>
                 <div class="field"><label data-i18n="crop.labelRainfall">Rainfall (mm)</label><input type="number" step="any" name="rainfall" value="200" required></div>
                 <button type="submit" class="predict-btn" data-i18n="crop.recommendBtn"><i class="fa-solid fa-wand-magic-sparkles" style="margin-right: 6px;"></i>Recommend Crops</button>
             </form>
             <div class="gap-note">
-                <span data-i18n="crop.gapNote">Input gap, as documented in the synopsis: the agreed sensor kit measures pH, temperature and humidity live, but not N, P, K or rainfall. Those four values are entered manually here (from a soil-health card / weather API) until the optional NPK probe add-on is fitted.</span>
+                <span data-i18n="crop.gapNote">Hardware status: Temperature, Humidity, and Soil pH are streamed directly from your Arduino UNO. Nitrogen (N), Phosphorus (P), Potassium (K), and Rainfall are entered from your local soil card / weather forecast.</span>
             </div>
         </div>
 
@@ -292,6 +326,53 @@
             <div id="err"></div>
             <div id="resultArea">
                 <div class="result-placeholder" id="placeholder" data-i18n="crop.placeholder">Fill in the readings and click Recommend to see results.</div>
+            </div>
+
+            <!-- Gemini AI Agronomist Insights Card (Scientific) -->
+            <div id="aiAdvisoryCard" style="display:none; margin-top:20px; background:linear-gradient(135deg, #092c1a 0%, #144626 100%); color:#ffffff; border-radius:14px; padding:18px 20px; box-shadow:0 8px 24px rgba(10,61,36,0.3); border:1px solid #166534;">
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; border-bottom:1px solid rgba(255,255,255,0.15); padding-bottom:10px;">
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <div style="width:34px; height:34px; border-radius:10px; background:linear-gradient(135deg, #f59e0b, #d97706); display:flex; align-items:center; justify-content:center; color:#ffffff; font-size:1rem; box-shadow:0 3px 8px rgba(245,158,11,0.4);">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        </div>
+                        <div>
+                            <h4 style="margin:0; font-size:1rem; font-weight:800; color:#ffffff;">Gemini AI Agronomist Insights</h4>
+                            <div style="font-size:0.72rem; color:#86efac; font-weight:600;">Tailored from live Arduino readings + crop prediction</div>
+                        </div>
+                    </div>
+                    <span style="background:rgba(245,158,11,0.2); color:#fef08a; font-size:0.7rem; font-weight:700; padding:3px 10px; border-radius:12px; border:1px solid rgba(245,158,11,0.5);">
+                        <i class="fa-solid fa-microchip"></i> AI Advisory
+                    </span>
+                </div>
+
+                <div id="aiVerdict" style="font-size:0.88rem; line-height:1.5; color:#f0fdf4; margin-bottom:14px; background:rgba(0,0,0,0.25); padding:10px 14px; border-radius:8px; border-left:4px solid #f59e0b;"></div>
+
+                <div style="display:grid; grid-template-columns:1fr; gap:10px;" id="aiGrid">
+                    <div style="background:rgba(255,255,255,0.06); padding:10px 14px; border-radius:8px; border:1px solid rgba(255,255,255,0.08);">
+                        <div style="font-size:0.78rem; font-weight:800; color:#86efac; margin-bottom:3px; display:flex; align-items:center; gap:6px;">
+                            <i class="fa-solid fa-flask-vial"></i> Soil &amp; pH Correction Plan
+                        </div>
+                        <div id="aiSoilPh" style="font-size:0.8rem; color:#e2e8f0; line-height:1.4;"></div>
+                    </div>
+                    <div style="background:rgba(255,255,255,0.06); padding:10px 14px; border-radius:8px; border:1px solid rgba(255,255,255,0.08);">
+                        <div style="font-size:0.78rem; font-weight:800; color:#38bdf8; margin-bottom:3px; display:flex; align-items:center; gap:6px;">
+                            <i class="fa-solid fa-droplet"></i> Precision Irrigation &amp; Moisture Guide
+                        </div>
+                        <div id="aiIrrigation" style="font-size:0.8rem; color:#e2e8f0; line-height:1.4;"></div>
+                    </div>
+                    <div style="background:rgba(255,255,255,0.06); padding:10px 14px; border-radius:8px; border:1px solid rgba(255,255,255,0.08);">
+                        <div style="font-size:0.78rem; font-weight:800; color:#fde047; margin-bottom:3px; display:flex; align-items:center; gap:6px;">
+                            <i class="fa-solid fa-seedling"></i> Targeted Fertilizer &amp; N-P-K Schedule
+                        </div>
+                        <div id="aiFertilizer" style="font-size:0.8rem; color:#e2e8f0; line-height:1.4;"></div>
+                    </div>
+                    <div style="background:rgba(255,255,255,0.06); padding:10px 14px; border-radius:8px; border:1px solid rgba(255,255,255,0.08);">
+                        <div style="font-size:0.78rem; font-weight:800; color:#fb923c; margin-bottom:3px; display:flex; align-items:center; gap:6px;">
+                            <i class="fa-solid fa-shield-virus"></i> Climate &amp; Pest Safeguard
+                        </div>
+                        <div id="aiClimate" style="font-size:0.8rem; color:#e2e8f0; line-height:1.4;"></div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -332,13 +413,21 @@
                     <input type="number" step="any" name="rainfall" value="2900" required>
                     <div class="hint">Will auto-fill from the sensor node's rainfall estimate once hardware is connected.</div>
                 </div>
-                <div class="field"><label>Temperature (&deg;C)<span class="sensor-tag">sensor-ready</span></label>
-                    <input type="number" step="any" name="temperature" value="27" required>
-                    <div class="hint">Will auto-fill from the live DHT22 reading once hardware is connected.</div>
+                <div class="field">
+                    <label style="display:flex; justify-content:space-between; align-items:center;">
+                        <span>Temperature (&deg;C)</span>
+                        <span style="background:#dcfce7; color:#15803d; font-size:0.68rem; font-weight:800; padding:2px 8px; border-radius:10px; border:1px solid #86efac;"><i class="fa-solid fa-tower-broadcast"></i> LIVE SENSOR</span>
+                    </label>
+                    <input type="number" step="any" name="temperature" id="regionalTemp" value="27" required>
+                    <div class="hint">Auto-filled from the live Arduino DHT11 sensor.</div>
                 </div>
-                <div class="field"><label>Humidity (%)<span class="sensor-tag">sensor-ready</span></label>
-                    <input type="number" step="any" name="humidity" value="60" required>
-                    <div class="hint">Will auto-fill from the live DHT22 reading once hardware is connected.</div>
+                <div class="field">
+                    <label style="display:flex; justify-content:space-between; align-items:center;">
+                        <span>Humidity (%)</span>
+                        <span style="background:#dcfce7; color:#15803d; font-size:0.68rem; font-weight:800; padding:2px 8px; border-radius:10px; border:1px solid #86efac;"><i class="fa-solid fa-tower-broadcast"></i> LIVE SENSOR</span>
+                    </label>
+                    <input type="number" step="any" name="humidity" id="regionalHum" value="60" required>
+                    <div class="hint">Auto-filled from the live Arduino DHT11 sensor.</div>
                 </div>
                 <button type="submit" class="predict-btn"><i class="fa-solid fa-wand-magic-sparkles" style="margin-right: 6px;"></i>Recommend Crops</button>
             </form>
@@ -353,6 +442,53 @@
             <div id="regionalResultArea">
                 <div class="result-placeholder" data-i18n="crop.regionalPlaceholder">Select your location and field conditions, then click Recommend.</div>
             </div>
+
+            <!-- Gemini AI Agronomist Insights Card (Regional) -->
+            <div id="regionalAiAdvisoryCard" style="display:none; margin-top:20px; background:linear-gradient(135deg, #092c1a 0%, #144626 100%); color:#ffffff; border-radius:14px; padding:18px 20px; box-shadow:0 8px 24px rgba(10,61,36,0.3); border:1px solid #166534;">
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; border-bottom:1px solid rgba(255,255,255,0.15); padding-bottom:10px;">
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <div style="width:34px; height:34px; border-radius:10px; background:linear-gradient(135deg, #f59e0b, #d97706); display:flex; align-items:center; justify-content:center; color:#ffffff; font-size:1rem; box-shadow:0 3px 8px rgba(245,158,11,0.4);">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        </div>
+                        <div>
+                            <h4 style="margin:0; font-size:1rem; font-weight:800; color:#ffffff;">Gemini AI Agronomist Insights</h4>
+                            <div style="font-size:0.72rem; color:#86efac; font-weight:600;">Karnataka Regional Advisory • Powered by Google Gemini</div>
+                        </div>
+                    </div>
+                    <span style="background:rgba(245,158,11,0.2); color:#fef08a; font-size:0.7rem; font-weight:700; padding:3px 10px; border-radius:12px; border:1px solid rgba(245,158,11,0.5);">
+                        <i class="fa-solid fa-microchip"></i> AI Advisory
+                    </span>
+                </div>
+
+                <div id="regionalAiVerdict" style="font-size:0.88rem; line-height:1.5; color:#f0fdf4; margin-bottom:14px; background:rgba(0,0,0,0.25); padding:10px 14px; border-radius:8px; border-left:4px solid #f59e0b;"></div>
+
+                <div style="display:grid; grid-template-columns:1fr; gap:10px;">
+                    <div style="background:rgba(255,255,255,0.06); padding:10px 14px; border-radius:8px; border:1px solid rgba(255,255,255,0.08);">
+                        <div style="font-size:0.78rem; font-weight:800; color:#86efac; margin-bottom:3px; display:flex; align-items:center; gap:6px;">
+                            <i class="fa-solid fa-layer-group"></i> Soil Conditioning &amp; Care
+                        </div>
+                        <div id="regionalAiSoil" style="font-size:0.8rem; color:#e2e8f0; line-height:1.4;"></div>
+                    </div>
+                    <div style="background:rgba(255,255,255,0.06); padding:10px 14px; border-radius:8px; border:1px solid rgba(255,255,255,0.08);">
+                        <div style="font-size:0.78rem; font-weight:800; color:#38bdf8; margin-bottom:3px; display:flex; align-items:center; gap:6px;">
+                            <i class="fa-solid fa-droplet"></i> Water Management &amp; Irrigation Plan
+                        </div>
+                        <div id="regionalAiIrrigation" style="font-size:0.8rem; color:#e2e8f0; line-height:1.4;"></div>
+                    </div>
+                    <div style="background:rgba(255,255,255,0.06); padding:10px 14px; border-radius:8px; border:1px solid rgba(255,255,255,0.08);">
+                        <div style="font-size:0.78rem; font-weight:800; color:#fde047; margin-bottom:3px; display:flex; align-items:center; gap:6px;">
+                            <i class="fa-solid fa-seedling"></i> Nutrient Management
+                        </div>
+                        <div id="regionalAiFertilizer" style="font-size:0.8rem; color:#e2e8f0; line-height:1.4;"></div>
+                    </div>
+                    <div style="background:rgba(255,255,255,0.06); padding:10px 14px; border-radius:8px; border:1px solid rgba(255,255,255,0.08);">
+                        <div style="font-size:0.78rem; font-weight:800; color:#fb923c; margin-bottom:3px; display:flex; align-items:center; gap:6px;">
+                            <i class="fa-solid fa-shield-virus"></i> Regional Climate &amp; Pest Safeguards
+                        </div>
+                        <div id="regionalAiClimate" style="font-size:0.8rem; color:#e2e8f0; line-height:1.4;"></div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
     {% else %}
@@ -364,6 +500,79 @@
 </div>
 
 <script>
+async function fetchLiveSensorData(isManualClick = false) {
+    const btnIcon = document.getElementById('syncBtnIcon');
+    if (btnIcon) btnIcon.classList.add('fa-spin');
+
+    try {
+        const res = await fetch("{{ url_for('telemetry_bp.api_latest') }}");
+        const data = await res.json();
+        
+        const dot = document.getElementById('sensorSyncDot');
+        const banner = document.getElementById('sensorSyncBanner');
+        const msg = document.getElementById('sensorSyncMsg');
+        const details = document.getElementById('sensorSyncDetails');
+
+        if (data.status === 'no data yet' || !data.ts) {
+            if (dot) dot.style.background = '#ef4444';
+            if (msg) msg.textContent = 'Hardware Node Waiting: No readings captured yet';
+            if (details) details.textContent = 'Plug your Arduino into USB to auto-stream sensor readings.';
+            return;
+        }
+
+        const isOnline = Boolean(data.node_online);
+        const timeStr = new Date(data.ts).toLocaleTimeString();
+
+        if (isOnline) {
+            if (dot) { dot.style.background = '#10b981'; dot.style.boxShadow = '0 0 10px #10b981'; }
+            if (banner) { banner.style.background = '#f0fdf4'; banner.style.borderColor = '#86efac'; }
+            if (msg) msg.innerHTML = '<i class="fa-solid fa-tower-broadcast" style="margin-right:4px;"></i> Live Sensor Node Active • Synchronized';
+            if (details) details.textContent = `Auto-filled at ${timeStr} • Temp: ${data.air_temp_c != null ? data.air_temp_c.toFixed(1)+'°C' : 'ERR'}, Humidity: ${data.humidity_pct != null ? data.humidity_pct.toFixed(1)+'%' : 'ERR'}, Soil pH: ${data.ph != null ? data.ph.toFixed(2) : '--'}, Moisture: ${data.moisture_pct != null ? data.moisture_pct.toFixed(1)+'%' : '--'}`;
+
+            // Auto-fill Scientific form
+            if (data.air_temp_c != null) document.getElementById('inputTemp').value = data.air_temp_c.toFixed(1);
+            if (data.humidity_pct != null) document.getElementById('inputHum').value = data.humidity_pct.toFixed(1);
+            if (data.ph != null) document.getElementById('inputPh').value = data.ph.toFixed(2);
+
+            // Auto-fill Regional form
+            const rTemp = document.getElementById('regionalTemp');
+            const rHum = document.getElementById('regionalHum');
+            if (rTemp && data.air_temp_c != null) rTemp.value = data.air_temp_c.toFixed(1);
+            if (rHum && data.humidity_pct != null) rHum.value = data.humidity_pct.toFixed(1);
+
+            // Flash inputs with subtle green glow
+            ['inputTemp', 'inputHum', 'inputPh', 'regionalTemp', 'regionalHum'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.style.transition = 'background-color 0.4s ease';
+                    el.style.backgroundColor = '#dcfce7';
+                    setTimeout(() => { el.style.backgroundColor = '#ffffff'; }, 800);
+                }
+            });
+        } else {
+            if (dot) { dot.style.background = '#f59e0b'; dot.style.boxShadow = 'none'; }
+            if (banner) { banner.style.background = '#fffbeb'; banner.style.borderColor = '#fde68a'; }
+            if (msg) msg.innerHTML = '<i class="fa-solid fa-triangle-exclamation" style="margin-right:4px;"></i> Sensor Node Idle / Using Cached Telemetry';
+            if (details) details.textContent = `Last recorded at ${timeStr} • Pre-filled cached values (Temp: ${data.air_temp_c || '--'}°C, Hum: ${data.humidity_pct || '--'}%, pH: ${data.ph || '--'})`;
+
+            if (data.air_temp_c != null) document.getElementById('inputTemp').value = data.air_temp_c.toFixed(1);
+            if (data.humidity_pct != null) document.getElementById('inputHum').value = data.humidity_pct.toFixed(1);
+            if (data.ph != null) document.getElementById('inputPh').value = data.ph.toFixed(2);
+        }
+    } catch (e) {
+        console.error("fetchLiveSensorData error:", e);
+    } finally {
+        if (btnIcon) {
+            setTimeout(() => { btnIcon.classList.remove('fa-spin'); }, 500);
+        }
+    }
+}
+
+// Automatically fetch on page load
+document.addEventListener('DOMContentLoaded', () => {
+    fetchLiveSensorData(false);
+});
+
 function switchAdvisorTab(tab) {
     document.getElementById('tabScientific').classList.toggle('active', tab === 'scientific');
     document.getElementById('tabRegional').classList.toggle('active', tab === 'regional');
@@ -405,6 +614,19 @@ document.getElementById('cropForm').addEventListener('submit', async (e) => {
         if (data.note) html += `<div class="note">${data.note}</div>`;
         html += `<div class="note">Headline pick from <strong>${data.primary_model}</strong>.</div>`;
         resultArea.innerHTML = html;
+
+        // Populate Gemini AI Advisory (Scientific)
+        const aiCard = document.getElementById('aiAdvisoryCard');
+        if (data.ai_advisory) {
+            document.getElementById('aiVerdict').innerHTML = `<i class="fa-solid fa-quote-left" style="opacity:0.6; margin-right:6px;"></i><strong>Agronomist Assessment:</strong> ${data.ai_advisory.verdict_summary || ''}`;
+            document.getElementById('aiSoilPh').textContent = data.ai_advisory.soil_ph_action || '--';
+            document.getElementById('aiIrrigation').textContent = data.ai_advisory.irrigation_advice || '--';
+            document.getElementById('aiFertilizer').textContent = data.ai_advisory.fertilizer_schedule || '--';
+            document.getElementById('aiClimate').textContent = data.ai_advisory.climate_and_pest_alert || '--';
+            if (aiCard) aiCard.style.display = 'block';
+        } else {
+            if (aiCard) aiCard.style.display = 'none';
+        }
 
         // Model comparison table
         const body = document.getElementById('compareBody');
@@ -477,6 +699,19 @@ if (regionalForm) {
             }
             html += `<div class="note">Regional Advisor trained on ${data.trained_on || '~3,000'} real farm records across Karnataka. Yield and price figures are historical averages for the recommended crop, not a forecast.</div>`;
             resultArea.innerHTML = html;
+
+            // Populate Gemini AI Advisory (Regional)
+            const regAiCard = document.getElementById('regionalAiAdvisoryCard');
+            if (data.ai_advisory) {
+                document.getElementById('regionalAiVerdict').innerHTML = `<i class="fa-solid fa-quote-left" style="opacity:0.6; margin-right:6px;"></i><strong>Regional Agronomic Assessment:</strong> ${data.ai_advisory.verdict_summary || ''}`;
+                document.getElementById('regionalAiSoil').textContent = data.ai_advisory.soil_ph_action || '--';
+                document.getElementById('regionalAiIrrigation').textContent = data.ai_advisory.irrigation_advice || '--';
+                document.getElementById('regionalAiFertilizer').textContent = data.ai_advisory.fertilizer_schedule || '--';
+                document.getElementById('regionalAiClimate').textContent = data.ai_advisory.climate_and_pest_alert || '--';
+                if (regAiCard) regAiCard.style.display = 'block';
+            } else {
+                if (regAiCard) regAiCard.style.display = 'none';
+            }
         } catch (err) {
             errBox.textContent = (window.KrishiI18n ? KrishiI18n.t('crop.serverUnreachable') : 'Could not reach the server.');
             errBox.style.display = 'block';

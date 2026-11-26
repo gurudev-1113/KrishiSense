@@ -6,7 +6,7 @@
 <title>KrishiSense &mdash; Smart Farming Kit</title>
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0a3d24">
-<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="KrishiSense">
 <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
@@ -258,7 +258,7 @@ footer { text-align:center; padding:34px; color:var(--text-muted); font-size:0.8
     <a href="#modules" class="nav-desktop-link" data-i18n="nav.modules">Modules</a>
     <a href="#hardware" class="nav-desktop-link" data-i18n="nav.hardware">Hardware</a>
     {% if session.get('user_id') %}
-      <a href="{{ url_for('dashboard') }}" class="cta" data-i18n="nav.dashboard">Dashboard</a>
+      <a href="{{ url_for('client_dashboard.client_dashboard') }}" class="cta" data-i18n="nav.dashboard">Dashboard</a>
     {% else %}
       <a href="{{ url_for('login') }}" class="nav-login-link" data-i18n="nav.login">Login</a>
       <a href="{{ url_for('register') }}" class="cta" data-i18n="nav.getstarted">Get Started</a>
@@ -275,7 +275,7 @@ footer { text-align:center; padding:34px; color:var(--text-muted); font-size:0.8
   <p data-i18n="hero.desc">KrishiSense closes the loop on what to sow, when to water, whether a leaf spot matters, and when to sell &mdash; with a live sensor node, a crop recommender, a leaf disease detector and a mandi price forecaster in one integrated system.</p>
   <div class="hero-actions">
     {% if session.get('user_id') %}
-      <a href="{{ url_for('dashboard') }}" class="btn btn-primary"><i class="fas fa-gauge-high"></i> Open Dashboard</a>
+      <a href="{{ url_for('client_dashboard.client_dashboard') if session.get('user_id') else url_for('login') }}" class="btn btn-primary"><i class="fa-solid fa-table-columns"></i> Open Dashboard</a>
     {% else %}
       <a href="{{ url_for('register') }}" class="btn btn-primary"><i class="fas fa-arrow-right"></i> Get Started</a>
       <a href="{{ url_for('login') }}" class="btn btn-outline"><i class="fas fa-right-to-bracket"></i> Login</a>

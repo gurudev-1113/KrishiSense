@@ -77,6 +77,7 @@ from blueprints.disease_module import disease_bp
 from blueprints.telemetry_module import telemetry_bp, init_telemetry_db, start_simulator_if_enabled
 from blueprints.assistant_module import assistant_bp, init_activity_table
 from admin_dashboard import admin_dashboard_bp
+from client_dashboard import client_dashboard_bp
 
 
 class _BoosterPredictAdapter:
@@ -99,6 +100,7 @@ app.register_blueprint(disease_bp)
 app.register_blueprint(telemetry_bp)
 app.register_blueprint(assistant_bp)
 app.register_blueprint(admin_dashboard_bp)
+app.register_blueprint(client_dashboard_bp)
 
 init_telemetry_db()
 init_activity_table()
@@ -1201,7 +1203,7 @@ def login():
             from blueprints.assistant_module import log_activity
             log_activity(user[1], "login", f"User {user[1]} logged in", page="/dashboard", profile_image=user_avatar)
             flash('Login successful!', 'success')
-            return redirect(url_for('dashboard'))
+            return redirect(url_for('client_dashboard.client_dashboard'))
         else:
             flash('Invalid username or password!', 'danger')
     
@@ -1786,13 +1788,30 @@ def api_predict():
     # Log feature entry into user activities with profile image
     try:
         from blueprints.assistant_module import log_activity
+        meta_payload = {
+            "module": "price_prediction",
+            "commodity": commodity,
+            "market": market,
+            "current_price": round(float(last_price), 2),
+            "predicted_price": round(float(predicted_price), 2),
+            "price_diff_abs": round(float(price_diff_abs), 2),
+            "recommendation": action,
+            "action": action,
+            "reason": reason,
+            "seasonal_tip": seasonal_tip,
+            "best_model": best_model_key,
+            "best_model_rmse": best_model_rmse,
+            "best_model_mae": best_model_mae,
+            "model_predictions": convert_to_serializable(model_predictions)
+        }
         log_activity(
             username=session.get("username", "guest"),
             action_type="price_prediction",
             description=f"Predicted {commodity} @ {market}: ₹{predicted_price:.2f}",
             details=f"Recommendation: {action}, Expected change: {price_diff_abs:+.1f}%",
             page="/dashboard",
-            profile_image=session.get("profile_image")
+            profile_image=session.get("profile_image"),
+            meta_json=meta_payload
         )
     except Exception as e:
         print(f"Could not log predict activity: {e}")
@@ -1985,6 +2004,27 @@ def api_predict_months():
         "variety": variety,
         "months": monthly_table
     }
+
+    try:
+        from blueprints.assistant_module import log_activity
+        log_activity(
+            username=session.get("username", "guest"),
+            action_type="multi_month_forecast",
+            description=f"5-Month Forecast: {commodity} @ {market}",
+            details=f"Projected {len(monthly_table)} months for {commodity}",
+            page="/dashboard",
+            profile_image=session.get("profile_image"),
+            meta_json={
+                "module": "price_forecast_5m",
+                "commodity": commodity,
+                "market": market,
+                "variety": variety,
+                "months": monthly_table
+            }
+        )
+    except Exception as e:
+        print(f"Could not log predict-months activity: {e}")
+
     response = convert_to_serializable(response)
     return jsonify(response)
 

@@ -3,16 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>KrishiSense | Sensor Node</title>
+    <title>KrishiSense | High-Tech Sensor Node Dashboard</title>
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#0a3d24">
-    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="KrishiSense">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}?v=3">
     <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}?v=3">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/voice-assistant.css', v='20261028_1') }}">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
@@ -21,40 +21,34 @@
             --primary: #0a3d24;
             --primary-light: #15803d;
             --primary-dark: #062a18;
+            --emerald-500: #10b981;
+            --emerald-600: #059669;
             --gold: #f59e0b;
             --gold-light: #fbbf24;
-            --light-green: #f0fdf4;
             --dark: #0f172a;
             --dark-soft: #334155;
             --text-muted: #64748b;
+            --surface-card: #ffffff;
             --surface-border: #e2e8f0;
-            --radius: 18px;
-            --shadow: 0 10px 25px -5px rgba(10, 61, 36, 0.07), 0 8px 10px -6px rgba(10, 61, 36, 0.04);
+            --radius-lg: 20px;
+            --radius-md: 14px;
+            --shadow-card: 0 10px 25px -5px rgba(10, 61, 36, 0.06), 0 8px 10px -6px rgba(10, 61, 36, 0.04);
             --shadow-hover: 0 20px 35px -5px rgba(10, 61, 36, 0.12), 0 10px 10px -5px rgba(10, 61, 36, 0.05);
         }
         * { margin:0; padding:0; box-sizing:border-box; }
         body {
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
             background:
-                radial-gradient(1000px circle at 10% 10%, rgba(16, 185, 129, 0.08), transparent 60%),
-                radial-gradient(800px circle at 90% 80%, rgba(245, 158, 11, 0.07), transparent 50%),
+                radial-gradient(1100px circle at 15% 10%, rgba(16, 185, 129, 0.08), transparent 60%),
+                radial-gradient(900px circle at 85% 85%, rgba(245, 158, 11, 0.07), transparent 50%),
                 linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
             background-attachment: fixed;
             color: var(--dark);
             min-height: 100vh;
             line-height: 1.5;
         }
-        .brand-logo-img {
-            width: 40px;
-            height: 40px;
-            border-radius: 50%;
-            object-fit: contain;
-            margin-right: 11px;
-            background: #fff;
-            padding: 2px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-            vertical-align: middle;
-        }
+
+        /* Topbar Nav */
         .krishi-nav {
             background: #0a3d24;
             border-bottom: 3px solid var(--gold);
@@ -72,7 +66,7 @@
         .krishi-nav a {
             color: #cbd5e1;
             text-decoration: none;
-            margin-left: 10px;
+            margin-left: 8px;
             font-weight: 600;
             font-size: 0.88rem;
             padding: 7px 14px;
@@ -98,6 +92,17 @@
             align-items: center;
             letter-spacing: -0.4px;
         }
+        .brand-logo-img {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            object-fit: contain;
+            margin-right: 11px;
+            background: #fff;
+            padding: 2px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+            vertical-align: middle;
+        }
         .lang-toggle {
             display: flex;
             background: rgba(255, 255, 255, 0.12);
@@ -121,62 +126,441 @@
             color: #0f172a;
             box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
         }
-        body > .skiptranslate.goog-te-gadget-icon, .goog-te-banner-frame { display:none !important; }
-        body { top: 0 !important; }
-        .wrap { max-width:1200px; margin:0 auto; padding:36px 20px 60px; }
-        h1 { font-size:2rem; font-weight:800; color: var(--primary-dark); margin-bottom:6px; letter-spacing: -0.5px; }
-        .sub { color: var(--text-muted); font-size: 0.98rem; margin-bottom:12px; }
-        .status-line { display:flex; align-items:center; gap:8px; margin-bottom:28px; font-size:0.9rem; font-weight: 600; color: var(--dark-soft); }
-        .dot { width:10px; height:10px; border-radius:50%; background:#ccc; }
-        .dot.online { background:#10b981; box-shadow:0 0 8px #10b981; }
-        .dot.offline { background:#ef4444; box-shadow:0 0 8px #ef4444; }
-        .gauges { display:grid; grid-template-columns:repeat(4,1fr); gap:18px; margin-bottom:24px; }
-        @media (max-width:860px) { .gauges { grid-template-columns:repeat(2,1fr); } }
-        @media (max-width:768px) {
-            .krishi-nav { padding: 12px 14px; flex-direction: column; text-align: center; }
-            .krishi-nav a { margin-left: 2px; padding: 5px 8px; font-size: 0.76rem; }
-            .wrap { padding: 20px 14px 40px; }
-            h1 { font-size: 1.6rem; }
+
+        /* Layout Container */
+        .wrap { max-width: 1240px; margin: 0 auto; padding: 28px 20px 60px; }
+
+        /* Real-Time Cadence Progress Sweep */
+        .sync-sweep-bar {
+            width: 100%;
+            height: 3px;
+            background: #e2e8f0;
+            border-radius: 3px;
+            overflow: hidden;
+            margin-bottom: 20px;
         }
-        @media (max-width:480px) {
-            .gauges { grid-template-columns: 1fr 1fr; gap: 10px; }
-            .gauge { padding: 16px 12px; }
-            .gauge .value { font-size: 1.6rem; }
-            .card { padding: 18px 14px; }
+        .sync-sweep-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #10b981, #06b6d4, #10b981);
+            background-size: 200% 100%;
+            transition: width 2s linear;
         }
-        .gauge {
-            background:#fff; border-radius:var(--radius); padding:22px; text-align:center;
-            border: 1px solid var(--surface-border); box-shadow: var(--shadow); transition: all 0.25s ease;
+
+        /* Hero Header Section */
+        .hero-header {
+            background: #ffffff;
+            border-radius: var(--radius-lg);
+            padding: 24px 28px;
+            border: 1px solid var(--surface-border);
+            box-shadow: var(--shadow-card);
+            margin-bottom: 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 18px;
+            position: relative;
+            overflow: hidden;
         }
-        .gauge:hover { transform: translateY(-3px); box-shadow: var(--shadow-hover); border-color: #cbd5e1; }
-        .gauge .label { font-size:0.75rem; color: var(--text-muted); font-weight:700; text-transform:uppercase; letter-spacing:0.05em; }
-        .gauge .value { font-size:2.2rem; font-weight:800; color: var(--primary-dark); margin-top:6px; letter-spacing: -1px; }
-        .gauge .unit { font-size:0.88rem; color: var(--text-muted); font-weight: 600; margin-left: 2px; }
-        .panels { display:grid; grid-template-columns: 1.4fr 1fr; gap:20px; }
-        @media (max-width:960px) { .panels { grid-template-columns:1fr; } }
-        .card {
-            background:#fff; border-radius:var(--radius); padding:24px 26px; border: 1px solid var(--surface-border);
-            box-shadow: var(--shadow); transition: all 0.25s ease;
+        .hero-header::before {
+            content: '';
+            position: absolute;
+            left: 0; top: 0; bottom: 0;
+            width: 5px;
+            background: linear-gradient(180deg, #10b981, #f59e0b);
         }
-        .card:hover { box-shadow: var(--shadow-hover); }
-        .card h3 { color: var(--primary-dark); margin-bottom:16px; font-size: 1.15rem; font-weight: 800; }
-        .alert-item { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:12px 14px; border-radius:10px; margin-bottom:8px; font-size:0.88rem; }
-        .alert-item.critical { background:#fef2f2; border: 1px solid #fee2e2; border-left:4px solid #ef4444; }
-        .alert-item.warning { background:#fffbeb; border: 1px solid #fef3c7; border-left:4px solid var(--gold); }
-        .alert-item.info { background:#f0f9ff; border: 1px solid #e0f2fe; border-left:4px solid #0284c7; }
-        .alert-item .sev { font-weight:800; text-transform:uppercase; font-size:0.7rem; margin-bottom: 2px; }
-        .no-alerts { color: var(--text-muted); padding:32px; text-align:center; font-size: 0.92rem; }
-        .sim-badge {
-            display:inline-block; background:#fffbeb; color:#92400e; border:1px solid #fde68a;
-            padding:4px 12px; border-radius:20px; font-size:0.72rem; font-weight:800; margin-left:10px; vertical-align: middle;
+        .hero-title-area h1 {
+            font-size: 1.85rem;
+            font-weight: 800;
+            color: var(--primary-dark);
+            letter-spacing: -0.5px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
         }
-        .health-card { display:flex; align-items:center; gap:20px; background: #f8fafc; padding: 20px; border-radius: 12px; border: 1px solid #e2e8f0; }
-        .health-icon { font-size:2.4rem; display: flex; align-items: center; justify-content: center; }
-        .health-status { font-size:1.2rem; font-weight:800; }
-        .health-status.healthy { color:#059669; }
-        .health-status.attention { color:#dc2626; }
-        .health-status.warming_up, .health-status.unavailable, .health-status.error { color:#d97706; }
-        .health-sub { font-size:0.86rem; color: var(--text-muted); margin-top:3px; }
+        .hero-title-area p {
+            color: var(--text-muted);
+            font-size: 0.92rem;
+            margin-top: 4px;
+            font-weight: 500;
+        }
+        .live-status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px;
+            border-radius: 30px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            transition: all 0.3s ease;
+        }
+        .live-status-pill.online {
+            background: #dcfce7;
+            color: #14532d;
+            border: 1px solid #86efac;
+            box-shadow: 0 2px 8px rgba(16, 185, 129, 0.18);
+        }
+        .live-status-pill.offline {
+            background: #fef2f2;
+            color: #991b1b;
+            border: 1px solid #fca5a5;
+        }
+
+        .pulse-beacon {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #10b981;
+            box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+            animation: pulseWave 1.8s infinite;
+        }
+        .pulse-beacon.offline {
+            background: #ef4444;
+            box-shadow: none;
+            animation: none;
+        }
+        @keyframes pulseWave {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        .hero-telemetry-meta {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        .meta-chip {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            padding: 8px 14px;
+            border-radius: 10px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--dark-soft);
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+        .meta-chip i { color: #10b981; }
+
+        /* The 4 High-Tech Sensor Cards */
+        .gauge-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            margin-bottom: 24px;
+        }
+        @media (max-width: 1024px) { .gauge-grid { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 580px) { .gauge-grid { grid-template-columns: 1fr; } }
+
+        .sensor-card {
+            background: #ffffff;
+            border-radius: var(--radius-lg);
+            padding: 22px 20px;
+            border: 1px solid var(--surface-border);
+            box-shadow: var(--shadow-card);
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .sensor-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-hover);
+        }
+        .sensor-card.flash-update {
+            animation: cardFlash 0.6s ease;
+        }
+        @keyframes cardFlash {
+            0% { border-color: var(--surface-border); }
+            50% { border-color: #10b981; box-shadow: 0 0 15px rgba(16, 185, 129, 0.25); }
+            100% { border-color: var(--surface-border); }
+        }
+
+        /* Distinct Color Accents per Sensor */
+        .sensor-card.moisture-theme { border-top: 4px solid #0284c7; }
+        .sensor-card.temp-theme { border-top: 4px solid #ea580c; }
+        .sensor-card.humidity-theme { border-top: 4px solid #06b6d4; }
+        .sensor-card.ph-theme { border-top: 4px solid #10b981; }
+
+        .card-header-line {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .sensor-badge-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+        }
+        .moisture-theme .sensor-badge-icon { background: #e0f2fe; color: #0284c7; }
+        .temp-theme .sensor-badge-icon { background: #ffedd5; color: #ea580c; }
+        .humidity-theme .sensor-badge-icon { background: #cffafe; color: #0891b2; }
+        .ph-theme .sensor-badge-icon { background: #dcfce7; color: #059669; }
+
+        .sensor-name {
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+        }
+        .sensor-state-pill {
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 12px;
+            text-transform: uppercase;
+        }
+
+        .sensor-value-row {
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+            margin: 6px 0 14px;
+        }
+        .sensor-main-value {
+            font-family: 'JetBrains Mono', 'Inter', monospace;
+            font-size: 2.35rem;
+            font-weight: 800;
+            color: var(--dark);
+            letter-spacing: -1px;
+            line-height: 1;
+        }
+        .sensor-unit {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+
+        /* Micro Visual Meters */
+        .meter-track {
+            width: 100%;
+            height: 7px;
+            background: #f1f5f9;
+            border-radius: 10px;
+            position: relative;
+            overflow: hidden;
+            margin-bottom: 8px;
+        }
+        .meter-fill {
+            height: 100%;
+            border-radius: 10px;
+            transition: width 0.8s ease;
+        }
+        .moisture-fill { background: linear-gradient(90deg, #38bdf8, #0284c7); }
+        .temp-fill { background: linear-gradient(90deg, #fb923c, #ea580c); }
+        .humidity-fill { background: linear-gradient(90deg, #67e8f9, #0891b2); }
+
+        /* Rainbow pH Spectrum Visual Bar */
+        .ph-spectrum-bar {
+            width: 100%;
+            height: 10px;
+            border-radius: 6px;
+            background: linear-gradient(90deg, #ef4444 0%, #f97316 20%, #eab308 40%, #10b981 50%, #06b6d4 65%, #6366f1 85%, #8b5cf6 100%);
+            position: relative;
+            margin-bottom: 8px;
+        }
+        .ph-indicator-needle {
+            position: absolute;
+            top: -3px;
+            width: 4px;
+            height: 16px;
+            background: #0f172a;
+            border: 1px solid #ffffff;
+            border-radius: 2px;
+            box-shadow: 0 0 4px rgba(0,0,0,0.5);
+            transform: translateX(-50%);
+            transition: left 0.8s ease;
+        }
+        .ph-scale-legend {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.68rem;
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+
+        .meter-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        /* Panels: Chart & Alerts */
+        .panels-grid {
+            display: grid;
+            grid-template-columns: 1.45fr 1fr;
+            gap: 22px;
+            margin-bottom: 24px;
+        }
+        @media (max-width: 960px) { .panels-grid { grid-template-columns: 1fr; } }
+
+        .dashboard-panel {
+            background: #ffffff;
+            border-radius: var(--radius-lg);
+            padding: 24px 26px;
+            border: 1px solid var(--surface-border);
+            box-shadow: var(--shadow-card);
+        }
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 18px;
+        }
+        .panel-header h3 {
+            color: var(--primary-dark);
+            font-size: 1.15rem;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .time-filter-chips {
+            display: flex;
+            gap: 6px;
+            background: #f1f5f9;
+            padding: 3px;
+            border-radius: 20px;
+        }
+        .time-chip {
+            border: none;
+            background: transparent;
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            padding: 3px 10px;
+            border-radius: 14px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .time-chip.active {
+            background: #ffffff;
+            color: var(--dark);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        /* Alert Feed Items */
+        .alert-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 12px 14px;
+            border-radius: 12px;
+            margin-bottom: 10px;
+            font-size: 0.88rem;
+            border: 1px solid transparent;
+            transition: all 0.2s ease;
+        }
+        .alert-item.critical {
+            background: #fef2f2;
+            border-color: #fee2e2;
+            border-left: 4px solid #ef4444;
+        }
+        .alert-item.warning {
+            background: #fffbeb;
+            border-color: #fef3c7;
+            border-left: 4px solid var(--gold);
+        }
+        .alert-item.info {
+            background: #f0fdf4;
+            border-color: #dcfce7;
+            border-left: 4px solid #10b981;
+        }
+        .alert-sev-tag {
+            font-size: 0.68rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 2px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        /* AI Plant Health Panel (M5) */
+        .plant-health-banner {
+            background: linear-gradient(135deg, #0a3d24 0%, #14532d 100%);
+            border-radius: var(--radius-lg);
+            padding: 24px 28px;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 20px;
+            box-shadow: 0 10px 30px rgba(10, 61, 36, 0.25);
+            position: relative;
+            overflow: hidden;
+        }
+        .plant-health-banner::after {
+            content: '\f4d8';
+            font-family: 'Font Awesome 6 Free';
+            font-weight: 900;
+            position: absolute;
+            right: 20px;
+            bottom: -20px;
+            font-size: 8rem;
+            color: rgba(255, 255, 255, 0.04);
+            pointer-events: none;
+        }
+        .health-left-col {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+        }
+        .health-status-icon-box {
+            width: 58px;
+            height: 58px;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            color: #10b981;
+        }
+        .health-status-title {
+            font-size: 1.3rem;
+            font-weight: 800;
+            letter-spacing: -0.3px;
+        }
+        .health-status-sub {
+            font-size: 0.88rem;
+            color: #cbd5e1;
+            margin-top: 3px;
+        }
+        .health-metrics-chips {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .health-chip {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            padding: 6px 12px;
+            border-radius: 12px;
+            font-size: 0.78rem;
+            font-weight: 600;
+        }
     </style>
 </head>
 <body>
@@ -192,15 +576,16 @@
             <button type="button" class="lang-btn active" data-lang="en">EN</button>
             <button type="button" class="lang-btn" data-lang="kn">ಕನ</button>
         </div>
+        <a href="{{ url_for('client_dashboard.client_dashboard') }}" data-i18n="nav.clientdashboard"><i class="fa-solid fa-table-columns" style="margin-right:4px;"></i>Dashboard</a>
         <a href="{{ url_for('dashboard') }}" data-i18n="nav.pricedss">Price DSS</a>
         <a href="{{ url_for('crop_bp.crop_form') }}" data-i18n="nav.cropadvisor">Crop Advisor</a>
         <a href="{{ url_for('disease_bp.disease_index') }}" data-i18n="nav.leafscan">Leaf Scan</a>
-        <a href="{{ url_for('telemetry_bp.telemetry_dashboard') }}" class="active-link">Sensor Node</a>
+        <a href="{{ url_for('telemetry_bp.telemetry_dashboard') }}" class="active-link"><i class="fa-solid fa-tower-broadcast" style="margin-right:4px;"></i>Sensor Node</a>
         {% if session.get('is_admin') %}
         <a href="{{ url_for('model_insights') }}" data-i18n="nav.insights">Insights</a>
         <a href="{{ url_for('admin_dashboard.admin_dashboard') }}" data-i18n="nav.admin">Admin</a>
         {% endif %}
-                <div class="user-profile-badge" id="openProfileModalBtn" onclick="openKrishiProfileModal()" style="display:inline-flex; align-items:center; gap:8px; cursor:pointer; padding:3px 10px 3px 4px; border-radius:24px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:#ffffff; user-select:none; transition:all 0.2s ease; text-decoration:none;" title="Click to view & change profile photo">
+        <div class="user-profile-badge" id="openProfileModalBtn" onclick="openKrishiProfileModal()" style="display:inline-flex; align-items:center; gap:8px; cursor:pointer; padding:3px 10px 3px 4px; border-radius:24px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:#ffffff; user-select:none; transition:all 0.2s ease; text-decoration:none;" title="Click to view & change profile photo">
             <img src="{{ profile_image }}" alt="{{ username }}" class="topbar-user-avatar" width="34" height="34" style="width:34px; height:34px; min-width:34px; min-height:34px; max-width:34px; max-height:34px; border-radius:50%; object-fit:cover; display:inline-block; border:2px solid #f59e0b; background:#ffffff; vertical-align:middle; box-shadow:0 2px 6px rgba(0,0,0,0.25);" onerror="this.onerror=null; this.src='/static/img/default-avatar.png';">
             <span style="font-weight:700; font-size:0.86rem; color:#ffffff;">{{ username }}</span>
             <span class="badge-change-photo-btn" style="display:inline-flex; align-items:center; gap:4px; font-size:0.72rem; font-weight:700; background:rgba(245,158,11,0.25); color:#fef08a; border:1px solid rgba(245,158,11,0.6); padding:2px 8px; border-radius:12px; margin-left:2px;" title="Upload or Change Photo"><i class="fa-solid fa-camera"></i> Change</span>
@@ -210,102 +595,488 @@
 </div>
 
 <div class="wrap">
-    <h1><i class="fa-solid fa-tower-broadcast" style="color: var(--gold); margin-right: 8px;"></i><span data-i18n="sensor.title">Sensor Node</span>
-        {% if hardware_status == 'simulate' %}<span class="sim-badge" data-i18n="sensor.badgeSimulated">DEMO DATA -- not real hardware</span>
-        {% elif hardware_status == 'waiting' %}<span class="sim-badge" data-i18n="sensor.badgeWaiting">WAITING FOR HARDWARE</span>
-        {% else %}<span class="sim-badge" style="background:#dcfce7;color:#14532d;border-color:#86efac;" data-i18n="sensor.badgeConnected">ARDUINO CONNECTED</span>{% endif %}
-    </h1>
-    <p class="sub" data-i18n="sensor.subtitle">Modules M1 (live monitoring) + M5 (advisory rule engine)</p>
-    <div class="status-line">
-        <span class="dot" id="statusDot"></span>
-        <span id="statusText" data-i18n="sensor.checking">Checking node status…</span>
+    <!-- Real-Time Cadence Synchronization Sweep -->
+    <div class="sync-sweep-bar" title="Real-time packet reception cycle (every 2 seconds)">
+        <div class="sync-sweep-fill" id="syncProgress"></div>
     </div>
 
-    <div class="gauges">
-        <div class="gauge"><div class="label" data-i18n="sensor.moisture"><i class="fa-solid fa-droplet" style="color:#0284c7;margin-right:4px;"></i>Soil Moisture</div><div class="value" id="gMoisture">--</div><div class="unit">%</div></div>
-        <div class="gauge"><div class="label" data-i18n="sensor.airtemp"><i class="fa-solid fa-temperature-half" style="color:#ea580c;margin-right:4px;"></i>Air Temp</div><div class="value" id="gTemp">--</div><div class="unit">&deg;C</div></div>
-        <div class="gauge"><div class="label" data-i18n="sensor.humidity"><i class="fa-solid fa-cloud-showers-heavy" style="color:#0284c7;margin-right:4px;"></i>Humidity</div><div class="value" id="gHumidity">--</div><div class="unit">%</div></div>
-        <div class="gauge"><div class="label" data-i18n="sensor.ph"><i class="fa-solid fa-flask" style="color:#10b981;margin-right:4px;"></i>Soil pH</div><div class="value" id="gPh">--</div><div class="unit">pH</div></div>
-    </div>
-
-    <div class="panels">
-        <div class="card">
-            <h3 data-i18n="sensor.trend"><i class="fa-solid fa-chart-line" style="color:var(--gold);margin-right:6px;"></i>24-hour trend</h3>
-            <canvas id="trendChart" height="110"></canvas>
+    <!-- Hero Header Area -->
+    <div class="hero-header">
+        <div class="hero-title-area">
+            <h1>
+                <i class="fa-solid fa-tower-broadcast" style="color: var(--gold);"></i>
+                <span>KrishiSense Sensor Node</span>
+                <span class="live-status-pill online" id="statusPill">
+                    <span class="pulse-beacon" id="statusPulse"></span>
+                    <span id="statusPillText">ARDUINO ONLINE</span>
+                </span>
+            </h1>
+            <p id="statusSubtitle">M1 Real-time Telemetry &amp; M5 Agronomic Advisory Engine • Continuous 2-second Sync</p>
         </div>
-        <div class="card">
-            <h3 data-i18n="sensor.alertfeed"><i class="fa-solid fa-bell" style="color:var(--gold);margin-right:6px;"></i>Alert feed</h3>
-            <div id="alertFeed"><div class="no-alerts" data-i18n="sensor.noAlerts">No active alerts.</div></div>
-        </div>
-    </div>
 
-    <div class="card" style="margin-top:20px;">
-        <h3 data-i18n="sensor.healthHeading"><i class="fa-solid fa-heart-pulse" style="color:#10b981;margin-right:6px;"></i>Plant health (10-reading average vs. trained model)</h3>
-        <div class="health-card">
-            <div class="health-icon" id="healthIcon"><i class="fa-solid fa-hourglass-half" style="color:#64748b;"></i></div>
-            <div>
-                <div class="health-status warming_up" id="healthStatus" data-i18n="sensor.warmingUp">Warming up...</div>
-                <div class="health-sub" id="healthSub" data-i18n="sensor.waitingReadings">Waiting for the first 10 hardware readings.</div>
+        <div class="hero-telemetry-meta">
+            <div class="meta-chip">
+                <i class="fa-solid fa-microchip"></i>
+                <span id="chipPort">Arduino UNO • COM3</span>
             </div>
+            <div class="meta-chip">
+                <i class="fa-solid fa-bolt"></i>
+                <span>9600 Baud • UART</span>
+            </div>
+            <div class="meta-chip" id="lastSeenChip">
+                <i class="fa-solid fa-clock-rotate-left"></i>
+                <span id="lastSeenText">Syncing...</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4 High-Tech Sensor Cards with Micro Meters -->
+    <div class="gauge-grid">
+        <!-- 1. SOIL MOISTURE CARD -->
+        <div class="sensor-card moisture-theme" id="cardMoisture">
+            <div>
+                <div class="card-header-line">
+                    <span class="sensor-name"><i class="fa-solid fa-droplet" style="color:#0284c7;margin-right:4px;"></i><span data-i18n="sensor.moisture">Soil Moisture</span></span>
+                    <div class="sensor-badge-icon"><i class="fa-solid fa-water"></i></div>
+                </div>
+                <div class="sensor-value-row">
+                    <span class="sensor-main-value" id="gMoisture">--</span>
+                    <span class="sensor-unit">%</span>
+                </div>
+                <div style="margin-bottom:8px;">
+                    <span class="sensor-state-pill" id="badgeMoisture" style="background:#e0f2fe;color:#0369a1;">ANALYZING</span>
+                </div>
+            </div>
+            <div>
+                <div class="meter-track">
+                    <div class="meter-fill moisture-fill" id="fillMoisture" style="width: 50%;"></div>
+                </div>
+                <div class="meter-labels">
+                    <span>Dry (0%)</span>
+                    <span>Comfort (40-75%)</span>
+                    <span>Wet (100%)</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. AIR TEMPERATURE CARD -->
+        <div class="sensor-card temp-theme" id="cardTemp">
+            <div>
+                <div class="card-header-line">
+                    <span class="sensor-name"><i class="fa-solid fa-temperature-half" style="color:#ea580c;margin-right:4px;"></i><span data-i18n="sensor.airtemp">Air Temp</span></span>
+                    <div class="sensor-badge-icon"><i class="fa-solid fa-sun"></i></div>
+                </div>
+                <div class="sensor-value-row">
+                    <span class="sensor-main-value" id="gTemp">--</span>
+                    <span class="sensor-unit">&deg;C</span>
+                </div>
+                <div style="margin-bottom:8px;">
+                    <span class="sensor-state-pill" id="badgeTemp" style="background:#ffedd5;color:#c2410c;">OPTIMAL</span>
+                </div>
+            </div>
+            <div>
+                <div class="meter-track">
+                    <div class="meter-fill temp-fill" id="fillTemp" style="width: 45%;"></div>
+                </div>
+                <div class="meter-labels">
+                    <span>Cool (&lt;20&deg;)</span>
+                    <span>Comfort (22-30&deg;)</span>
+                    <span>Hot (&gt;35&deg;)</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. RELATIVE HUMIDITY CARD -->
+        <div class="sensor-card humidity-theme" id="cardHumidity">
+            <div>
+                <div class="card-header-line">
+                    <span class="sensor-name"><i class="fa-solid fa-cloud-showers-heavy" style="color:#0891b2;margin-right:4px;"></i><span data-i18n="sensor.humidity">Humidity</span></span>
+                    <div class="sensor-badge-icon"><i class="fa-solid fa-wind"></i></div>
+                </div>
+                <div class="sensor-value-row">
+                    <span class="sensor-main-value" id="gHumidity">--</span>
+                    <span class="sensor-unit">%</span>
+                </div>
+                <div style="margin-bottom:8px;">
+                    <span class="sensor-state-pill" id="badgeHumidity" style="background:#cffafe;color:#0e7490;">COMFORTABLE</span>
+                </div>
+            </div>
+            <div>
+                <div class="meter-track">
+                    <div class="meter-fill humidity-fill" id="fillHumidity" style="width: 60%;"></div>
+                </div>
+                <div class="meter-labels">
+                    <span>Dry (&lt;40%)</span>
+                    <span>Comfort (50-70%)</span>
+                    <span>High (&gt;80%)</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. SOIL PH CARD (WITH FULL VISUAL PH SPECTRUM) -->
+        <div class="sensor-card ph-theme" id="cardPh">
+            <div>
+                <div class="card-header-line">
+                    <span class="sensor-name"><i class="fa-solid fa-flask" style="color:#059669;margin-right:4px;"></i><span data-i18n="sensor.ph">Soil pH</span></span>
+                    <div class="sensor-badge-icon"><i class="fa-solid fa-vial-virus"></i></div>
+                </div>
+                <div class="sensor-value-row">
+                    <span class="sensor-main-value" id="gPh">--</span>
+                    <span class="sensor-unit">pH</span>
+                </div>
+                <div style="margin-bottom:8px;">
+                    <span class="sensor-state-pill" id="badgePh" style="background:#dcfce7;color:#15803d;">NEUTRAL</span>
+                </div>
+            </div>
+            <div>
+                <!-- pH Rainbow Spectrum Bar with Needle -->
+                <div class="ph-spectrum-bar" title="Agricultural pH scale: 0 Acidic to 14 Alkaline">
+                    <div class="ph-indicator-needle" id="needlePh" style="left: 50%;"></div>
+                </div>
+                <div class="ph-scale-legend">
+                    <span style="color:#ef4444;">4 Acidic</span>
+                    <span style="color:#10b981;">6.5-7.5 Optimal</span>
+                    <span style="color:#8b5cf6;">9+ Alkaline</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Panels: Polished Trend Chart & Alert Feed -->
+    <div class="panels-grid">
+        <!-- 24-HOUR TREND CHART -->
+        <div class="dashboard-panel">
+            <div class="panel-header">
+                <h3>
+                    <i class="fa-solid fa-chart-line" style="color:var(--gold);"></i>
+                    <span data-i18n="sensor.trend">24-hour trend</span>
+                </h3>
+                <div class="time-filter-chips">
+                    <button type="button" class="time-chip" onclick="setTimeFilter(1, this)">1H (Live)</button>
+                    <button type="button" class="time-chip" onclick="setTimeFilter(6, this)">6H</button>
+                    <button type="button" class="time-chip active" onclick="setTimeFilter(24, this)">24H</button>
+                </div>
+            </div>
+            <div style="position: relative; height: 260px;">
+                <canvas id="trendChart"></canvas>
+            </div>
+        </div>
+
+        <!-- ADVISORY ALERT FEED -->
+        <div class="dashboard-panel">
+            <div class="panel-header">
+                <h3>
+                    <i class="fa-solid fa-shield-halved" style="color:#10b981;"></i>
+                    <span data-i18n="sensor.alertfeed">Alert feed</span>
+                </h3>
+                <span style="font-size:0.75rem; font-weight:700; color:var(--text-muted); background:#f8fafc; padding:3px 10px; border-radius:12px; border:1px solid #e2e8f0;">Active Monitor</span>
+            </div>
+            <div id="alertFeed" style="max-height: 260px; overflow-y: auto; padding-right: 4px;">
+                <div class="no-alerts" style="text-align:center;padding:36px 10px;color:#059669;">
+                    <i class="fa-solid fa-circle-check" style="font-size:2rem;margin-bottom:8px;display:block;"></i>
+                    <div style="font-weight:700;color:#1e293b;font-size:0.95rem;">All Parameters Optimal</div>
+                    <div style="font-size:0.8rem;color:#64748b;margin-top:4px;">Advisory engine active • No threshold breaches</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI PLANT HEALTH DIAGNOSTIC PANEL (M5) -->
+    <div class="plant-health-banner">
+        <div class="health-left-col">
+            <div class="health-status-icon-box" id="healthIconBox">
+                <i class="fa-solid fa-heart-pulse" id="healthIcon"></i>
+            </div>
+            <div>
+                <div class="health-status-title" id="healthTitle">AI Diagnostic: Evaluating...</div>
+                <div class="health-status-sub" id="healthSubtitle">Random Forest classifier scoring 10-reading rolling telemetry window.</div>
+            </div>
+        </div>
+        <div class="health-metrics-chips">
+            <div class="health-chip" id="chipHealthPh"><i class="fa-solid fa-vial" style="margin-right:4px;"></i>pH: --</div>
+            <div class="health-chip" id="chipHealthTemp"><i class="fa-solid fa-sun" style="margin-right:4px;"></i>Temp: --</div>
+            <div class="health-chip" id="chipHealthHum"><i class="fa-solid fa-droplet" style="margin-right:4px;"></i>Hum: --</div>
+            <div class="health-chip" id="chipHealthWater"><i class="fa-solid fa-hand-holding-droplet" style="margin-right:4px;"></i>Irrigation: Optimal</div>
         </div>
     </div>
 </div>
 
 <script>
 let chart = null;
+let currentHours = 24;
+
+// Reset and trigger smooth 2-second synchronization sweep bar
+function triggerSyncBar() {
+    const bar = document.getElementById('syncProgress');
+    if (!bar) return;
+    bar.style.transition = 'none';
+    bar.style.width = '0%';
+    setTimeout(() => {
+        bar.style.transition = 'width 1.95s linear';
+        bar.style.width = '100%';
+    }, 20);
+}
 
 function initChart() {
     const ctx = document.getElementById('trendChart').getContext('2d');
+    
+    // Smooth area gradients
+    const gradMoisture = ctx.createLinearGradient(0, 0, 0, 240);
+    gradMoisture.addColorStop(0, 'rgba(2, 132, 199, 0.25)');
+    gradMoisture.addColorStop(1, 'rgba(2, 132, 199, 0.00)');
+
+    const gradTemp = ctx.createLinearGradient(0, 0, 0, 240);
+    gradTemp.addColorStop(0, 'rgba(234, 88, 12, 0.22)');
+    gradTemp.addColorStop(1, 'rgba(234, 88, 12, 0.00)');
+
+    const gradHumidity = ctx.createLinearGradient(0, 0, 0, 240);
+    gradHumidity.addColorStop(0, 'rgba(6, 182, 212, 0.20)');
+    gradHumidity.addColorStop(1, 'rgba(6, 182, 212, 0.00)');
+
     chart = new Chart(ctx, {
         type: 'line',
-        data: { labels: [], datasets: [
-            { label: 'Moisture %', data: [], borderColor: '#2e9e5b', tension: 0.3, pointRadius: 0 },
-            { label: 'Air Temp °C', data: [], borderColor: '#c0392b', tension: 0.3, pointRadius: 0 },
-            { label: 'Humidity %', data: [], borderColor: '#3a7bbf', tension: 0.3, pointRadius: 0 },
-        ]},
-        options: { responsive: true, plugins: { legend: { position: 'bottom' } }, scales: { x: { ticks: { maxTicksLimit: 8 } } } }
+        data: {
+            labels: [],
+            datasets: [
+                {
+                    label: 'Soil Moisture (%)',
+                    data: [],
+                    borderColor: '#0284c7',
+                    backgroundColor: gradMoisture,
+                    fill: true,
+                    tension: 0.35,
+                    borderWidth: 2.2,
+                    pointRadius: 0,
+                    pointHoverRadius: 5
+                },
+                {
+                    label: 'Air Temp (°C)',
+                    data: [],
+                    borderColor: '#ea580c',
+                    backgroundColor: gradTemp,
+                    fill: true,
+                    tension: 0.35,
+                    borderWidth: 2.2,
+                    pointRadius: 0,
+                    pointHoverRadius: 5
+                },
+                {
+                    label: 'Humidity (%)',
+                    data: [],
+                    borderColor: '#06b6d4',
+                    backgroundColor: gradHumidity,
+                    fill: true,
+                    tension: 0.35,
+                    borderWidth: 2.2,
+                    pointRadius: 0,
+                    pointHoverRadius: 5
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        usePointStyle: true,
+                        boxWidth: 8,
+                        padding: 16,
+                        font: { family: 'Inter', weight: 600, size: 12 }
+                    }
+                },
+                tooltip: {
+                    backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                    padding: 12,
+                    titleFont: { family: 'Inter', size: 12, weight: 700 },
+                    bodyFont: { family: 'JetBrains Mono', size: 12 }
+                }
+            },
+            scales: {
+                x: {
+                    grid: { display: false },
+                    ticks: { maxTicksLimit: 7, font: { family: 'Inter', size: 11 } }
+                },
+                y: {
+                    grid: { color: 'rgba(226, 232, 240, 0.6)' },
+                    ticks: { font: { family: 'JetBrains Mono', size: 11 } }
+                }
+            },
+            animation: false
+        }
+    });
+}
+
+function setTimeFilter(hours, btn) {
+    currentHours = hours;
+    document.querySelectorAll('.time-chip').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    refreshHistory();
+}
+
+function updateCardVisuals(data) {
+    // 1. Moisture visuals
+    const m = data.moisture_pct;
+    const gM = document.getElementById('gMoisture');
+    const bM = document.getElementById('badgeMoisture');
+    const fM = document.getElementById('fillMoisture');
+    if (m != null) {
+        gM.textContent = m.toFixed(1);
+        fM.style.width = Math.min(100, Math.max(0, m)) + '%';
+        if (m < 35) {
+            bM.textContent = 'DRY (IRRIGATE)';
+            bM.style.background = '#fef3c7'; bM.style.color = '#b45309';
+        } else if (m > 80) {
+            bM.textContent = 'HIGH WATER / WET';
+            bM.style.background = '#e0f2fe'; bM.style.color = '#0369a1';
+        } else {
+            bM.textContent = 'OPTIMAL COMFORT';
+            bM.style.background = '#dcfce7'; bM.style.color = '#15803d';
+        }
+    } else {
+        gM.textContent = '--';
+    }
+
+    // 2. Temperature visuals
+    const t = data.air_temp_c;
+    const gT = document.getElementById('gTemp');
+    const bT = document.getElementById('badgeTemp');
+    const fT = document.getElementById('fillTemp');
+    if (t != null) {
+        gT.textContent = t.toFixed(1);
+        // Map 0 - 50C to 0 - 100%
+        fT.style.width = Math.min(100, Math.max(0, (t / 45) * 100)) + '%';
+        if (t > 36) {
+            bT.textContent = 'HEAT STRESS';
+            bT.style.background = '#fee2e2'; bT.style.color = '#b91c1c';
+        } else if (t < 18) {
+            bT.textContent = 'COOL AMBIENT';
+            bT.style.background = '#e0f2fe'; bT.style.color = '#0369a1';
+        } else {
+            bT.textContent = 'OPTIMAL';
+            bT.style.background = '#dcfce7'; bT.style.color = '#15803d';
+        }
+    } else {
+        gT.textContent = 'ERR';
+    }
+
+    // 3. Humidity visuals
+    const h = data.humidity_pct;
+    const gH = document.getElementById('gHumidity');
+    const bH = document.getElementById('badgeHumidity');
+    const fH = document.getElementById('fillHumidity');
+    if (h != null) {
+        gH.textContent = h.toFixed(1);
+        fH.style.width = Math.min(100, Math.max(0, h)) + '%';
+        if (h > 80) {
+            bH.textContent = 'HIGH HUMIDITY';
+            bH.style.background = '#cffafe'; bH.style.color = '#0e7490';
+        } else if (h < 40) {
+            bH.textContent = 'DRY AIR';
+            bH.style.background = '#fef3c7'; bH.style.color = '#b45309';
+        } else {
+            bH.textContent = 'COMFORTABLE';
+            bH.style.background = '#dcfce7'; bH.style.color = '#15803d';
+        }
+    } else {
+        gH.textContent = 'ERR';
+    }
+
+    // 4. pH Spectrum visuals
+    const p = data.ph;
+    const gP = document.getElementById('gPh');
+    const bP = document.getElementById('badgePh');
+    const needle = document.getElementById('needlePh');
+    if (p != null) {
+        gP.textContent = p.toFixed(2);
+        // Position needle on 0 - 14 scale
+        const pct = Math.min(100, Math.max(0, (p / 14) * 100));
+        needle.style.left = pct + '%';
+        if (p < 5.8) {
+            bP.textContent = 'ACIDIC SOIL';
+            bP.style.background = '#fee2e2'; bP.style.color = '#b91c1c';
+        } else if (p > 7.5) {
+            bP.textContent = 'ALKALINE SOIL';
+            bP.style.background = '#ede9fe'; bP.style.color = '#6d28d9';
+        } else {
+            bP.textContent = 'NEUTRAL / OPTIMAL';
+            bP.style.background = '#dcfce7'; bP.style.color = '#15803d';
+        }
+    } else {
+        gP.textContent = '--';
+    }
+
+    // Trigger subtle card flash animation
+    document.querySelectorAll('.sensor-card').forEach(c => {
+        c.classList.remove('flash-update');
+        void c.offsetWidth;
+        c.classList.add('flash-update');
     });
 }
 
 async function refreshLatest() {
     try {
+        triggerSyncBar();
         const res = await fetch("{{ url_for('telemetry_bp.api_latest') }}");
         const data = await res.json();
+        
+        const pill = document.getElementById('statusPill');
+        const pillText = document.getElementById('statusPillText');
+        const pulse = document.getElementById('statusPulse');
+        const sub = document.getElementById('statusSubtitle');
+        const lastSeen = document.getElementById('lastSeenText');
+
         if (data.status === 'no data yet') {
-            document.getElementById('statusDot').className = 'dot offline';
-            document.getElementById('statusText').textContent = window.KrishiI18n
-                ? window.KrishiI18n.t('sensor.waitingHardware') : 'Waiting for the sensor node to connect…';
+            pill.className = 'live-status-pill offline';
+            pillText.textContent = 'WAITING FOR HARDWARE';
+            pulse.className = 'pulse-beacon offline';
+            sub.textContent = 'Connect the Arduino Uno via USB Serial to begin live telemetry.';
             return;
         }
-        document.getElementById('gMoisture').textContent = data.moisture_pct ?? '--';
-        document.getElementById('gTemp').textContent = data.air_temp_c ?? '--';
-        document.getElementById('gHumidity').textContent = data.humidity_pct ?? '--';
-        document.getElementById('gPh').textContent = data.ph ?? '--';
 
-        const dot = document.getElementById('statusDot');
-        const text = document.getElementById('statusText');
-        if (data.node_online) {
-            dot.className = 'dot online';
-            text.textContent = (window.KrishiI18n ? window.KrishiI18n.t('sensor.nodeOnline') : 'Node online · last reading') + ` ${data.ts}`;
+        const isOnline = Boolean(data.node_online);
+        const timeStr = data.ts ? new Date(data.ts).toLocaleTimeString() : '';
+
+        if (isOnline) {
+            pill.className = 'live-status-pill online';
+            pillText.textContent = 'ARDUINO ONLINE';
+            pulse.className = 'pulse-beacon';
+            sub.textContent = `Streaming live hardware data • Synchronized at ${timeStr}`;
+            lastSeen.textContent = `Live: ${timeStr}`;
+            document.querySelectorAll('.sensor-card').forEach(c => c.style.opacity = '1');
+            updateCardVisuals(data);
         } else {
-            dot.className = 'dot offline';
-            text.textContent = (window.KrishiI18n ? window.KrishiI18n.t('sensor.nodeUnreachable') : 'Node unreachable · last seen') + ` ${data.ts}`;
+            pill.className = 'live-status-pill offline';
+            pillText.textContent = 'ARDUINO OFFLINE';
+            pulse.className = 'pulse-beacon offline';
+            const ago = data.seconds_since_last_seen ? `(${Math.round(data.seconds_since_last_seen)}s ago)` : '';
+            sub.textContent = `Hardware transmission paused or disconnected • Last seen ${timeStr} ${ago}`;
+            lastSeen.textContent = `Offline ${ago}`;
+            document.querySelectorAll('.sensor-card').forEach(c => c.style.opacity = '0.55');
         }
-    } catch (e) { console.error(e); }
+    } catch (e) {
+        console.error("refreshLatest error:", e);
+    }
 }
 
 async function refreshHistory() {
     try {
-        const res = await fetch("{{ url_for('telemetry_bp.api_history') }}?hours=24");
+        const res = await fetch(`{{ url_for('telemetry_bp.api_history') }}?hours=${currentHours}`);
         const rows = await res.json();
-        const step = Math.max(1, Math.floor(rows.length / 60));
+        if (!Array.isArray(rows) || rows.length === 0) return;
+        
+        const maxPoints = currentHours === 1 ? 60 : currentHours === 6 ? 90 : 120;
+        const step = Math.max(1, Math.floor(rows.length / maxPoints));
         const sampled = rows.filter((_, i) => i % step === 0);
-        chart.data.labels = sampled.map(r => r.ts.slice(11, 16));
+
+        chart.data.labels = sampled.map(r => r.ts ? r.ts.slice(11, 16) : '');
         chart.data.datasets[0].data = sampled.map(r => r.moisture_pct);
         chart.data.datasets[1].data = sampled.map(r => r.air_temp_c);
         chart.data.datasets[2].data = sampled.map(r => r.humidity_pct);
         chart.update();
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error("refreshHistory error:", e); }
 }
 
 async function refreshAlerts() {
@@ -320,10 +1091,10 @@ async function refreshAlerts() {
 
         if (active.length === 0 && recentCleared.length === 0) {
             feed.innerHTML = `
-                <div class="no-alerts" style="text-align:center;padding:24px 10px;color:#059669;">
-                    <i class="fa-solid fa-circle-check" style="font-size:1.8rem;margin-bottom:8px;display:block;"></i>
+                <div class="no-alerts" style="text-align:center;padding:32px 10px;color:#059669;">
+                    <i class="fa-solid fa-circle-check" style="font-size:2rem;margin-bottom:8px;display:block;"></i>
                     <div style="font-weight:700;color:#1e293b;font-size:0.95rem;">All Systems Optimal</div>
-                    <div style="font-size:0.8rem;color:#64748b;margin-top:4px;">No threshold breaches detected. Rule engine active.</div>
+                    <div style="font-size:0.8rem;color:#64748b;margin-top:4px;">Rule engine active • No threshold breaches detected</div>
                 </div>`;
             return;
         }
@@ -331,14 +1102,14 @@ async function refreshAlerts() {
         let html = '';
         if (active.length > 0) {
             html += active.map(a => `
-                <div class="alert-item ${a.severity}" style="box-shadow:0 2px 8px rgba(0,0,0,0.06);margin-bottom:10px;">
-                    <div>
-                        <div class="sev" style="display:flex;align-items:center;gap:6px;">
-                            <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#ef4444;box-shadow:0 0 6px #ef4444;"></span>
+                <div class="alert-item ${a.severity}">
+                    <div style="width:100%;">
+                        <div class="alert-sev-tag" style="color:${a.severity === 'critical' ? '#dc2626' : '#d97706'};">
+                            <span style="width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block;"></span>
                             ACTIVE ${a.severity}
                         </div>
-                        <div style="font-weight:600;color:#1e293b;margin-top:2px;">${a.message}</div>
-                        <div style="font-size:0.75rem;color:#64748b;margin-top:4px;">Raised: ${a.ts_raised.slice(11,19)} UTC</div>
+                        <div style="font-weight:700;color:#1e293b;margin-top:2px;">${a.message}</div>
+                        <div style="font-size:0.72rem;color:#64748b;margin-top:4px;"><i class="fa-regular fa-clock" style="margin-right:3px;"></i>Raised: ${a.ts_raised ? a.ts_raised.slice(11,19) : ''} UTC</div>
                     </div>
                 </div>
             `).join('');
@@ -346,16 +1117,16 @@ async function refreshAlerts() {
 
         if (recentCleared.length > 0) {
             html += `
-                <div style="margin-top:${active.length > 0 ? '14px' : '0'};padding-top:${active.length > 0 ? '10px' : '0'};border-top:${active.length > 0 ? '1px dashed #e2e8f0' : 'none'};">
-                    <div style="font-size:0.75rem;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px;">Recent Alert Log (${active.length === 0 ? 'Normal Now' : 'Resolved'})</div>
+                <div style="margin-top:${active.length > 0 ? '14px' : '0'};padding-top:10px;border-top:1px dashed #e2e8f0;">
+                    <div style="font-size:0.72rem;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px;">Recent Resolutions</div>
                     ${recentCleared.map(a => `
-                        <div class="alert-item info" style="background:#f8fafc;border:1px solid #e2e8f0;border-left:3px solid #94a3b8;opacity:0.9;padding:9px 12px;margin-bottom:6px;">
+                        <div class="alert-item info" style="background:#f8fafc;border:1px solid #e2e8f0;border-left:3px solid #10b981;padding:8px 12px;margin-bottom:6px;">
                             <div style="font-size:0.82rem;width:100%;">
-                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;">
-                                    <span style="font-weight:700;font-size:0.72rem;color:#64748b;text-transform:uppercase;">${a.rule_key.replace(/_/g, ' ')} · RESOLVED</span>
-                                    <span style="font-size:0.72rem;color:#94a3b8;">${a.ts_raised.slice(11,19)} UTC</span>
+                                <div style="display:flex;justify-content:space-between;align-items:center;">
+                                    <span style="font-weight:700;font-size:0.72rem;color:#059669;text-transform:uppercase;">${a.rule_key.replace(/_/g, ' ')} · RESOLVED</span>
+                                    <span style="font-size:0.7rem;color:#94a3b8;">${a.ts_raised ? a.ts_raised.slice(11,19) : ''} UTC</span>
                                 </div>
-                                <div style="color:#475569;">${a.message}</div>
+                                <div style="color:#475569;margin-top:2px;">${a.message}</div>
                             </div>
                         </div>
                     `).join('')}
@@ -363,40 +1134,56 @@ async function refreshAlerts() {
         }
 
         feed.innerHTML = html;
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error("refreshAlerts error:", e); }
 }
 
 async function refreshPlantHealth() {
     try {
         const res = await fetch("{{ url_for('telemetry_bp.api_plant_health') }}");
         const data = await res.json();
-        const icons = {
-            healthy: '<i class="fa-solid fa-circle-check" style="color:#10b981;"></i>',
-            attention: '<i class="fa-solid fa-triangle-exclamation" style="color:#f59e0b;"></i>',
-            warming_up: '<i class="fa-solid fa-hourglass-half" style="color:#64748b;"></i>',
-            unavailable: '<i class="fa-solid fa-circle-question" style="color:#94a3b8;"></i>',
-            error: '<i class="fa-solid fa-circle-xmark" style="color:#ef4444;"></i>'
-        };
-        document.getElementById('healthIcon').innerHTML = icons[data.status] || '<i class="fa-solid fa-circle-question"></i>';
-        const statusEl = document.getElementById('healthStatus');
-        statusEl.textContent = data.status === 'healthy' ? 'Plant healthy'
-            : data.status === 'attention' ? 'Needs attention'
-            : (data.message || data.status);
-        statusEl.className = 'health-status ' + data.status;
-        let sub = data.message || '';
-        if (data.inputs) {
-            sub = `Avg over last ${data.averaged_over} readings — pH ${data.inputs.ph}, ${data.inputs.temperature}°C, ${data.inputs.humidity}% humidity`;
+        const iconBox = document.getElementById('healthIconBox');
+        const icon = document.getElementById('healthIcon');
+        const title = document.getElementById('healthTitle');
+        const sub = document.getElementById('healthSubtitle');
+
+        if (data.status === 'healthy') {
+            iconBox.style.color = '#10b981';
+            icon.className = 'fa-solid fa-circle-check';
+            title.textContent = 'Plant Health Status: OPTIMAL (Healthy)';
+            sub.textContent = 'M5 Machine Learning Model predicts optimal physiological conditions for crop growth.';
+        } else if (data.status === 'attention') {
+            iconBox.style.color = '#f59e0b';
+            icon.className = 'fa-solid fa-triangle-exclamation';
+            title.textContent = 'Plant Health Alert: ATTENTION REQUIRED';
+            sub.textContent = data.message || 'One or more environmental thresholds require agronomic intervention.';
+        } else {
+            iconBox.style.color = '#cbd5e1';
+            icon.className = 'fa-solid fa-hourglass-half';
+            title.textContent = 'Evaluating Rolling Telemetry...';
+            sub.textContent = data.message || 'Collecting window samples for predictive model scoring.';
         }
-        document.getElementById('healthSub').textContent = sub;
-    } catch (e) { console.error(e); }
+
+        if (data.inputs) {
+            document.getElementById('chipHealthPh').textContent = `pH: ${data.inputs.ph}`;
+            document.getElementById('chipHealthTemp').textContent = `Temp: ${data.inputs.temperature}°C`;
+            document.getElementById('chipHealthHum').textContent = `Hum: ${data.inputs.humidity}%`;
+            document.getElementById('chipHealthWater').textContent = data.inputs.water_needed ? 'Irrigation: WATER NEEDED' : 'Irrigation: ADEQUATE';
+        }
+    } catch (e) { console.error("refreshPlantHealth error:", e); }
 }
 
+// Initial bootstrap
 initChart();
-refreshLatest(); refreshHistory(); refreshAlerts(); refreshPlantHealth();
-setInterval(refreshLatest, 5000);
-setInterval(refreshAlerts, 5000);
-setInterval(refreshHistory, 30000);
-setInterval(refreshPlantHealth, 5000);
+refreshLatest();
+refreshHistory();
+refreshAlerts();
+refreshPlantHealth();
+
+// High-speed synchronization loops
+setInterval(refreshLatest, 2000);       // Exact 2-second synchronization
+setInterval(refreshAlerts, 2000);       // Real-time rule evaluation
+setInterval(refreshPlantHealth, 4000);  // Plant health AI scoring
+setInterval(refreshHistory, 10000);     // Trend graph updates
 </script>
 
 <script src="{{ url_for('static', filename='js/lang-toggle.js') }}"></script>

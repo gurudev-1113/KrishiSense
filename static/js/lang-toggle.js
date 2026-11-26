@@ -37,6 +37,24 @@
         "nav.leafscan": { en: "Leaf Scan", kn: "ಎಲೆ ಸ್ಕ್ಯಾನ್" },
         "nav.sensornode": { en: "Sensor Node", kn: "ಸೆನ್ಸಾರ್ ನೋಡ್" },
         "nav.insights": { en: "Insights", kn: "ಒಳನೋಟಗಳು" },
+        "nav.clientdashboard": { en: "Dashboard", kn: "ಡ್ಯಾಶ್‌ಬೋರ್ಡ್" },
+        "cd.navSub": { en: "Farmer Dashboard", kn: "ರೈತರ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್" },
+        "cd.heroSub": {
+            en: "Your All-in-One Farm Performance & Activity Intelligence Center. Track every price check, crop consultation, leaf scan, and field sensor reading in one place.",
+            kn: "ನಿಮ್ಮ ಸಮಗ್ರ ಕೃಷಿ ಸಾಧನೆ ಮತ್ತು ಚಟುವಟಿಕೆ ಕೇಂದ್ರ. ಪ್ರತಿಯೊಂದು ಬೆಲೆ ತಪಾಸಣೆ, ಬೆಳೆ ಸಲಹೆ, ಎಲೆ ಸ್ಕ್ಯಾನ್ ಮತ್ತು ಫೀಲ್ಡ್ ಸೆನ್ಸಾರ್ ವರದಿಯನ್ನು ಒಂದೇ ಸ್ಥಳದಲ್ಲಿ ಟ್ರ್ಯಾಕ್ ಮಾಡಿ."
+        },
+        "cd.smartScoreTitle": { en: "Farm Intelligence Score", kn: "ಕೃಷಿ ಜಾಣ್ಮೆ ಅಂಕ" },
+        "cd.kpiPrice": { en: "Price Intelligence", kn: "ಬೆಲೆ ವಿಶ್ಲೇಷಣೆ" },
+        "cd.kpiCrop": { en: "Crop Advisor", kn: "ಬೆಳೆ ಸಲಹೆಗಾರ" },
+        "cd.kpiLeaf": { en: "Leaf Disease Sentinel", kn: "ಎಲೆ ರೋಗ ಪತ್ತೆ" },
+        "cd.kpiSensor": { en: "IoT Sensor Node", kn: "ಐಒಟಿ ಸೆನ್ಸಾರ್ ನೋಡ್" },
+        "cd.chartActivityTitle": { en: "Module Utilization Breakdown", kn: "ಮಾಡ್ಯೂಲ್ ಬಳಕೆ ವಿಶ್ಲೇಷಣೆ" },
+        "cd.chartTrendTitle": { en: "Daily Activity Frequency (Last 14 Days)", kn: "ದೈನಂದಿನ ಚಟುವಟಿಕೆ ಆವರ್ತನ (ಕಳೆದ 14 ದಿನಗಳು)" },
+        "cd.historyTitle": { en: "Your Farming History by Date", kn: "ದಿನಾಂಕವಾರು ನಿಮ್ಮ ಕೃಷಿ ಇತಿಹಾಸ" },
+        "cd.historySubtitle": {
+            en: "All actions, recommendations, leaf diagnoses, and sensor audits saved chronologically. Click any record to inspect full inputs & results.",
+            kn: "ಎಲ್ಲಾ ಕ್ರಿಯೆಗಳು, ಸಲಹೆಗಳು, ಎಲೆ ರೋಗ ಪತ್ತೆ ಮತ್ತು ಸೆನ್ಸಾರ್ ತಪಾಸಣೆಗಳು ಕಾಲಾನುಕ್ರಮದಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ. ಪೂರ್ಣ ವಿವರಗಳನ್ನು ನೋಡಲು ಯಾವುದೇ ದಾಖಲೆಯನ್ನು ಕ್ಲಿಕ್ ಮಾಡಿ."
+        },
 
         // Landing page hero
         "hero.badge": { en: "POT-SCALE SMART FARMING KIT · IOT + MACHINE LEARNING", kn: "ಪಾಟ್-ಪ್ರಮಾಣದ ಸ್ಮಾರ್ಟ್ ಕೃಷಿ ಕಿಟ್ · IOT + ಯಂತ್ರ ಕಲಿಕೆ" },
@@ -98,11 +116,11 @@
 
         // Leaf Disease Scan page
         "disease.tagline": { en: "Module M3 · AI-Powered Plant Disease Detection", kn: "ಮಾಡ್ಯೂಲ್ M3 · AI-ಆಧಾರಿತ ಸಸ್ಯ ರೋಗ ಪತ್ತೆ" },
-        "disease.badge": { en: "Apple · Potato · Tomato", kn: "ಸೇಬು · ಆಲೂಗಡ್ಡೆ · ಟೊಮೇಟೊ" },
-        "disease.title": { en: "Diagnose your plant in seconds", kn: "ನಿಮ್ಮ ಸಸ್ಯವನ್ನು ಸೆಕೆಂಡುಗಳಲ್ಲಿ ಪತ್ತೆ ಮಾಡಿ" },
+        "disease.badge": { en: "Universal Multi-Crop Sentinel · Any Plant Leaf", kn: "ಸಾರ್ವತ್ರಿಕ ಮಲ್ಟಿ-ಕ್ರಾಪ್ ಸೆಂಟಿನೆಲ್ · ಯಾವುದೇ ಸಸ್ಯದ ಎಲೆ" },
+        "disease.title": { en: "Diagnose any plant leaf in seconds", kn: "ಯಾವುದೇ ಸಸ್ಯದ ಎಲೆಯನ್ನು ಸೆಕೆಂಡುಗಳಲ್ಲಿ ಪತ್ತೆ ಮಾಡಿ" },
         "disease.desc": {
-            en: "Upload a clear photo of a leaf and get an instant AI-based diagnosis, complete with prevention and treatment guidance -- right beside your photo, on this same page.",
-            kn: "ಎಲೆಯ ಸ್ಪಷ್ಟ ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ ಮತ್ತು ತಡೆಗಟ್ಟುವಿಕೆ ಮತ್ತು ಚಿಕಿತ್ಸೆಯ ಮಾರ್ಗದರ್ಶನದೊಂದಿಗೆ ತ್ವರಿತ AI-ಆಧಾರಿತ ರೋಗನಿರ್ಣಯವನ್ನು ಪಡೆಯಿರಿ -- ಈ ಪುಟದಲ್ಲಿಯೇ ನಿಮ್ಮ ಫೋಟೋದ ಪಕ್ಕದಲ್ಲಿ."
+            en: "Upload a clear photo of ANY plant leaf (Banana, Rice, Tomato, Mango, Cotton, Chilli, Potato, Apple & all crops) to get an instant AI-based diagnosis, complete with prevention and treatment guidance.",
+            kn: "ಯಾವುದೇ ಸಸ್ಯದ ಎಲೆಯ (ಬಾಳೆ, ಭತ್ತ, ಟೊಮೇಟೊ, ಮಾವು, ಹತ್ತಿ, ಮೆಣಸಿನಕಾಯಿ, ಆಲೂಗಡ್ಡೆ, ಸೇಬು ಇತ್ಯಾದಿ) ಸ್ಪಷ್ಟ ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ ಮತ್ತು ಚಿಕಿತ್ಸೆ ಹಾಗೂ ರೋಗ ತಡೆಗಟ್ಟುವ ಮಾರ್ಗದರ್ಶನ ಪಡೆಯಿರಿ."
         },
         "disease.step1": { en: "1. Choose your image", kn: "1. ನಿಮ್ಮ ಚಿತ್ರವನ್ನು ಆಯ್ಕೆಮಾಡಿ" },
         "disease.dragdrop": { en: "Drag & drop a leaf image here", kn: "ಎಲೆಯ ಚಿತ್ರವನ್ನು ಇಲ್ಲಿ ಎಳೆದು ಬಿಡಿ" },
@@ -119,11 +137,16 @@
         "disease.treatment": { en: "Treatment", kn: "ಚಿಕಿತ್ಸೆ" },
         "disease.scanAnother": { en: "Scan Another Leaf", kn: "ಇನ್ನೊಂದು ಎಲೆ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ" },
         "disease.feat1": { en: "Instant results", kn: "ತ್ವರಿತ ಫಲಿತಾಂಶಗಳು" },
-        "disease.feat2": { en: "7 disease classes", kn: "7 ರೋಗ ವರ್ಗಗಳು" },
-        "disease.feat3": { en: "CNN-based model", kn: "CNN-ಆಧಾರಿತ ಮಾದರಿ" },
+        "disease.feat2": { en: "Universal crop coverage", kn: "ಎಲ್ಲಾ ಬೆಳೆಗಳ ರೋಗ ಪತ್ತೆ" },
+        "disease.feat3": { en: "Multimodal AI + Vision Guard", kn: "ಮಲ್ಟಿಮೋಡಲ್ AI + ವಿಷನ್ ಗಾರ್ಡ್" },
         "disease.footer": { en: "KrishiSense Module M3 · Not a substitute for professional agronomic advice", kn: "KrishiSense ಮಾಡ್ಯೂಲ್ M3 · ವೃತ್ತಿಪರ ಕೃಷಿ ಸಲಹೆಗೆ ಪರ್ಯಾಯವಲ್ಲ" },
-        "disease.healthyBadge": { en: "Healthy Leaf", kn: "ಆರೋಗ್ಯಕರ" },
+        "disease.healthyBadge": { en: "Healthy Leaf", kn: "ಆರೋಗ್ಯಕರ ಎಲೆ" },
         "disease.diseasedBadge": { en: "Disease Detected", kn: "ರೋಗ ಪತ್ತೆಯಾಗಿದೆ" },
+        "disease.whatHappened": { en: "What Happened to Your Plant", kn: "ನಿಮ್ಮ ಸಸ್ಯಕ್ಕೆ ಏನಾಗಿದೆ?" },
+        "disease.quickSteps": { en: "Action Required Today", kn: "ಇಂದು ಮಾಡಬೇಕಾದ ತುರ್ತು ಕ್ರಮಗಳು" },
+        "disease.productHeading": { en: "Recommended Treatment & Disease Prevention", kn: "ಶಿಫಾರಸು ಮಾಡಿದ ಔಷಧಿ ಮತ್ತು ರೋಗ ತಡೆಗಟ್ಟುವ ಉತ್ಪನ್ನಗಳು" },
+        "disease.toCure": { en: "TO CURE DISEASE", kn: "ರೋಗ ಗುಣಪಡಿಸಲು" },
+        "disease.toAvoid": { en: "TO AVOID & PREVENT DISEASE", kn: "ರೋಗ ತಡೆಗಟ್ಟಲು (ಮುಖ್ಯ ಉತ್ಪನ್ನ)" },
 
         // Sensor Node page
         "sensor.title": { en: "Sensor Node", kn: "ಸೆನ್ಸಾರ್ ನೋಡ್" },
@@ -227,7 +250,14 @@
         }
         document.querySelectorAll("[data-i18n]").forEach((el) => {
             const entry = DICT[el.getAttribute("data-i18n")];
-            if (entry && entry[lang]) el.textContent = entry[lang];
+            if (entry && entry[lang]) {
+                const icon = el.querySelector("i, svg");
+                if (icon) {
+                    el.innerHTML = icon.outerHTML + " " + entry[lang];
+                } else {
+                    el.textContent = entry[lang];
+                }
+            }
         });
         document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
             const entry = DICT[el.getAttribute("data-i18n-placeholder")];

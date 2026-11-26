@@ -6,7 +6,7 @@
     <title>KrishiSense | Model Insights</title>
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#0a3d24">
-    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="KrishiSense">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
@@ -169,6 +169,7 @@
           <button type="button" class="lang-btn active" data-lang="en">EN</button>
           <button type="button" class="lang-btn" data-lang="kn">ಕನ</button>
         </div>
+        <a href="{{ url_for('client_dashboard.client_dashboard') }}" data-i18n="nav.clientdashboard"><i class="fa-solid fa-table-columns" style="margin-right:4px;"></i>Dashboard</a>
         <a href="{{ url_for('dashboard') }}" data-i18n="nav.pricedss">Price DSS</a>
         <a href="{{ url_for('admin_dashboard.admin_dashboard') }}"><i class="fas fa-cogs"></i> Admin Panel</a>
         <a href="{{ url_for('model_comparison') }}"><i class="fas fa-table"></i> Compare</a>

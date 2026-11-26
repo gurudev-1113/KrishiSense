@@ -6,7 +6,7 @@
     <title>KrishiSense | Leaf Disease Scan</title>
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#0a3d24">
-    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="KrishiSense">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/disease.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/disease.css') }}?v=20261125_4">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/voice-assistant.css', v='20261028_1') }}">
     <style>
         .gt-widget { display:flex; align-items:center; background:rgba(255,255,255,0.12); border-radius:30px; padding:2px 10px; }
@@ -49,6 +49,7 @@
           <button type="button" class="lang-btn active" data-lang="en">EN</button>
           <button type="button" class="lang-btn" data-lang="kn">ಕನ</button>
         </div>
+        <a href="{{ url_for('client_dashboard.client_dashboard') }}" data-i18n="nav.clientdashboard"><i class="fa-solid fa-table-columns" style="margin-right:4px;"></i>Dashboard</a>
         <a href="{{ url_for('dashboard') }}" data-i18n="nav.pricedss">Price DSS</a>
         <a href="{{ url_for('crop_bp.crop_form') }}" data-i18n="nav.cropadvisor">Crop Advisor</a>
         <a href="{{ url_for('disease_bp.disease_index') }}" class="active-link" data-i18n="nav.leafscan">Leaf Scan</a>
@@ -68,9 +69,9 @@
 
 <main>
     <div class="hero">
-        <div class="hero-badge"><i class="fa-solid fa-microscope" style="color:var(--gold);margin-right:6px;"></i><span data-i18n="disease.badge">Apple &nbsp;&middot;&nbsp; Potato &nbsp;&middot;&nbsp; Tomato</span></div>
-        <h1 data-i18n="disease.title">Diagnose your plant in seconds</h1>
-        <p data-i18n="disease.desc">Upload a clear photo of an Apple, Potato, or Tomato leaf to get an instant AI-based diagnosis, complete with prevention and treatment guidance.</p>
+        <div class="hero-badge"><i class="fa-solid fa-microscope" style="color:var(--gold);margin-right:6px;"></i><span data-i18n="disease.badge">Universal Multi-Crop Sentinel &middot; Any Plant Leaf</span></div>
+        <h1 data-i18n="disease.title">Diagnose any plant leaf in seconds</h1>
+        <p data-i18n="disease.desc">Upload a clear photo of ANY plant leaf (Banana, Rice, Tomato, Mango, Cotton, Chilli, Potato, Apple & all crops) to get an instant AI-based diagnosis, complete with prevention and treatment guidance.</p>
     </div>
 
     <div class="workspace">
@@ -94,18 +95,18 @@
                         </div>
                         <strong id="uploadHeading" data-i18n="disease.dragdrop">Drag &amp; drop a leaf image here</strong>
                         <p data-i18n="disease.or">or</p>
-                        <button type="button" class="btn btn-browse" id="browseBtn" data-i18n="disease.choose">Choose Image</button>
+                        <button type="button" class="btn btn-browse" id="browseBtn"><span data-i18n="disease.choose">Choose Image</span></button>
                     </div>
 
-                    <button type="button" class="change-image-btn" id="changeImageBtn" data-i18n="disease.change">
-                        <i class="fa-solid fa-arrows-rotate"></i> Change image
+                    <button type="button" class="change-image-btn" id="changeImageBtn">
+                        <i class="fa-solid fa-arrows-rotate"></i> <span data-i18n="disease.change">Change image</span>
                     </button>
                     <div class="filename" id="fileName"></div>
                     <input type="file" name="image" id="fileInput" accept="image/png, image/jpeg" required>
                 </div>
 
-                <button type="submit" class="btn btn-primary" id="submitBtn" disabled data-i18n="disease.predict">
-                    <i class="fa-solid fa-microscope" style="margin-right: 6px;"></i> Predict Diagnosis
+                <button type="submit" class="btn btn-primary" id="submitBtn" disabled>
+                    <i class="fa-solid fa-microscope" style="margin-right: 6px;"></i> <span data-i18n="disease.predict">Predict Diagnosis</span>
                 </button>
             </form>
         </div>
@@ -145,22 +146,35 @@
                     <span class="confidence-value" id="confidenceValue"></span>
                 </div>
 
-                <div class="detail-block">
-                    <h4 data-i18n="disease.symptoms">Symptoms</h4>
-                    <p id="symptomsText"></p>
+                <!-- Farmer Concise Summary Card -->
+                <div class="farmer-summary-card" id="farmerSummaryCard">
+                    <div class="farmer-summary-head">
+                        <i class="fa-solid fa-wheat-awn"></i> <span id="farmerSummaryHeadText" data-i18n="disease.whatHappened">What Happened to Your Plant</span>
+                    </div>
+                    <p class="farmer-summary-text" id="farmerSummaryText"></p>
                 </div>
-                <div class="detail-block">
-                    <h4 data-i18n="disease.prevention">Prevention</h4>
-                    <p id="preventionText"></p>
+
+                <!-- 2 Short Urgent Action Steps -->
+                <div class="farmer-action-box immediate" style="margin-bottom: 16px;">
+                    <div class="farmer-box-title">
+                        <i class="fa-solid fa-triangle-exclamation"></i> <span data-i18n="disease.quickSteps">Action Required Today</span>
+                    </div>
+                    <ul class="farmer-bullet-list" id="immediateList"></ul>
                 </div>
-                <div class="detail-block">
-                    <h4 data-i18n="disease.treatment">Treatment</h4>
-                    <p id="treatmentText"></p>
+
+                <!-- Visual Prescription: 1 Cure Product + 1 Avoid/Prevent Disease Product -->
+                <div class="products-section" id="productsSection">
+                    <div class="products-header">
+                        <div class="products-title">
+                            <i class="fa-solid fa-prescription-bottle-medical" style="color: #10b981;"></i> <span data-i18n="disease.productHeading">Recommended Treatment &amp; Disease Prevention</span>
+                        </div>
+                    </div>
+                    <div class="products-grid" id="productsGrid"></div>
                 </div>
             </div>
 
-            <button type="button" class="btn btn-secondary" id="resetBtn" style="display:none;" data-i18n="disease.scanAnother">
-                <i class="fa-solid fa-arrow-rotate-left" style="margin-right: 6px;"></i> Scan Another Leaf
+            <button type="button" class="btn btn-secondary" id="resetBtn" style="display:none;">
+                <i class="fa-solid fa-arrow-rotate-left" style="margin-right: 6px;"></i> <span data-i18n="disease.scanAnother">Scan Another Leaf</span>
             </button>
         </div>
 
@@ -199,9 +213,6 @@
     const resultTitle = document.getElementById('resultTitle');
     const confidenceFill = document.getElementById('confidenceFill');
     const confidenceValue = document.getElementById('confidenceValue');
-    const symptomsText = document.getElementById('symptomsText');
-    const preventionText = document.getElementById('preventionText');
-    const treatmentText = document.getElementById('treatmentText');
 
     function handleFiles(fileList) {
         if (!fileList || fileList.length === 0) return;
@@ -264,28 +275,247 @@
         resetBtn.style.display = 'block';
     }
 
-    function showResult(data) {
-        resultPlaceholder.style.display = 'none';
-        resultLoading.style.display = 'none';
-        errorContent.style.display = 'none';
+    let lastScanData = null;
 
+    function renderDiagnosis(data, lang = null) {
+        if (!data) return;
+        lang = lang || (window.KrishiI18n ? window.KrishiI18n.lang() : (localStorage.getItem('krishisense_lang') || 'en'));
+        const isKn = lang === 'kn';
+        const remedy = data.remedy || {};
+
+        // Status badge
         statusBadge.className = 'status-badge ' + (data.is_healthy ? 'healthy' : 'diseased');
         const dot = '<span class="status-dot"></span>';
         const label = data.is_healthy 
-            ? (window.KrishiI18n ? window.KrishiI18n.t('disease.healthyBadge') : 'Healthy Leaf') 
-            : (window.KrishiI18n ? window.KrishiI18n.t('disease.diseasedBadge') : 'Disease Detected');
+            ? (isKn ? 'ಆರೋಗ್ಯಕರ ಎಲೆ' : 'Healthy Leaf') 
+            : (isKn ? 'ರೋಗ ಪತ್ತೆಯಾಗಿದೆ' : 'Disease Detected');
         statusBadge.innerHTML = dot + label;
 
-        resultTitle.textContent = data.predicted_class;
+        const diseaseNamesKn = {
+            "Apple Black Rot": "ಸೇಬು ಕಪ್ಪು ಕೊಳೆ ರೋಗ (Apple Black Rot)",
+            "Apple_Black_Rot": "ಸೇಬು ಕಪ್ಪು ಕೊಳೆ ರೋಗ (Apple Black Rot)",
+            "Apple Healthy": "ಆರೋಗ್ಯಕರ ಸೇಬು (Apple Healthy)",
+            "Apple_Healthy": "ಆರೋಗ್ಯಕರ ಸೇಬು (Apple Healthy)",
+            "Potato Early Blight": "ಆಲೂಗಡ್ಡೆ ಅರ್ಲಿ ಬ್ಲೈಟ್ (Potato Early Blight)",
+            "Potato_Early_Blight": "ಆಲೂಗಡ್ಡೆ ಅರ್ಲಿ ಬ್ಲೈಟ್ (Potato Early Blight)",
+            "Potato Healthy": "ಆರೋಗ್ಯಕರ ಆಲೂಗಡ್ಡೆ (Potato Healthy)",
+            "Potato_Healthy": "ಆರೋಗ್ಯಕರ ಆಲೂಗಡ್ಡೆ (Potato Healthy)",
+            "Tomato Bacterial Spot": "ಟೊಮೇಟೊ ಬ್ಯಾಕ್ಟೀರಿಯಲ್ ಸ್ಪಾಟ್ (Tomato Bacterial Spot)",
+            "Tomato_Bacterial_Spot": "ಟೊಮೇಟೊ ಬ್ಯಾಕ್ಟೀರಿಯಲ್ ಸ್ಪಾಟ್ (Tomato Bacterial Spot)",
+            "Tomato Healthy": "ಆರೋಗ್ಯಕರ ಟೊಮೇಟೊ (Tomato Healthy)",
+            "Tomato_Healthy": "ಆರೋಗ್ಯಕರ ಟೊಮೇಟೊ (Tomato Healthy)",
+            "Tomato Yellow Leaf Curl Virus": "ಟೊಮೇಟೊ ಹಳದಿ ಎಲೆ ಸುರುಟು ರೋಗ (Tomato Yellow Leaf Curl Virus)",
+            "Tomato_Yellow_Leaf_Curl_Virus": "ಟೊಮೇಟೊ ಹಳದಿ ಎಲೆ ಸುರುಟು ರೋಗ (Tomato Yellow Leaf Curl Virus)",
+            "Banana Healthy": "ಆರೋಗ್ಯಕರ ಬಾಳೆ ಎಲೆ (Banana Healthy)",
+            "Banana Sigatoka": "ಬಾಳೆ ಸಿಗಾಟೋಕಾ ಎಲೆ ಚುಕ್ಕೆ ರೋಗ (Banana Sigatoka)",
+            "Banana Sigatoka Leaf Spot": "ಬಾಳೆ ಸಿಗಾಟೋಕಾ ಎಲೆ ಚುಕ್ಕೆ ರೋಗ (Banana Sigatoka)",
+            "Rice Healthy": "ಆರೋಗ್ಯಕರ ಭತ್ತದ ಎಲೆ (Paddy Healthy)",
+            "Rice Blast": "ಭತ್ತದ ಬೆಂಕಿ ರೋಗ / ಬ್ಲಾಸ್ಟ್ (Rice Blast)",
+            "Mango Healthy": "ಆರೋಗ್ಯಕರ ಮಾವಿನ ಎಲೆ (Mango Healthy)",
+            "Mango Anthracnose": "ಮಾವಿನ ಆಂಥ್ರಾಕ್ನೋಸ್ ರೋಗ (Mango Anthracnose)",
+            "Cotton Healthy": "ಆರೋಗ್ಯಕರ ಹತ್ತಿ ಎಲೆ (Cotton Healthy)",
+            "Cotton Leaf Curl": "ಹತ್ತಿ ಎಲೆ ಸುರುಟು ರೋಗ (Cotton Leaf Curl)",
+            "Chilli Healthy": "ಆರೋಗ್ಯಕರ ಮೆಣಸಿನಕಾಯಿ ಎಲೆ (Chilli Healthy)",
+            "Chilli Leaf Curl": "ಮೆಣಸಿನಕಾಯಿ ಎಲೆ ಮುದುರು ರೋಗ (Chilli Leaf Curl)",
+            "Arecanut Healthy": "ಆರೋಗ್ಯಕರ ಅಡಿಕೆ ಗರಿ (Arecanut Healthy)",
+            "Arecanut Koleroga": "ಅಡಿಕೆ ಕೊಳೆ ರೋಗ (Arecanut Koleroga)",
+            "Coconut Healthy": "ಆರೋಗ್ಯಕರ ತೆಂಗಿನ ಗರಿ (Coconut Healthy)",
+            "Coconut Bud Rot": "ತೆಂಗಿನ ಸುಳಿ ಕೊಳೆ ರೋಗ (Coconut Bud Rot)"
+        };
+        const rawClass = (data.predicted_class || '').trim();
+        resultTitle.textContent = isKn ? (diseaseNamesKn[rawClass] || rawClass) : rawClass;
         confidenceFill.style.width = data.confidence;
         confidenceValue.textContent = data.confidence;
-        symptomsText.textContent = data.remedy.symptoms;
-        preventionText.textContent = data.remedy.prevention;
-        treatmentText.textContent = data.remedy.treatment;
+
+        // Farmer Summary (1 short sentence)
+        const summaryText = document.getElementById('farmerSummaryText');
+        if (summaryText) {
+            summaryText.textContent = isKn 
+                ? (remedy.summary_kn || remedy.summary_en || 'ನಿಮ್ಮ ಸಸ್ಯದ ಎಲೆಯನ್ನು ಪರಿಶೀಲಿಸಲಾಗಿದೆ.') 
+                : (remedy.summary_en || remedy.simple_summary || 'Your plant leaf inspection is complete.');
+        }
+
+        // 2 Short Action Bullets
+        const immList = document.getElementById('immediateList');
+        if (immList) {
+            immList.innerHTML = '';
+            const steps = isKn 
+                ? (remedy.steps_kn && remedy.steps_kn.length > 0 ? remedy.steps_kn : ['ರೋಗಪೀಡಿತ ಎಲೆಗಳನ್ನು ಕಿತ್ತು ನಾಶಮಾಡಿ.', 'ಎಲೆಗಳ ಮೇಲೆ ನೀರು ಚಿಮುಕಿಸುವುದನ್ನು ತಪ್ಪಿಸಿ.'])
+                : (remedy.steps_en && remedy.steps_en.length > 0 ? remedy.steps_en : ['Prune off heavily spotted leaves and destroy them.', 'Avoid splashing water on leaves during irrigation.']);
+            steps.slice(0, 2).forEach(st => {
+                const li = document.createElement('li');
+                li.textContent = st;
+                immList.appendChild(li);
+            });
+        }
+
+        // Two Focused Product Cards (Cure + Avoid) - Bulletproof Native Presentation
+        const prodGrid = document.getElementById('productsGrid');
+        if (prodGrid) {
+            prodGrid.innerHTML = '';
+            const cure = remedy.cure_product;
+            const avoid = remedy.avoid_product;
+            const cards = [];
+
+            const getProductTheme = (name, type) => {
+                const s = (name || '').toLowerCase();
+                if (s.includes('neem') || s.includes('azadirachtin')) {
+                    return {
+                        icon: '🌿',
+                        tag: isKn ? '೧೦೦% ಸಾವಯವ' : '100% ORGANIC',
+                        sub: isKn ? 'ಜೈವಿಕ ರೋಗ ಮತ್ತು ಕೀಟ ನಿರೋಧಕ' : 'Cold-Pressed Bio-Shield',
+                        bg: 'linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)',
+                        border: '#16a34a',
+                        badgeBg: '#dcfce7',
+                        badgeText: '#15803d'
+                    };
+                }
+                if (s.includes('trichoderma') || s.includes('pseudomonas') || s.includes('bio-fungicide') || s.includes('bio')) {
+                    return {
+                        icon: '🔬',
+                        tag: isKn ? 'ಜೈವಿಕ ಶಿಲೀಂಧ್ರನಾಶಕ' : 'BIO-FUNGICIDE',
+                        sub: isKn ? 'ಬೇರು ಮತ್ತು ಮಣ್ಣಿನ ರಕ್ಷಕ' : 'Antagonistic Fungi Bio-Shield',
+                        bg: 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)',
+                        border: '#059669',
+                        badgeBg: '#d1fae5',
+                        badgeText: '#047857'
+                    };
+                }
+                if (s.includes('mancozeb') || s.includes('indofil') || s.includes('dithane') || s.includes('carbendazim') || s.includes('propiconazole') || s.includes('hexaconazole')) {
+                    return {
+                        icon: '🛡️',
+                        tag: isKn ? 'ರಕ್ಷಣಾತ್ಮಕ ಶಿಲೀಂಧ್ರನಾಶಕ' : 'PROTECTIVE FUNGICIDE',
+                        sub: isKn ? 'ವ್ಯಾಪಕ ಶ್ರೇಣಿಯ ಸಂಪರ್ಕ ಶಿಲೀಂಧ್ರನಾಶಕ' : 'Broad-Spectrum Contact Fungicide',
+                        bg: 'linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%)',
+                        border: '#dc2626',
+                        badgeBg: '#fee2e2',
+                        badgeText: '#b91c1c'
+                    };
+                }
+                if (s.includes('copper') || s.includes('blitox') || s.includes('oxychloride') || s.includes('bordeaux') || s.includes('streptocycline')) {
+                    return {
+                        icon: '🧪',
+                        tag: isKn ? 'ತಾಮ್ರ ಆಧಾರಿತ ಔಷಧಿ' : 'COPPER BACTERICIDE',
+                        sub: isKn ? 'ಶಿಲೀಂಧ್ರ ಮತ್ತು ಬ್ಯಾಕ್ಟೀರಿಯಾ ನಿಯಂತ್ರಣ' : 'Bacterial & Fungal Blight Control',
+                        bg: 'linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%)',
+                        border: '#0284c7',
+                        badgeBg: '#e0f2fe',
+                        badgeText: '#0369a1'
+                    };
+                }
+                if (s.includes('chlorothalonil') || s.includes('kavach')) {
+                    return {
+                        icon: '🛡️',
+                        tag: isKn ? 'ಕವಚ ಶಿಲೀಂಧ್ರನಾಶಕ' : 'PROTECTANT FUNGICIDE',
+                        sub: isKn ? 'ಎಲೆಗಳ ಮೇಲ್ಮೈ ರಕ್ಷಾ ಕವಚ' : 'Foliar Surface Protectant',
+                        bg: 'linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)',
+                        border: '#ea580c',
+                        badgeBg: '#ffedd5',
+                        badgeText: '#c2410c'
+                    };
+                }
+                if (s.includes('npk') || s.includes('foliar') || s.includes('fertilizer') || s.includes('tonic') || s.includes('nutrient') || s.includes('seaweed')) {
+                    return {
+                        icon: '🌱',
+                        tag: isKn ? 'ಪೋಷಕಾಂಶ ಟಾನಿಕ್' : 'PLANT NUTRITION',
+                        sub: isKn ? 'ಸಸ್ಯ ಬೆಳವಣಿಗೆ & ರೋಗನಿರೋಧಕ ಶಕ್ತಿ' : 'Foliar Health & Immunity Booster',
+                        bg: 'linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)',
+                        border: '#16a34a',
+                        badgeBg: '#dcfce7',
+                        badgeText: '#15803d'
+                    };
+                }
+                if (s.includes('trap') || s.includes('sticky')) {
+                    return {
+                        icon: '🪤',
+                        tag: isKn ? 'ಕೀಟ ನಿಯಂತ್ರಣ ಬಲೆ' : 'PEST BARRIER',
+                        sub: isKn ? 'ಬಿಳಿ ನೊಣ & ಕೀಟಗಳ ಭೌತಿಕ ತಡೆ' : 'Physical Vector & Pest Trap',
+                        bg: 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)',
+                        border: '#d97706',
+                        badgeBg: '#fef3c7',
+                        badgeText: '#b45309'
+                    };
+                }
+                return {
+                    icon: type === 'cure' ? '💊' : '🛡️',
+                    tag: type === 'cure' ? (isKn ? 'ಗುಣಪಡಿಸುವ ಔಷಧಿ' : 'TREATMENT') : (isKn ? 'ರೋಗ ತಡೆಗಟ್ಟುವ ಕವಚ' : 'PREVENTION SHIELD'),
+                    sub: isKn ? 'ಶಿಫಾರಸು ಮಾಡಿದ ಕೃಷಿ ಸೂತ್ರ' : 'Certified Crop Care Formula',
+                    bg: type === 'cure' ? 'linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%)' : 'linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)',
+                    border: type === 'cure' ? '#dc2626' : '#16a34a',
+                    badgeBg: type === 'cure' ? '#fee2e2' : '#dcfce7',
+                    badgeText: type === 'cure' ? '#b91c1c' : '#15803d'
+                };
+            };
+
+            if (cure && cure.name) {
+                cards.push({
+                    type: 'cure',
+                    badge: isKn ? (cure.type_kn || '💊 ರೋಗ ಗುಣಪಡಿಸಲು') : (cure.type_en || '💊 TO CURE DISEASE'),
+                    badgeColor: '#dc2626',
+                    name: cure.name,
+                    dosage: isKn ? (cure.dosage_kn || cure.dosage_en) : cure.dosage_en,
+                    when: isKn ? (cure.when_kn || cure.when_en) : cure.when_en,
+                    theme: getProductTheme(cure.name, 'cure')
+                });
+            }
+
+            if (avoid && avoid.name) {
+                cards.push({
+                    type: 'avoid',
+                    badge: isKn ? (avoid.type_kn || '🛡️ ರೋಗ ತಡೆಗಟ್ಟಲು (ಮುಖ್ಯ ಉತ್ಪನ್ನ)') : (avoid.type_en || '🛡️ TO AVOID & PREVENT DISEASE'),
+                    badgeColor: '#16a34a',
+                    name: avoid.name,
+                    dosage: isKn ? (avoid.dosage_kn || avoid.dosage_en) : avoid.dosage_en,
+                    when: isKn ? (avoid.when_kn || avoid.when_en) : avoid.when_en,
+                    theme: getProductTheme(avoid.name, 'avoid')
+                });
+            }
+
+            cards.forEach(c => {
+                const card = document.createElement('div');
+                card.className = 'product-card';
+                card.innerHTML = `
+                    <div class="product-card-header">
+                        <span class="product-cat-pill" style="background:${c.badgeColor};">${c.badge}</span>
+                    </div>
+                    <div class="product-card-visual" style="background:${c.theme.bg}; border-bottom:1px solid ${c.theme.border}22;">
+                        <div class="product-visual-inner">
+                            <div class="product-visual-circle" style="border: 2px solid ${c.theme.border};">
+                                <span class="product-visual-emoji">${c.theme.icon}</span>
+                            </div>
+                            <div class="product-visual-meta">
+                                <span class="product-visual-tag" style="background:${c.theme.badgeBg}; color:${c.theme.badgeText}; border: 1px solid ${c.theme.border}44;">${c.theme.tag}</span>
+                                <span class="product-visual-sub">${c.theme.sub}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="product-card-body">
+                        <div class="product-card-name">${c.name}</div>
+                        ${c.dosage ? `<div class="product-dosage-box"><i class="fa-solid fa-droplet"></i> <span><strong>${isKn ? 'ಪ್ರಮಾಣ:' : 'Dosage:'}</strong> ${c.dosage}</span></div>` : ''}
+                        ${c.when ? `<div class="product-app-box"><i class="fa-solid fa-clock"></i> <span><strong>${isKn ? 'ಬಳಸುವ ವಿಧಾನ:' : 'When & How:'}</strong> ${c.when}</span></div>` : ''}
+                    </div>
+                `;
+                prodGrid.appendChild(card);
+            });
+        }
 
         resultContent.style.display = 'block';
         resetBtn.style.display = 'block';
     }
+
+    function showResult(data) {
+        lastScanData = data;
+        resultPlaceholder.style.display = 'none';
+        resultLoading.style.display = 'none';
+        errorContent.style.display = 'none';
+        renderDiagnosis(data);
+    }
+
+    window.addEventListener('krishisense:langchange', (e) => {
+        if (lastScanData) {
+            renderDiagnosis(lastScanData, e.detail ? e.detail.lang : null);
+        }
+    });
 
     uploadForm.addEventListener('submit', async (e) => {
         e.preventDefault();

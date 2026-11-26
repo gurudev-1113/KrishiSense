@@ -50,6 +50,8 @@ def init_activity_table():
         cols = [r[1] for r in cursor.fetchall()]
         if "profile_image" not in cols:
             cursor.execute("ALTER TABLE user_activities ADD COLUMN profile_image TEXT")
+        if "meta_json" not in cols:
+            cursor.execute("ALTER TABLE user_activities ADD COLUMN meta_json TEXT")
         conn.commit()
         conn.close()
     except Exception as e:
@@ -72,18 +74,29 @@ def get_user_avatar(username):
         pass
     return "/static/img/default-avatar.png"
 
-def log_activity(username, action_type, description, details=None, page=None, profile_image=None):
+def log_activity(username, action_type, description, details=None, page=None, profile_image=None, meta_json=None):
     if not username:
         username = "guest"
     if not profile_image:
         profile_image = get_user_avatar(username)
+    
+    meta_json_str = None
+    if meta_json is not None:
+        if isinstance(meta_json, (dict, list)):
+            try:
+                meta_json_str = json.dumps(meta_json, ensure_ascii=False)
+            except Exception:
+                meta_json_str = str(meta_json)
+        else:
+            meta_json_str = str(meta_json)
+
     try:
         conn = sqlite3.connect(USER_DB_PATH, timeout=30.0)
         cursor = conn.cursor()
         cursor.execute(
-            """INSERT INTO user_activities (username, action_type, description, details, page, profile_image)
-               VALUES (?, ?, ?, ?, ?, ?)""",
-            (username, action_type, description, details, page, profile_image)
+            """INSERT INTO user_activities (username, action_type, description, details, page, profile_image, meta_json)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (username, action_type, description, details, page, profile_image, meta_json_str)
         )
         conn.commit()
         conn.close()
@@ -97,7 +110,7 @@ def get_activities(username, limit=30):
         cursor = conn.cursor()
         if not username or str(username).lower() == "guest":
             cursor.execute(
-                """SELECT id, username, action_type, description, details, page, profile_image, created_at
+                """SELECT id, username, action_type, description, details, page, profile_image, meta_json, created_at
                    FROM user_activities
                    WHERE username = 'guest' OR username IS NULL
                    ORDER BY id DESC LIMIT ?""",
@@ -105,7 +118,7 @@ def get_activities(username, limit=30):
             )
         else:
             cursor.execute(
-                """SELECT id, username, action_type, description, details, page, profile_image, created_at
+                """SELECT id, username, action_type, description, details, page, profile_image, meta_json, created_at
                    FROM user_activities
                    WHERE LOWER(username) = LOWER(?) OR username = 'guest'
                    ORDER BY id DESC LIMIT ?""",
@@ -495,8 +508,15 @@ def call_external_llm(user_message, current_page, lang="en"):
         return None
     try:
         import requests
-        model_name = os.environ.get("GEMINI_MODEL", "gemini-3.1-flash-lite")
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={gemini_key}"
+        candidate_models = [
+            os.environ.get("GEMINI_MODEL", "gemini-flash-lite-latest"),
+            "gemini-flash-lite-latest",
+            "gemini-3.1-flash-lite",
+            "gemini-3.5-flash-lite"
+        ]
+        seen_models = set()
+        unique_candidates = [m for m in candidate_models if m and not (m in seen_models or seen_models.add(m))]
+
         headers = {"Content-Type": "application/json"}
         prompt = (
             f"You are Krishi Mitra, an expert precision agricultural assistant for KrishiSense smart farming system in Karnataka, India. "
@@ -509,18 +529,25 @@ def call_external_llm(user_message, current_page, lang="en"):
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {"temperature": 0.4, "maxOutputTokens": 300}
         }
-        res = requests.post(url, headers=headers, json=payload, timeout=15)
-        if res.status_code == 200:
-            data = res.json()
-            candidates = data.get("candidates", [])
-            if candidates:
-                # extract
-                for part in candidates[0].get('content', {}).get('parts', []):
-                    if 'text' in part and not part.get('thought', False):
-                        return part['text'].strip()
-                reply = candidates[0].get("content", {}).get("parts", [{}])[0].get("text", "")
-                if reply:
-                    return reply.strip()
+
+        for target_model in unique_candidates:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{target_model}:generateContent?key={gemini_key}"
+            try:
+                res = requests.post(url, headers=headers, json=payload, timeout=12)
+                if res.status_code == 200:
+                    data = res.json()
+                    candidates = data.get("candidates", [])
+                    if candidates:
+                        for part in candidates[0].get('content', {}).get('parts', []):
+                            if 'text' in part and not part.get('thought', False):
+                                return part['text'].strip()
+                        reply = candidates[0].get("content", {}).get("parts", [{}])[0].get("text", "")
+                        if reply:
+                            return reply.strip()
+                else:
+                    print(f"[assistant] Gemini ({target_model}) status {res.status_code}: {res.text[:120]}")
+            except Exception as ex:
+                print(f"[assistant] Gemini ({target_model}) error: {ex}")
     except Exception as e:
         print(f"[assistant] Gemini call exception: {e}")
     return None
@@ -612,8 +639,9 @@ def api_log_activity():
     details = data.get("details", "")
     page = data.get("page", "")
     profile_image = data.get("profile_image") or session.get("profile_image")
+    meta_json = data.get("meta_json")
 
-    log_activity(username, action_type, description, details, page, profile_image)
+    log_activity(username, action_type, description, details, page, profile_image, meta_json=meta_json)
     return jsonify({"success": True})
 
 @assistant_bp.route("/api/assistant/activities", methods=["GET"])

@@ -10,8 +10,10 @@ Rainfall, Temperature, Humidity -> Crop), with observed yield/price
 context per crop. See train_regional_advisor.py.
 """
 import os
+import re
 import json
 import joblib
+import requests
 import numpy as np
 import pandas as pd
 from flask import Blueprint, render_template, request, jsonify, session, redirect, url_for
@@ -183,6 +185,112 @@ def crop_form():
     )
 
 
+def generate_gemini_crop_advisory(inputs, top_crops, advisor_type="scientific"):
+    """
+    Invokes Google Gemini with field inputs, live IoT telemetry, and ML predictions
+    to produce personalized, practical agronomic advisory.
+    """
+    gemini_key = os.environ.get("GEMINI_API_KEY")
+    if not gemini_key:
+        return None
+
+    # Fetch live soil moisture from telemetry if available
+    live_moisture = None
+    try:
+        from blueprints.telemetry_module import latest_reading
+        latest = latest_reading()
+        if latest and latest.get("moisture_pct") is not None:
+            live_moisture = latest.get("moisture_pct")
+    except Exception:
+        pass
+
+    primary_crop = top_crops[0]["crop"] if top_crops else "General Agricultural Crop"
+    alternatives = [c["crop"] for c in top_crops[1:3]] if len(top_crops) > 1 else []
+
+    candidate_models = [
+        os.environ.get("GEMINI_MODEL", "gemini-flash-lite-latest"),
+        "gemini-flash-lite-latest",
+        "gemini-3.1-flash-lite",
+        "gemini-3.5-flash-lite"
+    ]
+    seen_models = set()
+    unique_candidates = [m for m in candidate_models if m and not (m in seen_models or seen_models.add(m))]
+
+    if advisor_type == "scientific":
+        prompt = f"""You are an elite Indian agronomist and precision farming consultant for KrishiSense.
+A farmer has submitted field conditions, and our machine learning models predicted the top recommended crops.
+
+Field & Sensor Parameters:
+- Top Recommended Crop: {primary_crop}
+- Alternative Suitable Crops: {', '.join(alternatives) if alternatives else 'None'}
+- Soil pH: {inputs.get('ph', 'N/A')}
+- Ambient Temperature: {inputs.get('temperature', 'N/A')} °C
+- Relative Humidity: {inputs.get('humidity', 'N/A')} %
+- Current Real-Time Soil Moisture: {f"{live_moisture:.1f}%" if live_moisture is not None else "Not available"}
+- Nitrogen (N): {inputs.get('N', 'N/A')} kg/ha
+- Phosphorus (P): {inputs.get('P', 'N/A')} kg/ha
+- Potassium (K): {inputs.get('K', 'N/A')} kg/ha
+- Expected Rainfall: {inputs.get('rainfall', 'N/A')} mm
+
+Provide direct, actionable, practical agronomic guidance for growing {primary_crop}.
+Return STRICTLY a JSON object matching this schema:
+{{
+  "verdict_summary": "1-2 sentences summarizing suitability and expected crop performance.",
+  "soil_ph_action": "Targeted soil correction advice based on the exact pH value (e.g. if alkaline >7.5, suggest gypsum/acidifying organic compost; if acidic <6.0, suggest agricultural lime; if optimal, explain why).",
+  "irrigation_advice": "Actionable watering plan considering current soil moisture level and ambient temperature.",
+  "fertilizer_schedule": "Recommended basal and top-dressing fertilizer plan to balance N-P-K for {primary_crop}.",
+  "climate_and_pest_alert": "Weather-driven fungal/pest risks given the temperature & humidity, with preventive organic/chemical actions."
+}}"""
+    else:
+        prompt = f"""You are an elite Karnataka agricultural consultant for KrishiSense.
+A farmer has submitted regional farm parameters, and our regional ML model predicted the top recommended crops.
+
+Regional Farm Parameters:
+- Top Recommended Crop: {primary_crop}
+- Location / District: {inputs.get('location', 'Karnataka')}
+- Soil Type: {inputs.get('soil_type', 'N/A')}
+- Irrigation Source: {inputs.get('irrigation', 'N/A')}
+- Ambient Temperature: {inputs.get('temperature', 'N/A')} °C
+- Relative Humidity: {inputs.get('humidity', 'N/A')} %
+- Current Real-Time Soil Moisture: {f"{live_moisture:.1f}%" if live_moisture is not None else "Not available"}
+- Expected Rainfall: {inputs.get('rainfall', 'N/A')} mm
+
+Provide direct, actionable, practical agronomic guidance for growing {primary_crop} in this region.
+Return STRICTLY a JSON object matching this schema:
+{{
+  "verdict_summary": "1-2 sentences on regional crop viability, market demand, and yield potential.",
+  "soil_ph_action": "Soil care and conditioning tailored to {inputs.get('soil_type', 'local')} soil.",
+  "irrigation_advice": "Water management plan based on {inputs.get('irrigation', 'available')} irrigation and current moisture.",
+  "fertilizer_schedule": "Nutrient management guidelines suited to {primary_crop}.",
+  "climate_and_pest_alert": "Common regional pest/disease vectors and climate-smart safeguards."
+}}"""
+
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "response_mime_type": "application/json",
+            "temperature": 0.2
+        }
+    }
+
+    for target_model in unique_candidates:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{target_model}:generateContent?key={gemini_key}"
+        try:
+            r = requests.post(url, json=payload, timeout=12)
+            if r.status_code == 200:
+                raw_text = r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+                if raw_text.startswith("```"):
+                    raw_text = re.sub(r"^```(?:json)?\s*", "", raw_text)
+                    raw_text = re.sub(r"\s*```$", "", raw_text)
+                return json.loads(raw_text)
+            else:
+                print(f"[crop_module] Gemini ({target_model}) error {r.status_code}: {r.text[:120]}")
+        except Exception as e:
+            print(f"[crop_module] Gemini ({target_model}) exception: {e}")
+
+    return None
+
+
 @crop_bp.route("/api/predict-crop", methods=["POST"])
 def api_predict_crop():
     if "user_id" not in session:
@@ -233,16 +341,29 @@ def api_predict_crop():
         from blueprints.assistant_module import log_activity
         rec_crop = top3[0]["crop"] if top3 else "Unknown"
         username = session.get("username", "guest")
+        meta_payload = {
+            "module": "crop_recommendation",
+            "advisor_type": "scientific",
+            "top_crop": rec_crop,
+            "top3": top3,
+            "inputs": dict(zip(_features, [round(float(x), 2) for x in row])),
+            "limiting_factor": limiting,
+            "primary_model": MODEL_LABELS.get(primary_key, primary_key)
+        }
         log_activity(
             username=username,
             action_type="crop_recommendation",
             description=f"Recommended Crop: {rec_crop}",
             details=f"Top 3: {', '.join([c['crop'] for c in top3[:3]])}",
             page="/crop",
-            profile_image=session.get("profile_image")
+            profile_image=session.get("profile_image"),
+            meta_json=meta_payload
         )
     except Exception as e:
         print(f"Could not log crop activity: {e}")
+
+    # Generate Gemini Agronomic Advisory using live sensor context & ML top crop
+    ai_advisory = generate_gemini_crop_advisory(dict(zip(_features, row)), top3, advisor_type="scientific")
 
     return jsonify({
         "top3": top3,
@@ -254,6 +375,7 @@ def api_predict_crop():
         "model_labels": MODEL_LABELS,
         "model_metrics": _metrics,
         "best_model": best_model_key,
+        "ai_advisory": ai_advisory,
     })
 
 
@@ -330,15 +452,49 @@ def api_predict_regional_crop():
         idx = int(np.argmax(_regional_model.feature_importances_))
         limiting = _regional_features[idx]
 
+    try:
+        from blueprints.assistant_module import log_activity
+        rec_crop = top3[0]["crop"] if top3 else "Unknown"
+        conf = top3[0]["confidence"] if top3 else 0
+        username = session.get("username", "guest")
+        meta_payload = {
+            "module": "crop_recommendation",
+            "advisor_type": "regional",
+            "location": location,
+            "soil_type": soil_type,
+            "irrigation": irrigation,
+            "rainfall": rainfall,
+            "temperature": temperature,
+            "humidity": humidity,
+            "top_crop": rec_crop,
+            "top3": top3,
+            "limiting_parameter": limiting
+        }
+        log_activity(
+            username=username,
+            action_type="crop_recommendation",
+            description=f"Regional Crop Advisor: {rec_crop} ({location})",
+            details=f"Soil: {soil_type}, Top: {rec_crop} ({conf}%)",
+            page="/crop",
+            profile_image=session.get("profile_image"),
+            meta_json=meta_payload
+        )
+    except Exception as e:
+        print(f"Could not log regional crop activity: {e}")
+
+    regional_inputs = {
+        "location": location, "soil_type": soil_type, "irrigation": irrigation,
+        "rainfall": rainfall, "temperature": temperature, "humidity": humidity,
+    }
+    ai_advisory = generate_gemini_crop_advisory(regional_inputs, top3, advisor_type="regional")
+
     return jsonify({
         "top3": top3,
-        "inputs": {
-            "location": location, "soil_type": soil_type, "irrigation": irrigation,
-            "rainfall": rainfall, "temperature": temperature, "humidity": humidity,
-        },
+        "inputs": regional_inputs,
         "limiting_parameter": limiting,
         "model_metrics": _regional_metrics,
         "trained_on": (_regional_metrics or {}).get("n_samples"),
+        "ai_advisory": ai_advisory,
     })
 
 
