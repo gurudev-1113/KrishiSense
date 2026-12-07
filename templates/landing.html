@@ -33,11 +33,12 @@
   --shadow: 0 10px 25px -5px rgba(10, 61, 36, 0.08), 0 8px 10px -6px rgba(10, 61, 36, 0.04);
 }
 * { margin:0; padding:0; box-sizing:border-box; }
-html { scroll-behavior:smooth; overflow-x:hidden; }
+html { scroll-behavior:smooth; scroll-padding-top:76px; overflow-x:clip; }
 body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  overflow-x:hidden;
+  overflow-x:clip;
   width:100%;
+  padding-top:67px;
   background:
     radial-gradient(1000px circle at 10% 10%, rgba(16, 185, 129, 0.08), transparent 60%),
     radial-gradient(800px circle at 90% 80%, rgba(245, 158, 11, 0.07), transparent 50%),
@@ -47,7 +48,7 @@ body {
 
 /* Nav */
 .navbar {
-  position:sticky; top:0; z-index:100; background:rgba(10,61,36,0.96); backdrop-filter:blur(10px);
+  position:fixed; top:0; left:0; right:0; z-index:1000; background:rgba(10,61,36,0.96); backdrop-filter:blur(10px);
   padding:12px 28px; display:flex; justify-content:space-between; align-items:center;
   border-bottom:3px solid var(--gold);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
@@ -227,18 +228,44 @@ body { top: 0 !important; }
 .module-card p { font-size:0.87rem; color:var(--text-muted); line-height:1.5; }
 
 /* Hardware section */
-.hw-section { background:var(--primary); color:#f0e6d2; padding:70px 32px; }
-.hw-inner { max-width:1100px; margin:0 auto; display:grid; grid-template-columns:1fr 1fr; gap:50px; align-items:center; }
+.hw-section { background:var(--primary); color:#f0e6d2; padding:72px 32px; border-top:3px solid var(--gold); }
+.hw-inner { max-width:1100px; margin:0 auto; display:grid; grid-template-columns:1fr 1fr; gap:48px; align-items:center; }
 @media (max-width:900px){ .hw-inner{ grid-template-columns:1fr; } }
-.hw-inner h2 { font-size:1.9rem; font-weight:800; margin-bottom:14px; color:#fff; }
-.hw-inner p { color:#cfe0d2; line-height:1.7; margin-bottom:16px; font-size:0.98rem; }
-.hw-inner .status { display:inline-flex; align-items:center; gap:8px; background:rgba(255,255,255,0.08); padding:8px 16px; border-radius:24px; font-size:0.85rem; font-weight:600; margin-bottom:20px; }
-.hw-inner .dot { width:9px; height:9px; border-radius:50%; background:var(--gold-light); }
-.code-block { background:#0f2a1a; border:1px solid rgba(255,255,255,0.15); border-radius:12px; padding:18px 20px; font-family:'Courier New',monospace; font-size:0.82rem; color:#d4e8d8; overflow-x:auto; line-height:1.6; }
-.code-block .k { color:var(--gold-light); }
+.hw-inner h2 { font-size:1.95rem; font-weight:800; margin-bottom:14px; color:#fff; }
+.hw-inner p { color:#cfe0d2; line-height:1.7; margin-bottom:16px; font-size:0.96rem; }
+.hw-inner .status { display:inline-flex; align-items:center; gap:8px; background:rgba(255,255,255,0.08); padding:7px 15px; border-radius:24px; font-size:0.84rem; font-weight:600; margin-bottom:18px; }
+.hw-inner .dot { width:9px; height:9px; border-radius:50%; background:#10b981; box-shadow:0 0 8px #10b981; }
 .hw-steps { list-style:none; }
-.hw-steps li { padding:8px 0 8px 28px; position:relative; font-size:0.9rem; color:#e0ecd8; }
+.hw-steps li { padding:7px 0 7px 26px; position:relative; font-size:0.89rem; color:#e0ecd8; }
 .hw-steps li::before { content:'\2713'; position:absolute; left:0; color:var(--gold-light); font-weight:800; }
+.hw-node-card {
+  background:#072013; border:1px solid rgba(255,255,255,0.16); border-radius:16px;
+  padding:20px; box-shadow:0 18px 40px rgba(0,0,0,0.28);
+}
+.hw-node-top {
+  display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px;
+}
+.hw-node-title { font-size:0.82rem; font-weight:700; color:#cbd5e1; letter-spacing:0.04em; text-transform:uppercase; }
+.hw-tabs { display:inline-flex; background:rgba(255,255,255,0.08); border-radius:999px; padding:3px; gap:2px; }
+.hw-tab-btn {
+  background:transparent; border:none; color:#cbd5e1; font-size:0.74rem; font-weight:700;
+  padding:4px 11px; border-radius:999px; cursor:pointer; transition:all 0.2s;
+}
+.hw-tab-btn.active { background:var(--gold); color:#0f172a; }
+.hw-lcd {
+  background:#0f3822; border:2px solid #1e5638; border-radius:10px; padding:12px 14px;
+  font-family:'Consolas','Courier New',monospace; font-size:0.84rem; color:#a7f3d0;
+  margin-bottom:14px; line-height:1.5; letter-spacing:0.03em;
+}
+.hw-metrics { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
+.hw-metric {
+  background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1);
+  border-radius:10px; padding:10px 12px;
+}
+.hw-metric .lbl { font-size:0.7rem; text-transform:uppercase; color:#94a3b8; font-weight:700; letter-spacing:0.04em; }
+.hw-metric .val { font-size:1.15rem; font-weight:800; color:#fff; margin-top:2px; }
+.code-block { background:#05180e; border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:14px 16px; font-family:'Courier New',monospace; font-size:0.81rem; color:#d4e8d8; overflow-x:auto; line-height:1.6; display:none; }
+.code-block .k { color:var(--gold-light); }
 
 footer { text-align:center; padding:34px; color:var(--text-muted); font-size:0.85rem; }
 </style>
@@ -308,21 +335,19 @@ footer { text-align:center; padding:34px; color:var(--text-muted); font-size:0.8
       <h3>Real-Time Monitoring</h3>
       <p>Soil moisture, air temp/humidity, soil temperature and pH sampled every 10s from the pot and streamed over Wi-Fi.</p>
     </a>
-    {# Crop Recommender (temporarily disabled) #}
-    {# <a href="{{ url_for('crop_bp.crop_form') if session.get('user_id') else url_for('login') }}" class="module-card">
+    <a href="{{ url_for('crop_bp.crop_form') if session.get('user_id') else url_for('login') }}" class="module-card">
       <div class="m-code">M2 &middot; MACHINE LEARNING</div>
       <div class="m-icon"><i class="fa-solid fa-seedling" style="color:#10b981;"></i></div>
       <h3>Crop Recommender</h3>
       <p>Scores 22 candidate crops against soil &amp; climate values across 5 algorithms, returns the top-3 with confidence.</p>
-    </a> #}
+    </a>
 
-    {# Leaf Disease Detection (temporarily disabled) #}
-    {# <a href="{{ url_for('disease_bp.disease_index') if session.get('user_id') else url_for('login') }}" class="module-card">
+    <a href="{{ url_for('disease_bp.disease_index') if session.get('user_id') else url_for('login') }}" class="module-card">
       <div class="m-code">M3 &middot; DEEP LEARNING</div>
       <div class="m-icon"><i class="fa-solid fa-leaf" style="color:#059669;"></i></div>
       <h3>Leaf Disease Detection</h3>
-      <p>Classifies an uploaded tomato/potato/apple leaf as healthy or diseased, with confidence and a treatment note.</p>
-    </a> #}
+      <p>Identifies plant species &amp; leaf diseases with zero-hallucination vision AI and government-approved CIBRC remedies.</p>
+    </a>
     <a href="{{ url_for('dashboard') if session.get('user_id') else url_for('login') }}" class="module-card">
       <div class="m-code">M4 &middot; MACHINE LEARNING</div>
       <div class="m-icon"><i class="fa-solid fa-chart-line" style="color:var(--gold);"></i></div>
@@ -346,7 +371,29 @@ footer { text-align:center; padding:34px; color:var(--text-muted); font-size:0.8
         <li>Leave KRISHISENSE_HARDWARE_MODE unset (or =simulate) to fall back to the demo node</li>
       </ul>
     </div>
-    <div class="code-block">
+    <div class="hw-node-card">
+      <div class="hw-node-top">
+        <span class="hw-node-title"><i class="fa-solid fa-microchip" style="color:var(--gold-light);margin-right:6px;"></i>pot-node-1</span>
+        <div class="hw-tabs">
+          <button type="button" class="hw-tab-btn active" onclick="document.getElementById('hwVisualView').style.display='block';document.getElementById('hwApiView').style.display='none';this.classList.add('active');this.nextElementSibling.classList.remove('active');">Node Preview</button>
+          <button type="button" class="hw-tab-btn" onclick="document.getElementById('hwVisualView').style.display='none';document.getElementById('hwApiView').style.display='block';this.classList.add('active');this.previousElementSibling.classList.remove('active');">JSON API</button>
+        </div>
+      </div>
+
+      <div id="hwVisualView">
+        <div class="hw-lcd">
+          <div>KRISHISENSE NODE &middot; OK</div>
+          <div>M:54.2% T:27.1C pH:6.6</div>
+        </div>
+        <div class="hw-metrics">
+          <div class="hw-metric"><div class="lbl">Soil Moisture</div><div class="val">54.2%</div></div>
+          <div class="hw-metric"><div class="lbl">Air Temp / RH</div><div class="val">27.1&deg;C &middot; 68%</div></div>
+          <div class="hw-metric"><div class="lbl">Soil Temp</div><div class="val">24.5&deg;C</div></div>
+          <div class="hw-metric"><div class="lbl">Soil pH</div><div class="val">6.6 <span style="font-size:0.75rem;color:#6ee7b7;font-weight:700;">Optimal</span></div></div>
+        </div>
+      </div>
+
+      <div class="code-block" id="hwApiView">
 POST <span class="k">/api/telemetry</span><br>
 X-Device-Token: <span class="k">&lt;shared token&gt;</span><br>
 Content-Type: application/json<br><br>
@@ -358,6 +405,7 @@ Content-Type: application/json<br><br>
 &nbsp;&nbsp;"soil_temp_c": 24.5,<br>
 &nbsp;&nbsp;"ph": 6.6<br>
 }
+      </div>
     </div>
   </div>
 </section>

@@ -630,6 +630,11 @@
         </div>
     </div>
 
+    <div id="hardwareAlertBanner" style="display:none; background:#fef2f2; border:1px solid #fecaca; border-left:5px solid #dc2626; color:#991b1b; padding:12px 16px; border-radius:12px; margin-bottom:18px; font-size:0.9rem; font-weight:600; align-items:center; gap:10px;">
+        <i class="fa-solid fa-triangle-exclamation" style="color:#dc2626; font-size:1.1rem;"></i>
+        <span id="hardwareAlertText"></span>
+    </div>
+
     <!-- 4 High-Tech Sensor Cards with Micro Meters -->
     <div class="gauge-grid">
         <!-- 1. SOIL MOISTURE CARD -->
@@ -1016,6 +1021,45 @@ function updateCardVisuals(data) {
     });
 }
 
+function resetCardsToZero() {
+    const sets = [
+        ['gMoisture', '0.0', 'fillMoisture', '0%', 'badgeMoisture'],
+        ['gTemp', '0.0', 'fillTemp', '0%', 'badgeTemp'],
+        ['gHumidity', '0.0', 'fillHumidity', '0%', 'badgeHumidity'],
+    ];
+    sets.forEach(([valId, valTxt, fillId, fillW, badgeId]) => {
+        const v = document.getElementById(valId);
+        const f = document.getElementById(fillId);
+        const b = document.getElementById(badgeId);
+        if (v) v.textContent = valTxt;
+        if (f) f.style.width = fillW;
+        if (b) {
+            b.textContent = 'DISCONNECTED';
+            b.style.background = '#f1f5f9';
+            b.style.color = '#64748b';
+        }
+    });
+    const gP = document.getElementById('gPh');
+    const needle = document.getElementById('needlePh');
+    const bP = document.getElementById('badgePh');
+    if (gP) gP.textContent = '0.00';
+    if (needle) needle.style.left = '0%';
+    if (bP) {
+        bP.textContent = 'DISCONNECTED';
+        bP.style.background = '#f1f5f9';
+        bP.style.color = '#64748b';
+    }
+}
+
+function parseUtcTs(ts) {
+    if (!ts) return null;
+    const s = String(ts).trim();
+    const hasTz = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(s);
+    const iso = hasTz ? s : (s.includes('T') ? s + 'Z' : s.replace(' ', 'T') + 'Z');
+    const d = new Date(iso);
+    return isNaN(d.getTime()) ? new Date(s) : d;
+}
+
 async function refreshLatest() {
     try {
         triggerSyncBar();
@@ -1033,11 +1077,26 @@ async function refreshLatest() {
             pillText.textContent = 'WAITING FOR HARDWARE';
             pulse.className = 'pulse-beacon offline';
             sub.textContent = 'Connect the Arduino Uno via USB Serial to begin live telemetry.';
+            resetCardsToZero();
             return;
         }
 
-        const isOnline = Boolean(data.node_online);
-        const timeStr = data.ts ? new Date(data.ts).toLocaleTimeString() : '';
+        const ser = data.serial_status || {};
+        const serialDisconnected = (ser.connected === false && Boolean(ser.last_error));
+        const isOnline = Boolean(data.node_online) && !serialDisconnected;
+        const parsedTs = parseUtcTs(data.ts);
+        const timeStr = parsedTs ? parsedTs.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+
+        const hwBanner = document.getElementById('hardwareAlertBanner');
+        const hwText = document.getElementById('hardwareAlertText');
+        if (hwBanner && hwText) {
+            if (ser.last_error && !ser.connected) {
+                hwText.textContent = ser.last_error;
+                hwBanner.style.display = 'flex';
+            } else {
+                hwBanner.style.display = 'none';
+            }
+        }
 
         if (isOnline) {
             pill.className = 'live-status-pill online';
@@ -1054,7 +1113,8 @@ async function refreshLatest() {
             const ago = data.seconds_since_last_seen ? `(${Math.round(data.seconds_since_last_seen)}s ago)` : '';
             sub.textContent = `Hardware transmission paused or disconnected • Last seen ${timeStr} ${ago}`;
             lastSeen.textContent = `Offline ${ago}`;
-            document.querySelectorAll('.sensor-card').forEach(c => c.style.opacity = '0.55');
+            document.querySelectorAll('.sensor-card').forEach(c => c.style.opacity = '0.75');
+            resetCardsToZero();
         }
     } catch (e) {
         console.error("refreshLatest error:", e);
@@ -1071,7 +1131,10 @@ async function refreshHistory() {
         const step = Math.max(1, Math.floor(rows.length / maxPoints));
         const sampled = rows.filter((_, i) => i % step === 0);
 
-        chart.data.labels = sampled.map(r => r.ts ? r.ts.slice(11, 16) : '');
+        chart.data.labels = sampled.map(r => {
+            const d = parseUtcTs(r.ts);
+            return d ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+        });
         chart.data.datasets[0].data = sampled.map(r => r.moisture_pct);
         chart.data.datasets[1].data = sampled.map(r => r.air_temp_c);
         chart.data.datasets[2].data = sampled.map(r => r.humidity_pct);

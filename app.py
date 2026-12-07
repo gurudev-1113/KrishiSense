@@ -53,10 +53,10 @@ MAX_LAG = max(LAG_DAYS)
 # Use 365 days for full year of historical data
 HISTORY_DAYS = 365
 
+from db import get_connection, IntegrityError
+
 def get_db():
-    conn = sqlite3.connect(DB_PATH, timeout=30.0)
-    conn.row_factory = sqlite3.Row
-    return conn
+    return get_connection(DB_PATH, timeout=30.0)
 
 app = Flask(__name__)
 app.config['TEMPLATES_AUTO_RELOAD'] = True
@@ -176,7 +176,7 @@ SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
 # ------------------------------------------------------------
 def init_user_db():
     """Initialize user database with users table"""
-    conn = sqlite3.connect(USER_DB_PATH)
+    conn = get_connection(USER_DB_PATH)
     cursor = conn.cursor()
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS users (
@@ -201,7 +201,7 @@ def get_user_profile_image(username):
     if not username or username == 'guest':
         return '/static/img/default-avatar.png'
     try:
-        conn = sqlite3.connect(USER_DB_PATH)
+        conn = get_connection(USER_DB_PATH)
         cursor = conn.cursor()
         cursor.execute("SELECT profile_image FROM users WHERE LOWER(username) = LOWER(?)", (str(username),))
         row = cursor.fetchone()
@@ -213,19 +213,32 @@ def get_user_profile_image(username):
     return '/static/img/default-avatar.png'
 
 def set_user_profile_image(username, image_path):
-    """Update profile image for a user"""
+    """Update profile image for a user in active DB and mirror to local SQLite."""
     if not username:
         return False
+    ok = False
     try:
-        conn = sqlite3.connect(USER_DB_PATH)
+        conn = get_connection(USER_DB_PATH)
         cursor = conn.cursor()
         cursor.execute("UPDATE users SET profile_image = ? WHERE LOWER(username) = LOWER(?)", (image_path, str(username)))
         conn.commit()
         conn.close()
-        return True
+        ok = True
     except Exception as e:
         print(f"Error updating profile image: {e}")
-        return False
+
+    try:
+        from db import is_postgres_enabled
+        if is_postgres_enabled():
+            lconn = sqlite3.connect(USER_DB_PATH, timeout=10.0)
+            try:
+                lconn.execute("UPDATE users SET profile_image = ? WHERE LOWER(username) = LOWER(?)", (image_path, str(username)))
+                lconn.commit()
+            finally:
+                lconn.close()
+    except Exception:
+        pass
+    return ok
 
 def hash_password(password):
     """Hash password using SHA256"""
@@ -233,7 +246,7 @@ def hash_password(password):
 
 def create_user(username, password, email=None, profile_image=None):
     """Create a new user"""
-    conn = sqlite3.connect(USER_DB_PATH)
+    conn = get_connection(USER_DB_PATH)
     cursor = conn.cursor()
     try:
         hashed = hash_password(password)
@@ -244,13 +257,13 @@ def create_user(username, password, email=None, profile_image=None):
         conn.commit()
         conn.close()
         return True
-    except sqlite3.IntegrityError:
+    except IntegrityError:
         conn.close()
         return False
 
 def verify_user(username, password):
     """Verify user credentials"""
-    conn = sqlite3.connect(USER_DB_PATH)
+    conn = get_connection(USER_DB_PATH)
     cursor = conn.cursor()
     hashed = hash_password(password)
     cursor.execute(
@@ -263,7 +276,7 @@ def verify_user(username, password):
 
 def update_last_login(username):
     """Update user's last login time"""
-    conn = sqlite3.connect(USER_DB_PATH)
+    conn = get_connection(USER_DB_PATH)
     cursor = conn.cursor()
     cursor.execute(
         "UPDATE users SET last_login = CURRENT_TIMESTAMP WHERE username = ?",
@@ -400,7 +413,7 @@ def _build_arima_filename_lookup():
     of the {"commodity", "market", "model"} dict admin_training.py now saves."""
     lookup = {}
     try:
-        conn = sqlite3.connect(DB_PATH)
+        conn = get_connection(DB_PATH)
         pairs = conn.execute("SELECT DISTINCT Commodity, Market FROM prices").fetchall()
         conn.close()
         for commodity, market in pairs:
@@ -832,10 +845,10 @@ def build_lstm_sequence(price_history, target_date, commodity_code, commodity_sc
 # ------------------------------------------------------------
 # Database access
 # ------------------------------------------------------------
+from db import get_connection, IntegrityError
+
 def get_db():
-    conn = sqlite3.connect(DB_PATH, timeout=30.0)
-    conn.row_factory = sqlite3.Row
-    return conn
+    return get_connection(DB_PATH, timeout=30.0)
 
 def get_commodities():
     """Get all unique commodities"""
@@ -1360,20 +1373,22 @@ def api_update_profile_image():
     image_url = None
     if profile_file and profile_file.filename:
         ext = os.path.splitext(profile_file.filename)[1].lower()
-        if ext in ['.jpg', '.jpeg', '.png', '.webp', '.gif']:
-            upload_dir = os.path.join(app.static_folder, 'uploads', 'avatars')
-            os.makedirs(upload_dir, exist_ok=True)
-            clean_name = f"avatar_{re.sub(r'[^a-zA-Z0-9_]', '', username)}_{int(datetime.now().timestamp())}{ext}"
-            save_dest = os.path.join(upload_dir, clean_name)
-            profile_file.save(save_dest)
-            image_url = f"/static/uploads/avatars/{clean_name}"
+        if ext not in ['.jpg', '.jpeg', '.png', '.webp', '.gif']:
+            return jsonify({"success": False, "error": "Unsupported image format. Please use PNG, JPG, WebP, or GIF."}), 400
+        upload_dir = os.path.join(app.static_folder, 'uploads', 'avatars')
+        os.makedirs(upload_dir, exist_ok=True)
+        clean_name = f"avatar_{re.sub(r'[^a-zA-Z0-9_]', '', username)}_{int(datetime.now().timestamp())}{ext}"
+        save_dest = os.path.join(upload_dir, clean_name)
+        profile_file.save(save_dest)
+        image_url = f"/static/uploads/avatars/{clean_name}"
     elif preset:
         image_url = preset
 
     if not image_url:
         return jsonify({"success": False, "error": "No image provided"}), 400
 
-    set_user_profile_image(username, image_url)
+    if not set_user_profile_image(username, image_url):
+        return jsonify({"success": False, "error": "Failed to save profile photo to database"}), 500
     session['profile_image'] = image_url
 
     from blueprints.assistant_module import log_activity

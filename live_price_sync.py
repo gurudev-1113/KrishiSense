@@ -159,7 +159,8 @@ def sync_live_prices(api_key=None):
 
     # If Dakshina Kannada specific markets aren't directly reporting today,
     # generate benchmark entries for standard DK markets based on state averages for that commodity
-    conn = sqlite3.connect(DB_PATH)
+    from db import get_connection
+    conn = get_connection(DB_PATH)
     cur = conn.cursor()
     inserted_count = 0
 
@@ -249,7 +250,8 @@ def auto_sync_if_needed(max_age_hours=3):
 
     # Check database for today's date
     try:
-        conn = sqlite3.connect(DB_PATH)
+        from db import get_connection
+        conn = get_connection(DB_PATH)
         row = conn.execute("SELECT MAX(Date) FROM prices").fetchone()
         conn.close()
         max_date = row[0] if row else ""

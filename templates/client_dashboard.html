@@ -582,7 +582,7 @@
     <!-- Farmer Hero Profile -->
     <div class="farmer-hero">
         <div class="hero-left">
-            <img src="{{ profile_image }}" alt="{{ username }}" class="farmer-avatar-lg" onerror="this.onerror=null; this.src='/static/img/default-avatar.png';">
+            <img src="{{ profile_image }}" alt="{{ username }}" class="farmer-avatar-lg" data-open-profile-modal style="cursor:pointer;" title="Click to change profile photo" onerror="this.onerror=null; this.src='/static/img/default-avatar.png';">
             <div>
                 <h1 class="hero-title">Welcome back, <span class="gold">{{ username }}</span>! 👨‍🌾</h1>
                 <p class="hero-sub" data-i18n="cd.heroSub">Your All-in-One Farm Performance &amp; Activity Intelligence Center. Track every price check, crop consultation, leaf scan, and field sensor reading in one place.</p>

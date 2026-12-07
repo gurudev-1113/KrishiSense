@@ -30,9 +30,11 @@ PRICES_DB = "prices.db"
 # ------------------------------------------------------------------
 # Database: User Activity Logging
 # ------------------------------------------------------------------
+from db import get_connection, is_postgres_enabled
+
 def init_activity_table():
     try:
-        conn = sqlite3.connect(USER_DB_PATH, timeout=30.0)
+        conn = get_connection(USER_DB_PATH, timeout=30.0)
         cursor = conn.cursor()
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS user_activities (
@@ -63,7 +65,7 @@ def get_user_avatar(username):
     if not username or str(username).lower() == "guest":
         return "/static/img/default-avatar.png"
     try:
-        conn = sqlite3.connect(USER_DB_PATH, timeout=30.0)
+        conn = get_connection(USER_DB_PATH, timeout=30.0)
         cursor = conn.cursor()
         cursor.execute("SELECT profile_image FROM users WHERE LOWER(username) = LOWER(?)", (str(username),))
         row = cursor.fetchone()
@@ -91,7 +93,7 @@ def log_activity(username, action_type, description, details=None, page=None, pr
             meta_json_str = str(meta_json)
 
     try:
-        conn = sqlite3.connect(USER_DB_PATH, timeout=30.0)
+        conn = get_connection(USER_DB_PATH, timeout=30.0)
         cursor = conn.cursor()
         cursor.execute(
             """INSERT INTO user_activities (username, action_type, description, details, page, profile_image, meta_json)
@@ -105,7 +107,7 @@ def log_activity(username, action_type, description, details=None, page=None, pr
 
 def get_activities(username, limit=30):
     try:
-        conn = sqlite3.connect(USER_DB_PATH, timeout=30.0)
+        conn = get_connection(USER_DB_PATH, timeout=30.0)
         conn.row_factory = sqlite3.Row
         cursor = conn.cursor()
         if not username or str(username).lower() == "guest":
@@ -139,10 +141,10 @@ def get_activities(username, limit=30):
 # Telemetry and Price Helpers
 # ------------------------------------------------------------------
 def get_live_telemetry():
-    if not os.path.exists(TELEMETRY_DB):
+    if not is_postgres_enabled() and not os.path.exists(TELEMETRY_DB):
         return None
     try:
-        conn = sqlite3.connect(TELEMETRY_DB, timeout=30.0)
+        conn = get_connection(TELEMETRY_DB, timeout=30.0)
         conn.row_factory = sqlite3.Row
         cursor = conn.cursor()
         row = cursor.execute("SELECT * FROM readings ORDER BY id DESC LIMIT 1").fetchone()
@@ -154,10 +156,10 @@ def get_live_telemetry():
     return None
 
 def get_latest_commodity_prices(commodity=None):
-    if not os.path.exists(PRICES_DB):
+    if not is_postgres_enabled() and not os.path.exists(PRICES_DB):
         return []
     try:
-        conn = sqlite3.connect(PRICES_DB, timeout=30.0)
+        conn = get_connection(PRICES_DB, timeout=30.0)
         conn.row_factory = sqlite3.Row
         cursor = conn.cursor()
         if commodity:

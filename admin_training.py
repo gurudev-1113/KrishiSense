@@ -81,8 +81,10 @@ def admin_required(fn):
 # ------------------------------------------------------------------
 # 1. APPEND NEW CSV ROWS INTO prices.db -- the SAME table app.py reads
 # ------------------------------------------------------------------
+from db import get_connection
+
 def append_to_prices_db(new_df: pd.DataFrame) -> int:
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection(DB_PATH)
     try:
         existing_cols = [row[1] for row in conn.execute("PRAGMA table_info(prices)")]
         if not existing_cols:
@@ -111,9 +113,9 @@ def append_to_prices_db(new_df: pd.DataFrame) -> int:
 
 
 def load_full_dataset() -> pd.DataFrame:
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection(DB_PATH)
     try:
-        df = pd.read_sql("SELECT * FROM prices", conn)
+        df = pd.read_sql('SELECT * FROM prices', getattr(conn, "raw_conn", conn))
     finally:
         conn.close()
     df["Date"] = pd.to_datetime(df["Date"])

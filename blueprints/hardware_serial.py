@@ -101,7 +101,8 @@ def get_connection_status():
             "port": _health_state["port"],
             "baud": _health_state["baud"],
             "readings_collected": _total_readings,
-            "last_reading": _health_state.get("updated_at")
+            "last_reading": _health_state.get("updated_at"),
+            "last_error": _health_state.get("last_error"),
         }
 
 
@@ -365,6 +366,7 @@ def handle_incoming_reading(reading):
         _health_state["readings_collected"] = n
         _health_state["updated_at"] = now_iso
         _health_state["connected"] = True
+        _health_state["last_error"] = None
 
     if n >= WINDOW_SIZE:
         avg = {
@@ -409,6 +411,7 @@ def _serial_manager_loop():
             with _health_lock:
                 _health_state["connected"] = False
                 _health_state["port"] = None
+                _health_state["last_error"] = "No Arduino sensor node detected on USB ports. Plug in the board or check USB cable."
             time.sleep(2)
             continue
 
@@ -424,6 +427,7 @@ def _serial_manager_loop():
                 _health_state["connected"] = True
                 _health_state["port"] = target_port
                 _health_state["baud"] = SERIAL_BAUD
+                _health_state["last_error"] = None
 
             block_lines = []
             last_activity = time.time()
@@ -482,8 +486,16 @@ def _serial_manager_loop():
 
         except Exception as ex:
             print(f"[hardware] Serial communication error on {target_port}: {ex}", flush=True)
+            msg = str(ex)
+            if "PermissionError" in msg or "Access is denied" in msg:
+                friendly = f"{target_port} is busy (Access denied). Close Arduino IDE Serial Monitor or any other app using {target_port}."
+            elif "FileNotFoundError" in msg or "cannot find the file" in msg:
+                friendly = f"{target_port} disconnected. Check USB cable and Arduino power."
+            else:
+                friendly = f"Serial error on {target_port}: {msg}"
             with _health_lock:
                 _health_state["connected"] = False
+                _health_state["last_error"] = friendly
             if ser is not None:
                 try:
                     ser.close()

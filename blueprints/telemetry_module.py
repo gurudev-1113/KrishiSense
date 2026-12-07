@@ -34,10 +34,10 @@ SIMULATE_INTERVAL_SEC = 10
 # ------------------------------------------------------------
 # Schema (synopsis §9 data model)
 # ------------------------------------------------------------
+from db import get_connection
+
 def get_db():
-    conn = sqlite3.connect(TELEMETRY_DB, timeout=30.0)
-    conn.row_factory = sqlite3.Row
-    return conn
+    return get_connection(TELEMETRY_DB, timeout=30.0)
 
 
 def init_telemetry_db():
@@ -266,6 +266,25 @@ def record_reading(payload):
     finally:
         conn.close()
 
+    # Keep local SQLite telemetry.db in sync when Postgres is active so fallback reads never show stale data
+    try:
+        from db import is_postgres_enabled
+        if is_postgres_enabled():
+            lconn = sqlite3.connect(TELEMETRY_DB, timeout=10.0)
+            try:
+                lconn.execute(
+                    """INSERT INTO readings (device_id, ts, moisture_pct, air_temp_c, humidity_pct, soil_temp_c, ph, quarantined)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (reading["device_id"], reading["ts"], reading["moisture_pct"], reading["air_temp_c"],
+                     reading["humidity_pct"], reading["soil_temp_c"], reading["ph"], int(quarantined)),
+                )
+                lconn.execute("UPDATE devices SET last_seen=? WHERE name=?", (reading["ts"], reading["device_id"]))
+                lconn.commit()
+            finally:
+                lconn.close()
+    except Exception:
+        pass
+
     if not quarantined:
         evaluate_rules(reading)
 
@@ -289,9 +308,13 @@ def api_latest():
     if "user_id" not in session:
         return jsonify({"error": "Unauthorized"}), 401
     conn = get_db()
-    row = conn.execute("SELECT * FROM readings ORDER BY id DESC LIMIT 1").fetchone()
-    device = conn.execute("SELECT last_seen FROM devices WHERE name='pot-node-1'").fetchone()
-    conn.close()
+    try:
+        row = conn.execute(
+            "SELECT * FROM readings WHERE COALESCE(quarantined, 0) = 0 ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        device = conn.execute("SELECT last_seen FROM devices WHERE name='pot-node-1'").fetchone()
+    finally:
+        conn.close()
     if not row:
         return jsonify({"status": "no data yet"}), 200
 
@@ -301,15 +324,23 @@ def api_latest():
         try:
             diff = (datetime.utcnow() - datetime.fromisoformat(device["last_seen"])).total_seconds()
             seconds_ago = round(diff, 1)
-            # Active if a reading arrived within the last 10 seconds
-            online = diff <= 10.0
+            # Active if a reading arrived within the last 35 seconds (Arduino sends ~every 20s)
+            online = diff <= 35.0
         except Exception:
             online = False
+
+    serial_status = None
+    try:
+        from blueprints.hardware_serial import get_connection_status
+        serial_status = get_connection_status()
+    except Exception:
+        pass
 
     return jsonify({
         **dict(row),
         "node_online": online,
-        "seconds_since_last_seen": seconds_ago
+        "seconds_since_last_seen": seconds_ago,
+        "serial_status": serial_status,
     })
 
 
@@ -320,10 +351,12 @@ def api_history():
     hours = int(request.args.get("hours", 24))
     since = (datetime.utcnow() - timedelta(hours=hours)).isoformat()
     conn = get_db()
-    rows = conn.execute(
-        "SELECT * FROM readings WHERE ts >= ? ORDER BY ts ASC", (since,)
-    ).fetchall()
-    conn.close()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM readings WHERE ts >= ? AND COALESCE(quarantined, 0) = 0 ORDER BY ts ASC", (since,)
+        ).fetchall()
+    finally:
+        conn.close()
     return jsonify([dict(r) for r in rows])
 
 
@@ -348,7 +381,7 @@ def telemetry_dashboard():
     
     try:
         from blueprints.assistant_module import log_activity
-        conn = _get_db()
+        conn = get_db()
         r = conn.execute("SELECT * FROM readings ORDER BY id DESC LIMIT 1").fetchone()
         conn.close()
         latest_reading = dict(r) if r else None

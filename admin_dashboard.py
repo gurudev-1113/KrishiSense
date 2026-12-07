@@ -15,10 +15,10 @@ admin_dashboard_bp = Blueprint("admin_dashboard", __name__)
 # Helper Functions
 # ============================================================
 
+from db import get_connection
+
 def get_db(db_name):
-    conn = sqlite3.connect(db_name, timeout=30.0)
-    conn.row_factory = sqlite3.Row
-    return conn
+    return get_connection(db_name, timeout=30.0)
 
 def get_user_stats():
     """Get user registration statistics"""

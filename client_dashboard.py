@@ -16,14 +16,14 @@ from flask import Blueprint, render_template, request, jsonify, session, redirec
 
 client_dashboard_bp = Blueprint("client_dashboard", __name__)
 
+from db import get_connection
+
 USER_DB_PATH = "users.db"
 TELEMETRY_DB = "telemetry.db"
 PRICES_DB = "prices.db"
 
 def get_db(db_path):
-    conn = sqlite3.connect(db_path, timeout=30.0)
-    conn.row_factory = sqlite3.Row
-    return conn
+    return get_connection(db_path, timeout=30.0)
 
 def get_user_avatar(username):
     if not username or str(username).lower() == "guest":
@@ -212,7 +212,7 @@ def get_client_performance(username):
 
         for r in rows:
             act_type = r["action_type"] or ""
-            dt_str = r["created_at"] or ""
+            dt_str = str(r["created_at"] or "")
             page = r["page"] or ""
             desc = r["description"] or ""
             details = r["details"] or ""
@@ -492,7 +492,7 @@ def get_client_history(username, date_filter=None, module_filter=None, search_te
 
         for r in all_user_rows:
             act_type = r["action_type"] or ""
-            dt_str = r["created_at"] or ""
+            dt_str = str(r["created_at"] or "")
             page = r["page"] or ""
             desc = r["description"] or ""
             details = r["details"] or ""
@@ -547,7 +547,7 @@ def get_client_history(username, date_filter=None, module_filter=None, search_te
                 except Exception:
                     pass
 
-            dt_str = r["created_at"] or ""
+            dt_str = str(r["created_at"] or "")
             time_part = dt_str.split(" ")[1] if " " in dt_str else ""
             if time_part:
                 try:
@@ -749,7 +749,7 @@ def api_client_activity_detail(activity_id):
             except Exception:
                 pass
 
-        dt_str = row["created_at"] or ""
+        dt_str = str(row["created_at"] or "")
         date_part = dt_str.split(" ")[0] if " " in dt_str else dt_str
         time_part = dt_str.split(" ")[1] if " " in dt_str else ""
         if time_part:

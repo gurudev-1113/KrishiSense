@@ -455,6 +455,9 @@
                     name: cure.name,
                     dosage: isKn ? (cure.dosage_kn || cure.dosage_en) : cure.dosage_en,
                     when: isKn ? (cure.when_kn || cure.when_en) : cure.when_en,
+                    cibrc_status: cure.cibrc_status,
+                    waiting_period_days: cure.waiting_period_days,
+                    safety_note: cure.safety_note,
                     theme: getProductTheme(cure.name, 'cure')
                 });
             }
@@ -467,6 +470,9 @@
                     name: avoid.name,
                     dosage: isKn ? (avoid.dosage_kn || avoid.dosage_en) : avoid.dosage_en,
                     when: isKn ? (avoid.when_kn || avoid.when_en) : avoid.when_en,
+                    cibrc_status: avoid.cibrc_status,
+                    waiting_period_days: avoid.waiting_period_days,
+                    safety_note: avoid.safety_note,
                     theme: getProductTheme(avoid.name, 'avoid')
                 });
             }
@@ -491,8 +497,10 @@
                     </div>
                     <div class="product-card-body">
                         <div class="product-card-name">${c.name}</div>
+                        ${c.cibrc_status ? `<div style="display:inline-flex;align-items:center;gap:5px;font-size:0.72rem;font-weight:700;background:#dcfce7;color:#14532d;border:1px solid #86efac;padding:3px 9px;border-radius:12px;margin-bottom:8px;"><i class="fa-solid fa-shield-halved"></i> ${c.cibrc_status}${c.waiting_period_days !== undefined ? ` · PHI: ${c.waiting_period_days}d` : ''}</div>` : ''}
                         ${c.dosage ? `<div class="product-dosage-box"><i class="fa-solid fa-droplet"></i> <span><strong>${isKn ? 'ಪ್ರಮಾಣ:' : 'Dosage:'}</strong> ${c.dosage}</span></div>` : ''}
                         ${c.when ? `<div class="product-app-box"><i class="fa-solid fa-clock"></i> <span><strong>${isKn ? 'ಬಳಸುವ ವಿಧಾನ:' : 'When & How:'}</strong> ${c.when}</span></div>` : ''}
+                        ${c.safety_note ? `<div style="font-size:0.76rem;color:#475569;margin-top:6px;padding-top:6px;border-top:1px dashed #cbd5e1;"><i class="fa-solid fa-circle-info" style="color:#0284c7;margin-right:4px;"></i>${c.safety_note}</div>` : ''}
                     </div>
                 `;
                 prodGrid.appendChild(card);

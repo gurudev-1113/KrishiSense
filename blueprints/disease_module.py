@@ -348,44 +348,39 @@ def diagnose_with_gemini(img_path):
         return None
 
     try:
-        # Resize to optimized 256x256 thumbnail (~12KB payload) for blazing fast upload (<3s)
+        # Use 768x768 resolution so small spots, lesions, mites, and powdery mildew remain clearly visible
         im = Image.open(img_path).convert("RGB")
-        im.thumbnail((256, 256), Image.Resampling.LANCZOS)
+        im.thumbnail((768, 768), Image.Resampling.LANCZOS)
         buf = io.BytesIO()
-        im.save(buf, format="JPEG", quality=75)
+        im.save(buf, format="JPEG", quality=88)
         b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
 
         prompt = """You are an expert plant pathologist and Indian agronomist in KrishiSense.
-Analyze this leaf/plant image carefully.
+Analyze this leaf/plant image carefully with ZERO hallucination.
 
-Tasks:
-1. Verify if this image depicts a plant leaf, crop foliage, stem, fruit, or agricultural specimen.
-   If it is completely unrelated to plants (e.g. human face, vehicle, electronics, shoes, indoor furniture), set "is_leaf": false.
-2. Identify the plant or crop species (e.g. Banana, Rice/Paddy, Tomato, Potato, Apple, Mango, Arecanut, Coconut, Cotton, Chilli, Pepper, Papaya, Grape, Maize, Sugarcane, Rose, Coffee, Tea, etc.).
-3. Diagnose the health condition:
-   - If completely healthy: set "is_healthy": true, "predicted_class": "<PlantName> Healthy".
-   - If infected, diseased, or pest-damaged: set "is_healthy": false, "predicted_class": "<PlantName> <DiseaseName>" (e.g., "Banana Sigatoka Leaf Spot", "Rice Blast", "Mango Anthracnose", "Cotton Leaf Curl", "Chilli Anthracnose", "Apple Black Rot", "Potato Early Blight", "Tomato Bacterial Spot", etc.).
-4. Provide VERY CONCISE, simple farmer-friendly guidance in BOTH English and Kannada (ಕನ್ನಡ):
-   - "summary_en": Exactly 1 short, direct sentence explaining what happened to the plant.
+Strict Rules:
+1. Verify if this image depicts a plant leaf, crop foliage, stem, fruit, or agricultural/ornamental specimen.
+   If it is NOT a plant (e.g. human face, vehicle, electronics, shoes, indoor furniture), set "is_leaf": false.
+2. Identify the exact plant or crop species accurately (e.g. Schefflera arboricola, Arecanut, Banana, Coconut, Black Pepper, Rice/Paddy, Tomato, Potato, Apple, Mango, Cotton, Chilli, Papaya, Grape, Maize, Rose, Coffee, etc.). Do NOT guess Tomato/Apple/Potato if it is a different plant.
+3. Diagnose ONLY what is visibly present:
+   - If the foliage is mostly green and healthy (or only shows minor hard-water/mineral residue or trivial edge wear with NO active infection), set "is_healthy": true and "predicted_class": "<PlantName> Healthy".
+   - If clear disease lesions, fungal spots, bacterial water-soaking, powdery mildew, rust, mosaic/curl virus, or pest damage are visible, set "is_healthy": false and "predicted_class": "<PlantName> <DiseaseName>".
+   - Report honest confidence (0.60-0.98). Never invent severe diseases on healthy leaves.
+4. Provide VERY CONCISE, farmer-friendly guidance in BOTH English and Kannada (ಕನ್ನಡ), using Indian CIBRC-approved active ingredients where chemical treatment is needed:
+   - "summary_en": Exactly 1 short, direct sentence explaining what is visibly observed.
    - "summary_kn": Exactly 1 short sentence in Kannada (ಕನ್ನಡದಲ್ಲಿ ಸರಳ ವಿವರಣೆ).
-   - "steps_en": Array of exactly 2 short urgent action bullets (under 12 words each) to stop disease today.
+   - "steps_en": Array of exactly 2 short urgent action bullets (under 14 words each).
    - "steps_kn": Array of exactly 2 short urgent action bullets in Kannada.
-   - "cure_product": The primary medicine/fungicide to cure disease or boost plant (or tonic if healthy):
-       "name": Commercial chemical/bio formulation (e.g. "Mancozeb 75% WP", "Copper Oxychloride 50% WP (Blitox)", "NPK 19:19:19 Foliar", "Yellow Sticky Traps"),
-       "type_en": "TO CURE DISEASE",
-       "type_kn": "ರೋಗ ಗುಣಪಡಿಸಲು",
-       "dosage_en": e.g. "2.5 g per 1 liter water",
-       "dosage_kn": e.g. "1 ಲೀಟರ್ ನೀರಿಗೆ 2.5 ಗ್ರಾಂ ಬೆರೆಸಿ",
-       "when_en": e.g. "Spray early morning on both sides of leaves",
-       "when_kn": e.g. "ಮುಂಜಾನೆ ಎಲೆಗಳ ಎರಡೂ ಬದಿಗೆ ಸಿಂಪಡಿಸಿ"
-   - "avoid_product": The essential product to AVOID and PREVENT future disease outbreaks (preventive bio-shield):
-       "name": Preventive shield (e.g. "Cold-Pressed Neem Oil (10,000 PPM)" or "Trichoderma Viride Bio-Fungicide"),
-       "type_en": "TO AVOID & PREVENT DISEASE",
-       "type_kn": "ರೋಗ ತಡೆಗಟ್ಟಲು (ಮುಖ್ಯ ಉತ್ಪನ್ನ)",
-       "dosage_en": e.g. "3 ml per 1 liter water",
-       "dosage_kn": e.g. "1 ಲೀಟರ್ ನೀರಿಗೆ 3 ಮಿ.ಲಿ ಬೆರೆಸಿ",
-       "when_en": e.g. "Spray every 15 days as an organic shield against fungal/bacterial spores",
-       "when_kn": e.g. "ರೋಗ ಬಾರದಂತೆ ತಡೆಯಲು ಪ್ರತಿ 15 ದಿನಕ್ಕೊಮ್ಮೆ ಮುನ್ನೆಚ್ಚರಿಕೆಯಾಗಿ ಸಿಂಪಡಿಸಿ"
+   - "cure_product": Primary CIBRC-approved medicine/fungicide to cure disease (or foliar tonic if healthy):
+       "name": Specific formulation (e.g. "Mancozeb 75% WP", "Copper Oxychloride 50% WP", "Captan 50% WP", "Propiconazole 25% EC", "Tricyclazole 75% WP", "NPK 19:19:19 Foliar"),
+       "type_en": "TO CURE DISEASE" (or "PLANT NUTRITION" if healthy),
+       "type_kn": "ರೋಗ ಗುಣಪಡಿಸಲು" (or "ಪೋಷಕಾಂಶ ಟಾನಿಕ್" if healthy),
+       "dosage_en": exact dilution (e.g. "2.5 g per 1 liter water"),
+       "dosage_kn": Kannada dosage,
+       "when_en": brief application timing,
+       "when_kn": Kannada timing
+   - "avoid_product": Preventive bio-shield (e.g. "Cold-Pressed Neem Oil (10,000 PPM)" or "Trichoderma viride 1.0% WP"):
+       "name", "type_en", "type_kn", "dosage_en", "dosage_kn", "when_en", "when_kn"
 
 Respond strictly in valid JSON matching this schema:
 {
@@ -393,7 +388,7 @@ Respond strictly in valid JSON matching this schema:
   "plant_name": "string",
   "predicted_class": "string",
   "is_healthy": false,
-  "confidence": 0.95,
+  "confidence": 0.92,
   "summary_en": "string",
   "summary_kn": "string",
   "steps_en": ["short step 1", "short step 2"],
@@ -422,17 +417,17 @@ Respond strictly in valid JSON matching this schema:
             "generationConfig": {"response_mime_type": "application/json", "temperature": 0.1}
         }
 
-        # Multi-model cascade: try primary fast model first, then fallbacks
+        # Multi-model cascade: prioritize accurate vision models first
         candidate_models = []
-        preferred = os.environ.get("GEMINI_MODEL", "gemini-flash-lite-latest")
-        for m in [preferred, "gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]:
+        preferred = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+        for m in [preferred, "gemini-2.5-flash", "gemini-flash-latest", "gemini-flash-lite-latest"]:
             if m and m not in candidate_models:
                 candidate_models.append(m)
 
         for model_name in candidate_models:
             try:
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={gemini_key}"
-                r = requests.post(url, json=payload, timeout=12)
+                r = requests.post(url, json=payload, timeout=20)
                 if r.status_code == 200:
                     raw_text = r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
                     if raw_text.startswith("```"):
@@ -442,13 +437,58 @@ Respond strictly in valid JSON matching this schema:
                     parsed = json.loads(raw_text)
                     parsed["_model_used"] = model_name
                     return parsed
-                elif r.status_code in (404, 429, 503):
+                elif r.status_code in (400, 404, 429, 503):
+                    print(f"[Gemini Vision] {model_name} HTTP {r.status_code}, trying fallback...")
                     continue
-            except Exception:
+            except Exception as ex:
+                print(f"[Gemini Vision] {model_name} error: {ex}")
                 continue
     except Exception as e:
         print(f"[Gemini Vision Pipeline Error]: {e}")
     return None
+
+
+def lookup_cibrc_products(plant_name: str, predicted_class: str, is_healthy: bool):
+    """Query government-approved CIBRC products (Supabase / local SQLite) for the crop & disease."""
+    if is_healthy:
+        return []
+    try:
+        from db import get_connection
+        conn = get_connection(os.path.join("data", "cibrc_pesticides.db"))
+        rows = conn.execute(
+            "SELECT crop, disease_keywords, disease_label, formulation, product_type, "
+            "dosage, waiting_period_days, cibrc_status, safety_note, source_url "
+            "FROM cibrc_products"
+        ).fetchall()
+        conn.close()
+    except Exception as e:
+        print(f"[CIBRC lookup] {e}")
+        return []
+
+    plant_l = (plant_name or "").lower().strip()
+    pred_l = (predicted_class or "").lower().replace("_", " ").strip()
+    pred_tokens = {t for t in pred_l.split() if len(t) > 2}
+
+    scored = []
+    for r in rows:
+        d = dict(r)
+        crop_l = (d.get("crop") or "").lower()
+        kw_tokens = {k.strip().lower() for k in (d.get("disease_keywords") or "").split(",") if k.strip()}
+        label_l = (d.get("disease_label") or "").lower()
+
+        score = 0
+        if plant_l and (plant_l in crop_l or crop_l in plant_l):
+            score += 5
+        for kw in kw_tokens:
+            if kw in pred_l:
+                score += 4
+        overlap = pred_tokens.intersection(set(label_l.split()))
+        score += len(overlap) * 2
+        if score >= 5:
+            scored.append((score, d))
+
+    scored.sort(key=lambda x: x[0], reverse=True)
+    return [item[1] for item in scored[:3]]
 
 
 def verify_leaf_and_crop_suitability(img_path):
@@ -501,9 +541,11 @@ def predict_image(img_path):
     raw_preds = sess.run(None, {input_name: arr})[0][0].astype("float64")
 
     top_idx = int(np.argmax(raw_preds))
+    sorted_preds = np.sort(raw_preds)
+    margin = float(sorted_preds[-1] - sorted_preds[-2]) if len(sorted_preds) >= 2 else 1.0
     predicted_class = idx_to_class[top_idx]
     confidence = float(raw_preds[top_idx])
-    return predicted_class, confidence
+    return predicted_class, confidence, margin
 
 
 NOT_A_LEAF_MESSAGE = (
@@ -616,6 +658,27 @@ def disease_predict():
         if avoid_prod and avoid_prod.get("name"):
             avoid_prod["image"] = get_product_image(avoid_prod.get("name"), "avoid")
 
+        # Enrich with official government-approved CIBRC data when available
+        cibrc_matches = lookup_cibrc_products(detected_plant, display_name, is_healthy)
+        if cibrc_matches:
+            primary_cibrc = next((m for m in cibrc_matches if "bio" not in (m.get("product_type") or "").lower()), cibrc_matches[0])
+            cure_prod["name"] = primary_cibrc["formulation"]
+            cure_prod["dosage_en"] = primary_cibrc["dosage"]
+            cure_prod["cibrc_status"] = primary_cibrc["cibrc_status"]
+            cure_prod["waiting_period_days"] = primary_cibrc["waiting_period_days"]
+            cure_prod["safety_note"] = primary_cibrc["safety_note"]
+            cure_prod["source_url"] = primary_cibrc["source_url"]
+            cure_prod["image"] = get_product_image(primary_cibrc["formulation"], "cure")
+            bio_cibrc = next((m for m in cibrc_matches if "bio" in (m.get("product_type") or "").lower()), None)
+            if bio_cibrc:
+                avoid_prod["name"] = bio_cibrc["formulation"]
+                avoid_prod["dosage_en"] = bio_cibrc["dosage"]
+                avoid_prod["cibrc_status"] = bio_cibrc["cibrc_status"]
+                avoid_prod["waiting_period_days"] = bio_cibrc["waiting_period_days"]
+                avoid_prod["safety_note"] = bio_cibrc["safety_note"]
+                avoid_prod["source_url"] = bio_cibrc["source_url"]
+                avoid_prod["image"] = get_product_image(bio_cibrc["formulation"], "avoid")
+
         summary_en = gemini_result.get("summary_en") or f"{display_name} inspection complete."
         summary_kn = gemini_result.get("summary_kn") or f"{detected_plant} ಸಸ್ಯದ ಎಲೆಯ ಪರಿಶೀಲನೆ ಪೂರ್ಣಗೊಂಡಿದೆ."
         steps_en = gemini_result.get("steps_en") or [
@@ -697,10 +760,10 @@ def disease_predict():
             "green_ratio": f"{plant_ratio * 100:.1f}%",
         })
 
-    predicted_class, confidence = predict_image(save_path)
+    predicted_class, confidence, margin = predict_image(save_path)
 
-    # Check if local CNN recognized a known trained class (Apple, Potato, Tomato)
-    if confidence >= CONFIDENCE_THRESHOLD and predicted_class in REMEDIES:
+    # Require high confidence + clear margin before claiming one of the 7 trained Apple/Potato/Tomato classes
+    if confidence >= 0.85 and margin >= 0.25 and predicted_class in REMEDIES:
         base_remedy = REMEDIES.get(predicted_class, REMEDIES["Tomato_Bacterial_Spot"])
         display_name = predicted_class.replace("_", " ")
         is_healthy = predicted_class.endswith("_Healthy")
