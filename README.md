@@ -80,8 +80,13 @@
   - Fetches real-time field telemetry directly from the database.
   - Queries live commodity price trends on demand.
 
-### 6. 🛡️ Admin MLOps Console
+### 6. 📊 Farmer Performance, 12-Month History & Karnataka Location Map
+- **12-Month Interactive Farming History:** Displays all 12 months (January–December) as interactive summary cards; clicking any month dynamically filters and displays only that month's records with `Prev` / `Next` / `All 12 Months` controls.
+- **Karnataka Shaded-Relief Location Map:** Integrated into the dashboard hero with **Live GPS** detection (with automatic network fallback) and manual city/district pinning across all 31 Karnataka districts, showing regional crops, soil, and mandi hubs.
+
+### 7. 🛡️ Admin MLOps Console & Security Hardening
 - Role-gated dashboard for administrators to monitor telemetry statistics, review active sensor nodes, audit actual model performance metrics (RMSE, MAE, R²), and trigger automated dataset re-training.
+- Secured with salted `werkzeug.security` password hashing, CSRF protection, OWASP HTTP security headers, 120-second query caching, non-blocking activity logging, and an automated `qa_tests/` verification suite (`python -m unittest discover -s qa_tests -v`).
 
 ---
 
@@ -228,6 +233,9 @@ KrishiSense/
 ├── run.bat                     # Windows one-click environment launcher
 ├── admin_dashboard.py          # Admin monitoring & MLOps routes
 ├── admin_training.py           # Automated model retraining engine
+├── client_dashboard.py         # Farmer dashboard, 12-month history & district resolver
+├── db.py                       # Unified SQLite / PostgreSQL (Supabase) pool layer
+├── qa_tests/                   # Automated unit, API, security, perf & ML test suite
 ├── blueprints/
 │   ├── assistant_module.py     # Gemini AI advisory chatbot
 │   ├── crop_module.py          # Crop recommendation service

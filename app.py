@@ -886,15 +886,25 @@ from db import get_connection, IntegrityError
 def get_db():
     return get_connection(DB_PATH, timeout=30.0)
 
+_COMMODITIES_CACHE = {"ts": 0.0, "data": None}
+_STATS_CACHE = {"ts": 0.0, "data": None}
+
 def get_commodities():
-    """Get all unique commodities"""
+    """Get all unique commodities (cached for 120s for fast navigation)"""
+    now = time.time()
+    if _COMMODITIES_CACHE["data"] and (now - _COMMODITIES_CACHE["ts"]) < 120.0:
+        return list(_COMMODITIES_CACHE["data"])
     conn = get_db()
     try:
         rows = conn.execute("SELECT DISTINCT Commodity FROM prices ORDER BY Commodity").fetchall()
-        return [r["Commodity"] for r in rows]
+        data = [r["Commodity"] for r in rows]
+        if data:
+            _COMMODITIES_CACHE["data"] = data
+            _COMMODITIES_CACHE["ts"] = now
+        return data
     except Exception as e:
         print(f"Error getting commodities: {e}")
-        return []
+        return _COMMODITIES_CACHE["data"] or []
     finally:
         conn.close()
 
@@ -1192,25 +1202,29 @@ def get_recommendation(last_price, predicted_price, recent_prices, year_prices, 
             return "WAIT", f"📊 Price is stable at ₹{last_price:.2f}. Year range: ₹{year_low:.2f} - ₹{year_high:.2f}. Wait for a clearer trend. 🎯 Action: WAIT"
 
 def get_stats():
-    """Get statistics for the landing page"""
+    """Get statistics for the landing page (single query + 120s cache)"""
+    now = time.time()
+    if _STATS_CACHE["data"] is not None and (now - _STATS_CACHE["ts"]) < 120.0:
+        return dict(_STATS_CACHE["data"])
     conn = get_db()
     try:
-        total_records = conn.execute("SELECT COUNT(*) FROM prices").fetchone()[0]
-        commodities = conn.execute("SELECT COUNT(DISTINCT Commodity) FROM prices").fetchone()[0]
-        markets = conn.execute("SELECT COUNT(DISTINCT Market) FROM prices").fetchone()[0]
-        date_range = conn.execute("SELECT MIN(Date), MAX(Date) FROM prices").fetchone()
-        
-        return {
-            "total_records": int(total_records),
-            "commodities": int(commodities),
-            "markets": int(markets),
-            "start_date": date_range[0] if date_range[0] else "2019",
-            "end_date": date_range[1] if date_range[1] else "2024",
+        row = conn.execute(
+            "SELECT COUNT(*), COUNT(DISTINCT Commodity), COUNT(DISTINCT Market), MIN(Date), MAX(Date) FROM prices"
+        ).fetchone()
+        data = {
+            "total_records": int(row[0] or 0),
+            "commodities": int(row[1] or 0),
+            "markets": int(row[2] or 0),
+            "start_date": row[3] if row[3] else "2019",
+            "end_date": row[4] if row[4] else "2024",
             "models_loaded": LR is not None
         }
+        _STATS_CACHE["data"] = data
+        _STATS_CACHE["ts"] = now
+        return dict(data)
     except Exception as e:
         print(f"Error getting stats: {e}")
-        return {
+        return _STATS_CACHE["data"] or {
             "total_records": 0,
             "commodities": 0,
             "markets": 0,

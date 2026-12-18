@@ -12,8 +12,13 @@
 <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
 <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}?v=3">
 <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}?v=3">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com">
+<link rel="preload" as="image" href="{{ url_for('static', filename='img/landing-bg.jpg') }}">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
 <style>
 :root {
   --primary: #0a3d24;
@@ -30,25 +35,25 @@
   --shadow: 0 10px 25px -5px rgba(10, 61, 36, 0.08), 0 8px 10px -6px rgba(10, 61, 36, 0.04);
 }
 * { margin:0; padding:0; box-sizing:border-box; }
-html { scroll-behavior:smooth; scroll-padding-top:76px; overflow-x:clip; }
+html { scroll-behavior:smooth; scroll-padding-top:76px; overflow-x:clip; background:#f8fafc; }
 body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   overflow-x:clip;
   width:100%;
   padding-top:67px;
   position:relative;
+  z-index:0;
   background:
-    radial-gradient(1000px circle at 10% 10%, rgba(16, 185, 129, 0.08), transparent 60%),
-    radial-gradient(800px circle at 90% 80%, rgba(245, 158, 11, 0.07), transparent 50%),
-    linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+    radial-gradient(1000px circle at 10% 10%, rgba(16, 185, 129, 0.06), transparent 60%),
+    radial-gradient(800px circle at 90% 80%, rgba(245, 158, 11, 0.05), transparent 50%);
   color: var(--dark);
 }
 body::before {
-  content: '';
+  content: "";
   position: fixed;
   inset: 0;
   background: url("{{ url_for('static', filename='img/landing-bg.jpg') }}") center center / cover no-repeat;
-  opacity: 0.16;
+  opacity: 0.18;
   pointer-events: none;
   z-index: -1;
 }
@@ -321,7 +326,7 @@ footer { text-align:center; padding:34px; color:var(--text-muted); font-size:0.8
     {% endif %}
   </div>
   <div class="hero-video-box" id="heroVideoBox">
-    <video id="heroVideo" controls autoplay muted loop playsinline preload="auto" title="KrishiSense Smart Farming" poster="/static/img/default-avatar.png">
+    <video id="heroVideo" controls muted loop playsinline preload="metadata" title="KrishiSense Smart Farming" poster="/static/img/landing-bg.jpg">
       <source src="{{ url_for('static', filename='videos/krishisense.mp4') }}" type="video/mp4">
       Your browser does not support HTML video.
     </video>
@@ -427,7 +432,7 @@ Content-Type: application/json<br><br>
 
 
 <script>
-(function() {
+window.addEventListener('load', function() {
   var v = document.getElementById('heroVideo');
   if (!v) return;
   v.muted = true;
@@ -437,7 +442,7 @@ Content-Type: application/json<br><br>
       console.log('Autoplay waiting for user interaction:', error);
     });
   }
-})();
+});
 </script>
 <script src="{{ url_for('static', filename='js/lang-toggle.js') }}"></script>
 <script src="{{ url_for('static', filename='js/pwa-install.js') }}"></script>

@@ -76,23 +76,10 @@ def get_user_avatar(username):
         pass
     return "/static/img/default-avatar.png"
 
-def log_activity(username, action_type, description, details=None, page=None, profile_image=None, meta_json=None):
-    if not username:
-        username = "guest"
-    if not profile_image:
-        profile_image = get_user_avatar(username)
-    
-    meta_json_str = None
-    if meta_json is not None:
-        if isinstance(meta_json, (dict, list)):
-            try:
-                meta_json_str = json.dumps(meta_json, ensure_ascii=False)
-            except Exception:
-                meta_json_str = str(meta_json)
-        else:
-            meta_json_str = str(meta_json)
-
+def _write_activity_row(username, action_type, description, details, page, profile_image, meta_json_str):
     try:
+        if not profile_image:
+            profile_image = get_user_avatar(username)
         conn = get_connection(USER_DB_PATH, timeout=30.0)
         cursor = conn.cursor()
         cursor.execute(
@@ -104,6 +91,28 @@ def log_activity(username, action_type, description, details=None, page=None, pr
         conn.close()
     except Exception as e:
         print(f"[assistant] Activity logging error: {e}")
+
+
+def log_activity(username, action_type, description, details=None, page=None, profile_image=None, meta_json=None):
+    if not username:
+        username = "guest"
+
+    meta_json_str = None
+    if meta_json is not None:
+        if isinstance(meta_json, (dict, list)):
+            try:
+                meta_json_str = json.dumps(meta_json, ensure_ascii=False)
+            except Exception:
+                meta_json_str = str(meta_json)
+        else:
+            meta_json_str = str(meta_json)
+
+    import threading
+    threading.Thread(
+        target=_write_activity_row,
+        args=(username, action_type, description, details, page, profile_image, meta_json_str),
+        daemon=True
+    ).start()
 
 def get_activities(username, limit=30):
     try:

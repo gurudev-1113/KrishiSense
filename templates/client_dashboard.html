@@ -515,7 +515,7 @@
             border-radius: 10px; background: #0f172a; margin-top: 8px;
         }
 
-        /* ========== HERO 2-COL + 3D KARNATAKA MAP ========== */
+        /* ========== KARNATAKA RELIEF LOCATION MAP ========== */
         .farmer-hero {
             display: grid;
             grid-template-columns: 1fr 370px;
@@ -538,9 +538,9 @@
         }
         .ka-map-card {
             z-index: 2;
-            background: rgba(6, 42, 24, 0.72);
+            background: rgba(6, 42, 24, 0.78);
             backdrop-filter: blur(10px);
-            border: 1px solid rgba(251, 191, 36, 0.32);
+            border: 1px solid rgba(251, 191, 36, 0.35);
             border-radius: 16px;
             padding: 12px 14px;
             color: #ffffff;
@@ -552,7 +552,7 @@
             justify-content: space-between;
             align-items: center;
             gap: 8px;
-            margin-bottom: 6px;
+            margin-bottom: 8px;
         }
         .ka-map-title {
             font-size: 0.76rem;
@@ -564,108 +564,127 @@
             align-items: center;
             gap: 6px;
         }
-        .ka-map-controls {
+        .ka-search-bar {
             display: flex;
             align-items: center;
             gap: 6px;
+            margin-bottom: 8px;
         }
-        .ka-select {
+        .ka-input {
+            flex: 1;
+            min-width: 0;
             background: rgba(255, 255, 255, 0.12);
             color: #ffffff;
             border: 1px solid rgba(255, 255, 255, 0.24);
             border-radius: 8px;
-            font-size: 0.72rem;
+            font-size: 0.74rem;
             font-weight: 600;
-            padding: 3px 6px;
-            max-width: 132px;
-            cursor: pointer;
+            padding: 5px 8px;
+            outline: none;
         }
-        .ka-select option { background: #0a3d24; color: #ffffff; }
-        .ka-3d-btn {
-            background: rgba(245, 158, 11, 0.2);
+        .ka-input::placeholder { color: #cbd5e1; }
+        .ka-input:focus { border-color: #fbbf24; background: rgba(255, 255, 255, 0.18); }
+        .ka-btn {
+            background: rgba(245, 158, 11, 0.22);
             color: #fde68a;
             border: 1px solid rgba(245, 158, 11, 0.45);
             border-radius: 8px;
-            font-size: 0.7rem;
+            font-size: 0.71rem;
             font-weight: 700;
-            padding: 3px 8px;
+            padding: 5px 8px;
             cursor: pointer;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
             transition: all 0.2s;
         }
-        .ka-3d-btn:hover { background: #f59e0b; color: #062a18; }
+        .ka-btn:hover { background: #f59e0b; color: #062a18; }
+        .ka-btn-gps {
+            background: rgba(16, 185, 129, 0.25);
+            color: #a7f3d0;
+            border-color: rgba(16, 185, 129, 0.5);
+        }
+        .ka-btn-gps:hover { background: #10b981; color: #062a18; }
         .ka-map-stage {
             position: relative;
-            height: 205px;
             display: flex;
             align-items: center;
             justify-content: center;
-            perspective: 650px;
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 8px;
             overflow: hidden;
         }
-        .ka-map-svg {
-            width: 100%;
+        .ka-relief-frame {
+            position: relative;
+            display: inline-block;
+            height: 225px;
+            aspect-ratio: 588 / 864;
+            cursor: crosshair;
+        }
+        .ka-relief-img {
             height: 100%;
-            max-width: 240px;
-            transform: rotateX(22deg) rotateZ(-4deg);
-            transform-style: preserve-3d;
-            transition: transform 0.45s ease;
-            filter: drop-shadow(0 12px 14px rgba(0, 0, 0, 0.45));
+            width: 100%;
+            object-fit: contain;
+            display: block;
+            user-select: none;
         }
-        .ka-map-stage.flat-mode .ka-map-svg {
-            transform: rotateX(0deg) rotateZ(0deg);
-        }
-        .ka-extrude-poly {
-            fill: #041d11;
-            stroke: #03150c;
-            stroke-width: 1;
-        }
-        .ka-extrude-poly.active { fill: #92400e; }
-        .ka-district-poly {
-            fill: #14532d;
-            stroke: rgba(167, 243, 208, 0.45);
-            stroke-width: 1.1;
-            cursor: pointer;
-            transition: fill 0.2s ease, transform 0.2s ease;
-        }
-        .ka-district-poly:hover {
-            fill: #059669;
-            stroke: #fde68a;
-            stroke-width: 1.6;
-        }
-        .ka-district-poly.active {
-            fill: #f59e0b;
-            stroke: #ffffff;
-            stroke-width: 2;
-        }
-        .ka-pin-pulse {
-            fill: rgba(251, 191, 36, 0.35);
-            animation: kaPinPulse 1.8s infinite ease-out;
-        }
-        .ka-pin-dot { fill: #ffffff; stroke: #b45309; stroke-width: 2; }
-        .ka-pin-pill { fill: rgba(6, 42, 24, 0.92); stroke: #fbbf24; stroke-width: 1.2; }
-        .ka-pin-text { fill: #fef08a; font-size: 9.5px; font-weight: 800; dominant-baseline: central; }
-        @keyframes kaPinPulse {
-            0% { r: 5; opacity: 0.9; }
-            100% { r: 16; opacity: 0; }
-        }
-        .ka-map-tooltip {
-            display: none;
+        .ka-location-dot {
             position: absolute;
-            background: rgba(15, 23, 42, 0.94);
-            color: #ffffff;
-            border: 1px solid rgba(251, 191, 36, 0.5);
-            border-radius: 8px;
-            padding: 5px 8px;
-            font-size: 0.72rem;
+            transform: translate(-50%, -50%);
+            display: none;
             pointer-events: none;
-            z-index: 10;
-            box-shadow: 0 6px 16px rgba(0,0,0,0.35);
+            z-index: 4;
+        }
+        .ka-dot-ring {
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 26px; height: 26px;
+            border-radius: 50%;
+            background: rgba(245, 158, 11, 0.45);
+            transform: translate(-50%, -50%);
+            animation: kaDotPulse 1.8s infinite ease-out;
+        }
+        .ka-dot-core {
+            position: relative;
+            width: 14px; height: 14px;
+            border-radius: 50%;
+            background: #dc2626;
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+        }
+        .ka-dot-label {
+            position: absolute;
+            left: 50%;
+            bottom: 18px;
+            transform: translateX(-50%);
+            background: rgba(6, 42, 24, 0.92);
+            color: #fef08a;
+            border: 1px solid #fbbf24;
+            font-size: 0.68rem;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 999px;
+            white-space: nowrap;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.3);
+        }
+        @keyframes kaDotPulse {
+            0% { transform: translate(-50%, -50%) scale(0.7); opacity: 0.95; }
+            100% { transform: translate(-50%, -50%) scale(1.8); opacity: 0; }
+        }
+        .ka-map-status {
+            font-size: 0.69rem;
+            color: #a7f3d0;
+            margin-top: 5px;
+            min-height: 15px;
+            font-weight: 600;
         }
         .ka-map-details {
             margin-top: 6px;
-            padding-top: 8px;
+            padding-top: 7px;
             border-top: 1px solid rgba(255, 255, 255, 0.14);
-            font-size: 0.74rem;
+            font-size: 0.73rem;
             display: grid;
             grid-template-columns: 1fr;
             gap: 3px;
@@ -898,22 +917,28 @@
 
         <div class="ka-map-card" id="karnatakaMapWidget">
             <div class="ka-map-header">
-                <span class="ka-map-title"><i class="fa-solid fa-map-location-dot"></i> Karnataka District Map</span>
-                <div class="ka-map-controls">
-                    <select id="kaDistrictSelect" class="ka-select" aria-label="Select Karnataka District"></select>
-                    <button type="button" id="kaToggle3DBtn" class="ka-3d-btn" title="Toggle 3D Perspective"><i class="fa-solid fa-cube"></i> 3D</button>
+                <span class="ka-map-title"><i class="fa-solid fa-location-crosshairs"></i> Karnataka Location Map</span>
+                <button type="button" id="kaLiveGpsBtn" class="ka-btn ka-btn-gps" title="Detect Live GPS Location"><i class="fa-solid fa-satellite-dish"></i> Live GPS</button>
+            </div>
+            <div class="ka-search-bar">
+                <input type="text" id="kaLocationInput" list="kaLocationList" class="ka-input" placeholder="Enter city or district (e.g. Puttur)..." aria-label="Enter Karnataka Location">
+                <datalist id="kaLocationList"></datalist>
+                <button type="button" id="kaSearchBtn" class="ka-btn" title="Pin Entered Location"><i class="fa-solid fa-location-dot"></i> Pin</button>
+            </div>
+            <div class="ka-map-stage">
+                <div class="ka-relief-frame" id="kaReliefFrame" title="Click on map to pin a Karnataka location">
+                    <img src="{{ url_for('static', filename='img/karnataka-relief-map.jpg') }}" alt="Karnataka Topographical Map" class="ka-relief-img">
+                    <div class="ka-location-dot" id="kaLocationDot">
+                        <span class="ka-dot-ring"></span>
+                        <div class="ka-dot-core"></div>
+                        <span class="ka-dot-label" id="kaDotLabel">{{ user_district or 'Dakshina Kannada' }}</span>
+                    </div>
                 </div>
             </div>
-            <div class="ka-map-stage" id="kaMapStage">
-                <div class="ka-map-tooltip" id="kaMapTooltip"></div>
-                <svg id="kaDistrictSvg" class="ka-map-svg" viewBox="0 0 290 445" aria-label="Interactive 3D Map of Karnataka Districts">
-                    <g id="kaExtrudeLayer" transform="translate(4, 7)"></g>
-                    <g id="kaSurfaceLayer"></g>
-                    <g id="kaPinGroup"></g>
-                </svg>
-            </div>
+            <div class="ka-map-status" id="kaMapStatus">Click Live GPS or enter any Karnataka city/district</div>
             <div class="ka-map-details">
-                <div class="ka-detail-row"><span>District:</span><strong id="kaSelectedName">{{ user_district or 'Dakshina Kannada' }}</strong></div>
+                <div class="ka-detail-row"><span>Location:</span><strong id="kaSelectedName">{{ user_district or 'Dakshina Kannada' }}</strong></div>
+                <div class="ka-detail-row"><span>Coords:</span><strong id="kaSelectedCoords">--</strong></div>
                 <div class="ka-detail-row"><span>Region:</span><strong id="kaSelectedDivision">Coastal Karnataka</strong></div>
                 <div class="ka-detail-row"><span>Key Crops:</span><strong id="kaSelectedCrops">Arecanut, Coconut, Cashew</strong></div>
                 <div class="ka-detail-row"><span>Mandi Hub:</span><strong id="kaSelectedMandi">Mangalore / Puttur</strong></div>
@@ -1359,7 +1384,7 @@
                 </div>`;
         }
 
-        fetch(`/api/client/history?limit=1000`)
+        fetch(`/api/client/history?limit=300`)
             .then(res => res.json())
             .then(data => {
                 allActivities = data.items || [];

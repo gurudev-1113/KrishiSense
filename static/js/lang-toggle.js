@@ -314,9 +314,27 @@
         });
     }
 
+    function wireNavPrefetch() {
+        const prefetched = new Set();
+        document.querySelectorAll("a.btn-nav, a.quick-pill").forEach((link) => {
+            const prefetch = () => {
+                const href = link.getAttribute("href");
+                if (!href || !href.startsWith("/") || prefetched.has(href)) return;
+                prefetched.add(href);
+                const el = document.createElement("link");
+                el.rel = "prefetch";
+                el.href = href;
+                document.head.appendChild(el);
+            };
+            link.addEventListener("mouseenter", prefetch, { passive: true, once: true });
+            link.addEventListener("touchstart", prefetch, { passive: true, once: true });
+        });
+    }
+
     document.addEventListener("DOMContentLoaded", () => {
         injectStyles();
         wireButtons();
         applyLang(currentLang());
+        wireNavPrefetch();
     });
 })();

@@ -1,181 +1,292 @@
 /**
- * KrishiSense - Interactive 3D Karnataka District Map
- * Renders all 31 districts of Karnataka with 3D depth, hover tooltips,
- * pulsing user-location marker, and district agricultural profile details.
+ * KrishiSense - Karnataka Shaded-Relief Location Map
+ * Supports Live GPS geolocation and user-entered location detection
+ * with a calibrated dot marker on Karnataka's topographical map.
  */
 (function () {
-  const STORAGE_KEY = "krishisense_user_district";
+  const STORAGE_KEY = "krishisense_user_location_v2";
 
-  const DISTRICTS = [
-    { id: "bidar", name: "Bidar", cx: 238, cy: 36, path: "M212,18 L244,12 L262,28 L254,54 L224,52 L210,36 Z", division: "Kalyana Karnataka", crops: "Tur Dal, Sugarcane, Jowar", soil: "Lateritic & Black", mandi: "Bidar APMC" },
-    { id: "kalaburagi", name: "Kalaburagi", cx: 212, cy: 82, path: "M176,58 L210,36 L224,52 L254,54 L248,96 L216,112 L182,102 L170,80 Z", division: "Kalyana Karnataka", crops: "Red Gram (Tur), Bengal Gram, Cotton", soil: "Deep Black Cotton", mandi: "Kalaburagi APMC" },
-    { id: "yadgir", name: "Yadgir", cx: 212, cy: 122, path: "M182,102 L216,112 L248,96 L246,130 L212,140 L186,130 Z", division: "Kalyana Karnataka", crops: "Paddy, Groundnut, Cotton", soil: "Black & Red Loam", mandi: "Yadgir APMC" },
-    { id: "vijayapura", name: "Vijayapura", cx: 146, cy: 96, path: "M112,68 L152,60 L176,58 L170,80 L182,102 L152,126 L116,118 L108,92 Z", division: "Kittur Karnataka", crops: "Grapes, Pomegranate, Maize, Jowar", soil: "Medium-Deep Black", mandi: "Vijayapura APMC" },
-    { id: "belagavi", name: "Belagavi", cx: 80, cy: 122, path: "M46,96 L84,78 L112,68 L108,92 L116,118 L102,150 L62,156 L42,130 Z", division: "Kittur Karnataka", crops: "Sugarcane, Maize, Tobacco, Soyabean", soil: "Red Loam & Black", mandi: "Belagavi APMC" },
-    { id: "bagalkote", name: "Bagalkote", cx: 132, cy: 138, path: "M108,118 L116,118 L152,126 L160,152 L126,162 L102,150 Z", division: "Kittur Karnataka", crops: "Sugarcane, Maize, Onion, Sunflower", soil: "Black Clay Loam", mandi: "Bagalkote APMC" },
-    { id: "raichur", name: "Raichur", cx: 198, cy: 158, path: "M160,152 L186,130 L212,140 L246,130 L238,168 L194,180 L166,172 Z", division: "Kalyana Karnataka", crops: "Paddy, Cotton, Chilli, Groundnut", soil: "Deep Black & Alluvial", mandi: "Raichur APMC" },
-    { id: "koppal", name: "Koppal", cx: 156, cy: 182, path: "M126,162 L160,152 L166,172 L186,184 L164,206 L136,194 Z", division: "Kalyana Karnataka", crops: "Paddy, Bajra, Maize, Pomegranate", soil: "Red Sandy & Black", mandi: "Koppal APMC" },
-    { id: "gadag", name: "Gadag", cx: 118, cy: 182, path: "M102,150 L126,162 L136,194 L112,208 L96,186 Z", division: "Kittur Karnataka", crops: "Groundnut, Chilli, Cotton, Onion", soil: "Medium Black", mandi: "Gadag APMC" },
-    { id: "dharwad", name: "Dharwad", cx: 86, cy: 174, path: "M62,156 L102,150 L96,186 L72,194 L60,174 Z", division: "Kittur Karnataka", crops: "Cotton, Chilli, Mango, Soyabean", soil: "Red & Black Transition", mandi: "Hubballi APMC" },
-    { id: "uttara_kannada", name: "Uttara Kannada", cx: 52, cy: 204, path: "M34,156 L62,156 L60,174 L72,194 L72,236 L44,244 L28,204 Z", division: "Coastal / Malnad", crops: "Arecanut, Coconut, Cashew, Spice", soil: "Coastal Laterite", mandi: "Sirsi APMC" },
-    { id: "haveri", name: "Haveri", cx: 96, cy: 214, path: "M72,194 L96,186 L112,208 L112,236 L82,240 L72,220 Z", division: "Kittur Karnataka", crops: "Byadgi Chilli, Maize, Cotton", soil: "Red & Medium Black", mandi: "Byadgi / Haveri" },
-    { id: "vijayanagara", name: "Vijayanagara", cx: 152, cy: 222, path: "M136,194 L164,206 L176,228 L148,246 L124,234 L128,208 Z", division: "Kalyana Karnataka", crops: "Paddy, Sugarcane, Maize, Banana", soil: "Red Loam & Black", mandi: "Hosapete APMC" },
-    { id: "ballari", name: "Ballari", cx: 194, cy: 204, path: "M166,172 L194,180 L226,186 L220,222 L176,228 L164,206 Z", division: "Kalyana Karnataka", crops: "Cotton, Chilli, Paddy, Jowar", soil: "Black & Red Sandy", mandi: "Ballari APMC" },
-    { id: "shivamogga", name: "Shivamogga", cx: 78, cy: 262, path: "M44,244 L72,236 L82,240 L104,254 L96,288 L56,286 L42,266 Z", division: "Malnad", crops: "Arecanut, Paddy, Ginger, Pepper", soil: "Red Laterite Loam", mandi: "Shivamogga APMC" },
-    { id: "davanagere", name: "Davanagere", cx: 120, cy: 254, path: "M104,254 L112,236 L124,234 L148,246 L142,276 L110,276 Z", division: "Central Karnataka", crops: "Maize, Paddy, Arecanut, Cotton", soil: "Red & Black Loam", mandi: "Davanagere APMC" },
-    { id: "chitradurga", name: "Chitradurga", cx: 162, cy: 268, path: "M148,246 L176,228 L194,254 L182,294 L148,292 L142,276 Z", division: "Central Karnataka", crops: "Groundnut, Maize, Onion, Ragi", soil: "Red Sandy & Black", mandi: "Chitradurga APMC" },
-    { id: "udupi", name: "Udupi", cx: 46, cy: 304, path: "M34,274 L56,286 L62,318 L42,328 L30,302 Z", division: "Coastal Karnataka", crops: "Coconut, Arecanut, Paddy, Cashew", soil: "Coastal Sandy & Laterite", mandi: "Kundapura / Udupi" },
-    { id: "chikkamagaluru", name: "Chikkamagaluru", cx: 88, cy: 304, path: "M56,286 L96,288 L112,296 L108,328 L72,328 L62,318 Z", division: "Malnad", crops: "Coffee, Arecanut, Black Pepper, Cardamom", soil: "Forest & Laterite Loam", mandi: "Chikkamagaluru" },
-    { id: "tumakuru", name: "Tumakuru", cx: 158, cy: 318, path: "M138,292 L182,294 L196,324 L172,350 L138,342 L134,312 Z", division: "South Karnataka", crops: "Coconut, Ragi, Groundnut, Arecanut", soil: "Red Loamy & Sandy", mandi: "Tiptur / Tumakuru" },
-    { id: "chikkaballapura", name: "Chikkaballapura", cx: 204, cy: 316, path: "M182,294 L218,298 L224,328 L196,334 L186,314 Z", division: "Bengaluru Division", crops: "Grapes, Silk, Potato, Ragi", soil: "Red Sandy Loam", mandi: "Chikkaballapura" },
-    { id: "kolar", name: "Kolar", cx: 236, cy: 342, path: "M218,328 L254,328 L260,356 L232,366 L216,350 Z", division: "Bengaluru Division", crops: "Tomato, Mango, Ragi, Vegetables", soil: "Red Loamy", mandi: "Kolar APMC" },
-    { id: "bengaluru_rural", name: "Bengaluru Rural", cx: 204, cy: 346, path: "M196,334 L224,328 L216,350 L198,362 L186,348 Z", division: "Bengaluru Division", crops: "Ragi, Grapes, Floriculture, Mango", soil: "Red Clay Loam", mandi: "Doddaballapura" },
-    { id: "bengaluru_urban", name: "Bengaluru Urban", cx: 208, cy: 364, path: "M198,354 L218,354 L218,374 L198,374 Z", division: "Bengaluru Division", crops: "Horticulture, Vegetables, Ragi", soil: "Red Loamy", mandi: "Yeshwanthpur APMC" },
-    { id: "dakshina_kannada", name: "Dakshina Kannada", cx: 60, cy: 346, path: "M42,328 L62,318 L76,332 L78,366 L50,368 L38,348 Z", division: "Coastal Karnataka", crops: "Arecanut, Coconut, Cashew, Black Pepper, Banana", soil: "Coastal Laterite", mandi: "Mangalore / Puttur / Bantwal" },
-    { id: "hassan", name: "Hassan", cx: 108, cy: 344, path: "M76,328 L108,328 L134,328 L130,362 L92,364 L78,348 Z", division: "Old Mysuru", crops: "Coffee, Potato, Maize, Coconut, Pepper", soil: "Red Sandy Loam", mandi: "Hassan / Arsikere" },
-    { id: "kodagu", name: "Kodagu", cx: 80, cy: 382, path: "M64,366 L94,364 L100,394 L72,404 L58,384 Z", division: "Malnad", crops: "Coffee, Black Pepper, Cardamom, Coorg Mandarin", soil: "Deep Forest Loam", mandi: "Madikeri / Gonikoppal" },
-    { id: "mandya", name: "Mandya", cx: 146, cy: 368, path: "M130,348 L162,350 L166,382 L134,384 L126,366 Z", division: "Old Mysuru", crops: "Sugarcane, Paddy, Ragi, Coconut", soil: "Red & Alluvial", mandi: "Mandya APMC" },
-    { id: "ramanagara", name: "Ramanagara", cx: 184, cy: 372, path: "M166,350 L198,354 L198,384 L170,388 L164,368 Z", division: "Bengaluru Division", crops: "Silk Cocoons, Mango, Coconut, Ragi", soil: "Red Sandy Loam", mandi: "Ramanagara / Channapatna" },
-    { id: "mysuru", name: "Mysuru", cx: 122, cy: 394, path: "M94,364 L134,384 L144,408 L104,414 L96,394 Z", division: "Old Mysuru", crops: "Paddy, Ragi, Tobacco, Banana, Cotton", soil: "Red Loamy & Black", mandi: "Mysuru APMC" },
-    { id: "chamarajanagara", name: "Chamarajanagara", cx: 158, cy: 410, path: "M134,384 L170,388 L184,414 L152,430 L132,414 Z", division: "Old Mysuru", crops: "Turmeric, Banana, Sugarcane, Maize", soil: "Red & Black Loam", mandi: "Chamarajanagara" }
+  // Exact pixel-calibrated Karnataka geographic bounding box for static/img/karnataka-relief-map.jpg (588x864)
+  const BOUNDS = {
+    latMax: 18.46,
+    latMin: 11.88,
+    lonMin: 74.05,
+    lonMax: 78.66,
+    padLeft: 4.08,
+    padRight: 96.43,
+    padTop: 2.78,
+    padBottom: 99.88
+  };
+
+  const LOCATIONS = [
+    { name: "Dakshina Kannada", aliases: ["mangalore", "mangaluru", "puttur", "bantwal", "belthangady", "moodbidri", "sullia", "uppinangady"], lat: 12.87, lon: 75.05, division: "Coastal Karnataka", crops: "Arecanut, Coconut, Cashew, Black Pepper, Banana", mandi: "Mangalore / Puttur / Bantwal" },
+    { name: "Puttur", aliases: ["puttur"], lat: 12.76, lon: 75.20, division: "Dakshina Kannada", crops: "Arecanut, Coconut, Black Pepper, Cocoa", mandi: "Puttur APMC" },
+    { name: "Mangalore", aliases: ["mangalore", "mangaluru"], lat: 12.91, lon: 74.86, division: "Dakshina Kannada", crops: "Arecanut, Coconut, Cashew, Paddy", mandi: "Mangalore APMC" },
+    { name: "Udupi", aliases: ["kundapura", "karkala", "manipal"], lat: 13.34, lon: 74.75, division: "Coastal Karnataka", crops: "Coconut, Arecanut, Paddy, Cashew", mandi: "Kundapura / Udupi" },
+    { name: "Uttara Kannada", aliases: ["karwar", "sirsi", "kumta", "bhatkal"], lat: 14.62, lon: 74.65, division: "Coastal / Malnad", crops: "Arecanut, Coconut, Cashew, Spice", mandi: "Sirsi APMC" },
+    { name: "Bengaluru Urban", aliases: ["bengaluru", "bangalore", "yeshwanthpur"], lat: 12.97, lon: 77.59, division: "Bengaluru Division", crops: "Horticulture, Vegetables, Ragi", mandi: "Yeshwanthpur APMC" },
+    { name: "Bengaluru Rural", aliases: ["doddaballapura", "devanahalli", "nelamangala"], lat: 13.28, lon: 77.55, division: "Bengaluru Division", crops: "Ragi, Grapes, Floriculture, Mango", mandi: "Doddaballapura" },
+    { name: "Mysuru", aliases: ["mysore", "nanjangud", "hunsur"], lat: 12.30, lon: 76.64, division: "Old Mysuru", crops: "Paddy, Ragi, Tobacco, Banana, Cotton", mandi: "Mysuru APMC" },
+    { name: "Mandya", aliases: ["maddur", "pandavapura", "srirangapatna"], lat: 12.52, lon: 76.90, division: "Old Mysuru", crops: "Sugarcane, Paddy, Ragi, Coconut", mandi: "Mandya APMC" },
+    { name: "Hassan", aliases: ["arsikere", "channarayapatna", "sakleshpur"], lat: 13.00, lon: 76.10, division: "Old Mysuru", crops: "Coffee, Potato, Maize, Coconut, Pepper", mandi: "Hassan / Arsikere" },
+    { name: "Kodagu", aliases: ["madikeri", "coorg", "virajpet", "gonikoppal"], lat: 12.42, lon: 75.74, division: "Malnad", crops: "Coffee, Black Pepper, Cardamom, Mandarin", mandi: "Madikeri / Gonikoppal" },
+    { name: "Chikkamagaluru", aliases: ["chikmagalur", "kadur", "tarikere"], lat: 13.32, lon: 75.77, division: "Malnad", crops: "Coffee, Arecanut, Black Pepper, Cardamom", mandi: "Chikkamagaluru APMC" },
+    { name: "Shivamogga", aliases: ["shimoga", "bhadravati", "sagara", "thirthahalli"], lat: 13.93, lon: 75.57, division: "Malnad", crops: "Arecanut, Paddy, Ginger, Pepper", mandi: "Shivamogga APMC" },
+    { name: "Tumakuru", aliases: ["tumkur", "tiptur", "sira", "gubbi"], lat: 13.34, lon: 77.10, division: "South Karnataka", crops: "Coconut, Ragi, Groundnut, Arecanut", mandi: "Tiptur / Tumakuru" },
+    { name: "Chitradurga", aliases: ["challakere", "hiriyur", "hosadurga"], lat: 14.23, lon: 76.40, division: "Central Karnataka", crops: "Groundnut, Maize, Onion, Ragi", mandi: "Chitradurga APMC" },
+    { name: "Davanagere", aliases: ["harihar", "channagiri", "jagalur"], lat: 14.46, lon: 75.92, division: "Central Karnataka", crops: "Maize, Paddy, Arecanut, Cotton", mandi: "Davanagere APMC" },
+    { name: "Haveri", aliases: ["byadgi", "ranebennur", "shiggaon"], lat: 14.79, lon: 75.40, division: "Kittur Karnataka", crops: "Byadgi Chilli, Maize, Cotton", mandi: "Byadgi / Haveri" },
+    { name: "Dharwad", aliases: ["hubballi", "hubli", "kalghatgi"], lat: 15.46, lon: 75.01, division: "Kittur Karnataka", crops: "Cotton, Chilli, Mango, Soyabean", mandi: "Hubballi APMC" },
+    { name: "Gadag", aliases: ["mundargi", "ron", "shirhatti"], lat: 15.43, lon: 75.63, division: "Kittur Karnataka", crops: "Groundnut, Chilli, Cotton, Onion", mandi: "Gadag APMC" },
+    { name: "Belagavi", aliases: ["belgaum", "gokak", "athani", "chikkodi"], lat: 15.85, lon: 74.50, division: "Kittur Karnataka", crops: "Sugarcane, Maize, Tobacco, Soyabean", mandi: "Belagavi APMC" },
+    { name: "Bagalkote", aliases: ["bagalkot", "jamkhandi", "mudhol"], lat: 16.18, lon: 75.70, division: "Kittur Karnataka", crops: "Sugarcane, Maize, Onion, Sunflower", mandi: "Bagalkote APMC" },
+    { name: "Vijayapura", aliases: ["bijapur", "indi", "sindagi"], lat: 16.83, lon: 75.71, division: "Kittur Karnataka", crops: "Grapes, Pomegranate, Maize, Jowar", mandi: "Vijayapura APMC" },
+    { name: "Kalaburagi", aliases: ["gulbarga", "aland", "sedam"], lat: 17.33, lon: 76.83, division: "Kalyana Karnataka", crops: "Red Gram (Tur), Bengal Gram, Cotton", mandi: "Kalaburagi APMC" },
+    { name: "Bidar", aliases: ["basavakalyan", "bhalki", "humnabad"], lat: 17.91, lon: 77.52, division: "Kalyana Karnataka", crops: "Tur Dal, Sugarcane, Jowar", mandi: "Bidar APMC" },
+    { name: "Yadgir", aliases: ["shahapur", "shorapur"], lat: 16.77, lon: 77.14, division: "Kalyana Karnataka", crops: "Paddy, Groundnut, Cotton", mandi: "Yadgir APMC" },
+    { name: "Raichur", aliases: ["sindhanur", "manvi", "lingasugur"], lat: 16.21, lon: 77.36, division: "Kalyana Karnataka", crops: "Paddy, Cotton, Chilli, Groundnut", mandi: "Raichur APMC" },
+    { name: "Koppal", aliases: ["gangavathi", "kushtagi", "yelburga"], lat: 15.35, lon: 76.15, division: "Kalyana Karnataka", crops: "Paddy, Bajra, Maize, Pomegranate", mandi: "Koppal APMC" },
+    { name: "Ballari", aliases: ["bellary", "siruguppa", "sandur"], lat: 15.14, lon: 76.92, division: "Kalyana Karnataka", crops: "Cotton, Chilli, Paddy, Jowar", mandi: "Ballari APMC" },
+    { name: "Vijayanagara", aliases: ["hosapete", "hospet", "kudligi"], lat: 15.27, lon: 76.39, division: "Kalyana Karnataka", crops: "Paddy, Sugarcane, Maize, Banana", mandi: "Hosapete APMC" },
+    { name: "Chikkaballapura", aliases: ["chikballapur", "gauribidanur", "chintamani"], lat: 13.43, lon: 77.73, division: "Bengaluru Division", crops: "Grapes, Silk, Potato, Ragi", mandi: "Chikkaballapura" },
+    { name: "Kolar", aliases: ["malur", "mulbagal", "bangarpet", "kgf"], lat: 13.14, lon: 78.13, division: "Bengaluru Division", crops: "Tomato, Mango, Ragi, Vegetables", mandi: "Kolar APMC" },
+    { name: "Ramanagara", aliases: ["channapatna", "kanakapura", "magadi"], lat: 12.72, lon: 77.28, division: "Bengaluru Division", crops: "Silk Cocoons, Mango, Coconut, Ragi", mandi: "Ramanagara APMC" },
+    { name: "Chamarajanagara", aliases: ["kollegal", "gundlupet", "yelandur"], lat: 11.92, lon: 76.94, division: "Old Mysuru", crops: "Turmeric, Banana, Sugarcane, Maize", mandi: "Chamarajanagara" }
   ];
 
-  function normalizeName(name) {
-    return String(name || "").trim().toLowerCase().replace(/\s+/g, " ");
+  function norm(s) {
+    return String(s || "").trim().toLowerCase().replace(/\s+/g, " ");
   }
 
-  function findDistrict(name) {
-    const target = normalizeName(name);
-    if (!target) return null;
-    return DISTRICTS.find(d => normalizeName(d.name) === target) ||
-           DISTRICTS.find(d => normalizeName(d.name).includes(target) || target.includes(normalizeName(d.name))) ||
-           null;
+  function findLocationByName(query) {
+    const q = norm(query);
+    if (!q) return null;
+    return (
+      LOCATIONS.find(l => norm(l.name) === q) ||
+      LOCATIONS.find(l => (l.aliases || []).some(a => a === q)) ||
+      LOCATIONS.find(l => norm(l.name).includes(q) || (l.aliases || []).some(a => a.includes(q))) ||
+      null
+    );
+  }
+
+  function findNearestLocation(lat, lon) {
+    let best = LOCATIONS[0];
+    let bestDist = Infinity;
+    LOCATIONS.forEach(loc => {
+      const d = Math.hypot(loc.lat - lat, loc.lon - lon);
+      if (d < bestDist) {
+        bestDist = d;
+        best = loc;
+      }
+    });
+    return best;
+  }
+
+  function latLonToPct(lat, lon) {
+    const clampedLat = Math.min(Math.max(lat, BOUNDS.latMin), BOUNDS.latMax);
+    const clampedLon = Math.min(Math.max(lon, BOUNDS.lonMin), BOUNDS.lonMax);
+    const xRatio = (clampedLon - BOUNDS.lonMin) / (BOUNDS.lonMax - BOUNDS.lonMin);
+    const yRatio = (BOUNDS.latMax - clampedLat) / (BOUNDS.latMax - BOUNDS.latMin);
+    return {
+      left: BOUNDS.padLeft + xRatio * (BOUNDS.padRight - BOUNDS.padLeft),
+      top: BOUNDS.padTop + yRatio * (BOUNDS.padBottom - BOUNDS.padTop)
+    };
+  }
+
+  function pctToLatLon(leftPct, topPct) {
+    const xRatio = Math.min(Math.max((leftPct - BOUNDS.padLeft) / (BOUNDS.padRight - BOUNDS.padLeft), 0), 1);
+    const yRatio = Math.min(Math.max((topPct - BOUNDS.padTop) / (BOUNDS.padBottom - BOUNDS.padTop), 0), 1);
+    return {
+      lat: BOUNDS.latMax - yRatio * (BOUNDS.latMax - BOUNDS.latMin),
+      lon: BOUNDS.lonMin + xRatio * (BOUNDS.lonMax - BOUNDS.lonMin)
+    };
   }
 
   window.initKarnatakaDistrictMap = function (initialDistrict) {
-    const container = document.getElementById("karnatakaMapWidget");
-    if (!container) return;
+    const widget = document.getElementById("karnatakaMapWidget");
+    if (!widget) return;
 
-    const saved = localStorage.getItem(STORAGE_KEY);
-    const defaultObj = findDistrict(saved) || findDistrict(initialDistrict) || findDistrict("Dakshina Kannada");
-    let activeDistrict = defaultObj ? defaultObj.name : "Dakshina Kannada";
-    let is3DTilt = true;
+    const dotEl = document.getElementById("kaLocationDot");
+    const dotLabelEl = document.getElementById("kaDotLabel");
+    const inputEl = document.getElementById("kaLocationInput");
+    const listEl = document.getElementById("kaLocationList");
+    const searchBtn = document.getElementById("kaSearchBtn");
+    const gpsBtn = document.getElementById("kaLiveGpsBtn");
+    const statusEl = document.getElementById("kaMapStatus");
+    const mapFrame = document.getElementById("kaReliefFrame");
 
-    const selectEl = document.getElementById("kaDistrictSelect");
-    if (selectEl) {
-      selectEl.innerHTML = DISTRICTS
-        .slice()
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map(d => `<option value="${d.name}">${d.name}</option>`)
-        .join("");
-      selectEl.value = activeDistrict;
-      selectEl.addEventListener("change", () => selectDistrict(selectEl.value, true));
-    }
-
-    const tiltBtn = document.getElementById("kaToggle3DBtn");
-    const stageEl = document.getElementById("kaMapStage");
-    if (tiltBtn && stageEl) {
-      tiltBtn.addEventListener("click", () => {
-        is3DTilt = !is3DTilt;
-        stageEl.classList.toggle("flat-mode", !is3DTilt);
-        tiltBtn.innerHTML = is3DTilt
-          ? `<i class="fa-solid fa-cube"></i> 3D`
-          : `<i class="fa-regular fa-square"></i> 2D`;
+    if (listEl) {
+      const options = [];
+      LOCATIONS.forEach(l => {
+        options.push(`<option value="${l.name}">`);
+        (l.aliases || []).forEach(a => {
+          const cap = a.charAt(0).toUpperCase() + a.slice(1);
+          options.push(`<option value="${cap}">`);
+        });
       });
+      listEl.innerHTML = Array.from(new Set(options)).join("");
     }
 
-    const svg = document.getElementById("kaDistrictSvg");
-    const extrudeLayer = document.getElementById("kaExtrudeLayer");
-    const surfaceLayer = document.getElementById("kaSurfaceLayer");
-    const pinGroup = document.getElementById("kaPinGroup");
-    const tooltip = document.getElementById("kaMapTooltip");
+    function setStatus(msg, isErr) {
+      if (!statusEl) return;
+      statusEl.textContent = msg;
+      statusEl.style.color = isErr ? "#fca5a5" : "#a7f3d0";
+    }
 
-    if (!svg || !extrudeLayer || !surfaceLayer) return;
+    function plotPin(label, lat, lon, metaLoc, sourceTag, persist) {
+      const pos = latLonToPct(lat, lon);
+      if (dotEl) {
+        dotEl.style.left = pos.left.toFixed(2) + "%";
+        dotEl.style.top = pos.top.toFixed(2) + "%";
+        dotEl.style.display = "block";
+      }
+      if (dotLabelEl) {
+        dotLabelEl.textContent = label;
+      }
 
-    // Build extruded 3D base + interactive district polygons
-    extrudeLayer.innerHTML = DISTRICTS.map(d =>
-      `<path d="${d.path}" class="ka-extrude-poly" data-district="${d.name}"></path>`
-    ).join("");
-
-    surfaceLayer.innerHTML = DISTRICTS.map(d =>
-      `<path d="${d.path}" class="ka-district-poly" data-district="${d.name}" tabindex="0" role="button" aria-label="${d.name} District"></path>`
-    ).join("");
-
-    function updateDetails(dObj) {
+      const nearest = metaLoc || findNearestLocation(lat, lon);
       const nameEl = document.getElementById("kaSelectedName");
       const divEl = document.getElementById("kaSelectedDivision");
       const cropsEl = document.getElementById("kaSelectedCrops");
       const mandiEl = document.getElementById("kaSelectedMandi");
+      const coordsEl = document.getElementById("kaSelectedCoords");
       const badgeEl = document.getElementById("kaHeroDistrictLabel");
 
-      if (nameEl) nameEl.textContent = dObj.name;
-      if (divEl) divEl.textContent = `${dObj.division} · ${dObj.soil}`;
-      if (cropsEl) cropsEl.textContent = dObj.crops;
-      if (mandiEl) mandiEl.textContent = dObj.mandi;
-      if (badgeEl) badgeEl.textContent = dObj.name;
-      if (selectEl) selectEl.value = dObj.name;
-    }
+      if (nameEl) nameEl.textContent = label;
+      if (divEl) divEl.textContent = nearest.division;
+      if (cropsEl) cropsEl.textContent = nearest.crops;
+      if (mandiEl) mandiEl.textContent = nearest.mandi;
+      if (coordsEl) coordsEl.textContent = `${lat.toFixed(2)}°N, ${lon.toFixed(2)}°E (${sourceTag})`;
+      if (badgeEl) badgeEl.textContent = label;
+      if (inputEl && sourceTag !== "Typing") inputEl.value = label;
 
-    function selectDistrict(name, persist) {
-      const dObj = findDistrict(name) || DISTRICTS[0];
-      activeDistrict = dObj.name;
       if (persist) {
-        localStorage.setItem(STORAGE_KEY, activeDistrict);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ label, lat, lon, sourceTag }));
       }
-
-      surfaceLayer.querySelectorAll(".ka-district-poly").forEach(el => {
-        el.classList.toggle("active", el.getAttribute("data-district") === activeDistrict);
-      });
-      extrudeLayer.querySelectorAll(".ka-extrude-poly").forEach(el => {
-        el.classList.toggle("active", el.getAttribute("data-district") === activeDistrict);
-      });
-
-      if (pinGroup) {
-        const labelX = Math.min(Math.max(dObj.cx, 58), 295);
-        const labelY = Math.max(dObj.cy - 22, 20);
-        pinGroup.innerHTML = `
-          <circle cx="${dObj.cx}" cy="${dObj.cy}" r="11" class="ka-pin-pulse"></circle>
-          <circle cx="${dObj.cx}" cy="${dObj.cy}" r="4.5" class="ka-pin-dot"></circle>
-          <rect x="${labelX - 48}" y="${labelY - 12}" width="96" height="18" rx="9" class="ka-pin-pill"></rect>
-          <text x="${labelX}" y="${labelY}" text-anchor="middle" class="ka-pin-text">${dObj.name}</text>
-        `;
-      }
-
-      updateDetails(dObj);
     }
 
-    surfaceLayer.querySelectorAll(".ka-district-poly").forEach(poly => {
-      const dName = poly.getAttribute("data-district");
-      const dObj = findDistrict(dName);
+    function handleSearch() {
+      const raw = (inputEl ? inputEl.value : "").trim();
+      if (!raw) return;
+      const match = findLocationByName(raw);
+      if (match) {
+        plotPin(match.name, match.lat, match.lon, match, "Entered", true);
+        setStatus(`Pinned ${match.name}`, false);
+        return;
+      }
 
-      poly.addEventListener("mouseenter", (e) => {
-        if (!tooltip || !dObj) return;
-        tooltip.innerHTML = `<strong>${dObj.name}</strong> · ${dObj.division}<br><span style="color:#cbd5e1;font-size:0.68rem;">${dObj.crops}</span>`;
-        tooltip.style.display = "block";
-      });
+      // Fallback: geocode custom Karnataka town/village via Nominatim
+      setStatus(`Searching "${raw}" in Karnataka...`, false);
+      fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(raw + ", Karnataka, India")}`)
+        .then(r => r.json())
+        .then(results => {
+          if (results && results.length > 0) {
+            const lat = parseFloat(results[0].lat);
+            const lon = parseFloat(results[0].lon);
+            if (lat >= BOUNDS.latMin - 0.5 && lat <= BOUNDS.latMax + 0.5 && lon >= BOUNDS.lonMin - 0.5 && lon <= BOUNDS.lonMax + 0.5) {
+              const nearest = findNearestLocation(lat, lon);
+              plotPin(raw, lat, lon, nearest, "Entered", true);
+              setStatus(`Pinned ${raw} (near ${nearest.name})`, false);
+              return;
+            }
+          }
+          setStatus(`"${raw}" not found in Karnataka. Try a district or town.`, true);
+        })
+        .catch(() => {
+          setStatus(`Could not look up "${raw}". Try a Karnataka district name.`, true);
+        });
+    }
 
-      poly.addEventListener("mousemove", (e) => {
-        if (!tooltip || !stageEl) return;
-        const rect = stageEl.getBoundingClientRect();
-        const x = Math.min(e.clientX - rect.left + 12, rect.width - 155);
-        const y = Math.max(e.clientY - rect.top - 36, 6);
-        tooltip.style.left = `${x}px`;
-        tooltip.style.top = `${y}px`;
-      });
+    function applyDetectedCoords(lat, lon, sourceLabel, customCity) {
+      const inKa = lat >= BOUNDS.latMin - 0.5 && lat <= BOUNDS.latMax + 0.5 && lon >= BOUNDS.lonMin - 0.5 && lon <= BOUNDS.lonMax + 0.5;
+      const nearest = findNearestLocation(lat, lon);
+      if (inKa) {
+        const display = customCity ? `${customCity} (${nearest.name})` : nearest.name;
+        plotPin(display, lat, lon, nearest, sourceLabel, true);
+        setStatus(`${sourceLabel}: ${display}`, false);
+      } else {
+        plotPin(nearest.name, nearest.lat, nearest.lon, nearest, "Nearest KA", false);
+        setStatus(`Detected ${customCity || (lat.toFixed(2) + "," + lon.toFixed(2))} (outside KA); nearest: ${nearest.name}`, false);
+      }
+    }
 
-      poly.addEventListener("mouseleave", () => {
-        if (tooltip) tooltip.style.display = "none";
-      });
+    function fallbackIpLocation() {
+      setStatus("Browser GPS unavailable — detecting via network...", false);
+      fetch("https://ipwho.is/")
+        .then(r => r.json())
+        .then(d => {
+          if (gpsBtn) gpsBtn.disabled = false;
+          if (d && d.success && typeof d.latitude === "number" && typeof d.longitude === "number") {
+            applyDetectedCoords(d.latitude, d.longitude, "Network Location", d.city || "");
+          } else {
+            setStatus("Could not auto-detect location. Please enter your city/district above.", true);
+          }
+        })
+        .catch(() => {
+          if (gpsBtn) gpsBtn.disabled = false;
+          setStatus("Location detection blocked. Please type your Karnataka city/district above.", true);
+        });
+    }
 
-      poly.addEventListener("click", () => selectDistrict(dName, true));
-      poly.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
+    function handleLiveGPS() {
+      if (gpsBtn) gpsBtn.disabled = true;
+      if (!navigator.geolocation) {
+        fallbackIpLocation();
+        return;
+      }
+      setStatus("Detecting live location...", false);
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          if (gpsBtn) gpsBtn.disabled = false;
+          applyDetectedCoords(pos.coords.latitude, pos.coords.longitude, "Live GPS", "");
+        },
+        () => {
+          fallbackIpLocation();
+        },
+        { enableHighAccuracy: true, timeout: 5000, maximumAge: 60000 }
+      );
+    }
+
+    if (searchBtn) searchBtn.addEventListener("click", handleSearch);
+    if (inputEl) {
+      inputEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
           e.preventDefault();
-          selectDistrict(dName, true);
+          handleSearch();
         }
       });
-    });
+      inputEl.addEventListener("change", () => {
+        const match = findLocationByName(inputEl.value);
+        if (match) handleSearch();
+      });
+    }
+    if (gpsBtn) gpsBtn.addEventListener("click", handleLiveGPS);
 
-    selectDistrict(activeDistrict, false);
+    if (mapFrame) {
+      mapFrame.addEventListener("click", (e) => {
+        const rect = mapFrame.getBoundingClientRect();
+        const leftPct = ((e.clientX - rect.left) / rect.width) * 100;
+        const topPct = ((e.clientY - rect.top) / rect.height) * 100;
+        const coords = pctToLatLon(leftPct, topPct);
+        const nearest = findNearestLocation(coords.lat, coords.lon);
+        plotPin(nearest.name, coords.lat, coords.lon, nearest, "Map Pin", true);
+        setStatus(`Selected ${nearest.name}`, false);
+      });
+    }
+
+    // Initial load: saved location -> profile/activity district -> auto-try silent GPS if allowed
+    try {
+      const savedRaw = localStorage.getItem(STORAGE_KEY);
+      if (savedRaw) {
+        const s = JSON.parse(savedRaw);
+        if (s && s.lat && s.lon && s.label) {
+          plotPin(s.label, s.lat, s.lon, findLocationByName(s.label), s.sourceTag || "Saved", false);
+          return;
+        }
+      }
+    } catch (e) {}
+
+    const initLoc = findLocationByName(initialDistrict) || LOCATIONS[0];
+    plotPin(initLoc.name, initLoc.lat, initLoc.lon, initLoc, "Profile", false);
   };
 })();
