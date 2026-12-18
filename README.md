@@ -30,6 +30,8 @@
 
 ## 🏛 Architecture & System Workflow
 
+![KrishiSense Application Layers Architecture](static/img/krishisense_application_layers.jpg)
+
 ```
                         [ In-Field IoT Node (ESP32) ]
               [ Soil Moisture | pH | DHT22 Air | DS18B20 Soil ]
