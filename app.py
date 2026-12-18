@@ -25,7 +25,8 @@ import numpy as np
 import pandas as pd
 import joblib
 import pickle
-from flask import Flask, render_template, jsonify, request, session, redirect, url_for, flash, send_from_directory
+from flask import Flask, render_template, jsonify, request, session, redirect, url_for, flash, send_from_directory, abort
+from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import datetime, timedelta
 import webbrowser
 import threading
@@ -92,8 +93,11 @@ class _BoosterPredictAdapter:
 
     def predict(self, X):
         import xgboost
-        X = X.values if hasattr(X, "values") else X
-        return self.booster.predict(xgboost.DMatrix(np.asarray(X)))
+        if hasattr(X, "columns"):
+            dmat = xgboost.DMatrix(X, feature_names=list(X.columns))
+        else:
+            dmat = xgboost.DMatrix(np.asarray(X))
+        return self.booster.predict(dmat)
 
 app.register_blueprint(crop_bp)
 app.register_blueprint(disease_bp)
@@ -241,8 +245,8 @@ def set_user_profile_image(username, image_path):
     return ok
 
 def hash_password(password):
-    """Hash password using SHA256"""
-    return hashlib.sha256(password.encode()).hexdigest()
+    """Hash password using salted PBKDF2/scrypt via Werkzeug."""
+    return generate_password_hash(password)
 
 def create_user(username, password, email=None, profile_image=None):
     """Create a new user"""
@@ -262,17 +266,42 @@ def create_user(username, password, email=None, profile_image=None):
         return False
 
 def verify_user(username, password):
-    """Verify user credentials"""
+    """Verify user credentials, transparently upgrading legacy SHA-256 hashes."""
     conn = get_connection(USER_DB_PATH)
     cursor = conn.cursor()
-    hashed = hash_password(password)
     cursor.execute(
-        "SELECT id, username, profile_image FROM users WHERE username = ? AND password = ?",
-        (username, hashed)
+        "SELECT id, username, password, profile_image FROM users WHERE username = ?",
+        (username,)
     )
-    user = cursor.fetchone()
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return None
+    stored_hash = row["password"] if hasattr(row, "keys") else row[2]
+    user_id = row["id"] if hasattr(row, "keys") else row[0]
+    uname = row["username"] if hasattr(row, "keys") else row[1]
+    pimg = row["profile_image"] if hasattr(row, "keys") else row[3]
+
+    valid = False
+    if stored_hash and (stored_hash.startswith("pbkdf2:") or stored_hash.startswith("scrypt:")):
+        valid = check_password_hash(stored_hash, password)
+    elif stored_hash and len(stored_hash) == 64:
+        legacy_hash = hashlib.sha256(password.encode()).hexdigest()
+        if secrets.compare_digest(legacy_hash, stored_hash):
+            valid = True
+            # Non-destructive upgrade to salted hash on successful login
+            try:
+                cursor.execute(
+                    "UPDATE users SET password = ? WHERE id = ?",
+                    (generate_password_hash(password), user_id)
+                )
+                conn.commit()
+            except Exception:
+                pass
     conn.close()
-    return user
+    if valid:
+        return (user_id, uname, pimg)
+    return None
 
 def update_last_login(username):
     """Update user's last login time"""
@@ -310,7 +339,7 @@ def format_date_for_chart(date_str):
         month = int(parts[1]) - 1
         day = int(parts[2])
         return SHORT_MONTHS[month] + ' ' + str(day) + ', ' + year
-    except:
+    except Exception:
         return date_str
 
 def get_rainfall_for_commodity_market(commodity, market, target_date):
@@ -834,6 +863,13 @@ def build_lstm_sequence(price_history, target_date, commodity_code, commodity_sc
     
     seq_raw = np.array(rows, dtype=float)
     seq_raw = np.nan_to_num(seq_raw, nan=0.0)
+    expected_n = getattr(sx, "n_features_in_", seq_raw.shape[1])
+    if seq_raw.shape[1] != expected_n:
+        non_comm_idx = [i for i, c in enumerate(feature_columns) if not c.startswith("Commodity_")]
+        if len(non_comm_idx) == expected_n:
+            seq_raw = seq_raw[:, non_comm_idx]
+        else:
+            seq_raw = seq_raw[:, :expected_n]
     
     try:
         seq_scaled = sx.transform(seq_raw)
@@ -1322,8 +1358,38 @@ def serve_sw():
     response.headers['Cache-Control'] = 'no-cache'
     return response
 
+app.config.setdefault("SESSION_COOKIE_HTTPONLY", True)
+app.config.setdefault("SESSION_COOKIE_SAMESITE", "Lax")
+
+@app.before_request
+def csrf_and_cookie_guard():
+    if "_csrf_token" not in session:
+        session["_csrf_token"] = secrets.token_hex(32)
+    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        if app.config.get("TESTING"):
+            return
+        if request.path == "/api/telemetry":
+            return
+        # Enforce CSRF token on browser form submissions; require same-origin for JSON APIs
+        if not request.path.startswith("/api/"):
+            token = request.form.get("_csrf_token") or request.headers.get("X-CSRFToken")
+            if not token or not secrets.compare_digest(str(token), str(session.get("_csrf_token", ""))):
+                abort(403)
+        else:
+            origin = request.headers.get("Origin") or request.headers.get("Referer")
+            if origin and request.host not in origin:
+                abort(403)
+
 @app.after_request
 def optimize_and_compress(response):
+    # 0. Baseline OWASP HTTP security headers
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self' https: data: blob: 'unsafe-inline' 'unsafe-eval'"
+    )
     # 1. Long-lived cache headers for static assets (images, CSS, JS)
     if request.path.startswith('/static/'):
         if not any(request.path.endswith(ext) for ext in ['.html', '.json', 'sw.js']):
@@ -1358,7 +1424,8 @@ def inject_user_context():
         session['profile_image'] = pimg
     return dict(
         username=uname,
-        profile_image=pimg or '/static/img/default-avatar.png'
+        profile_image=pimg or '/static/img/default-avatar.png',
+        csrf_token=session.get('_csrf_token', '')
     )
 
 @app.route('/api/user/profile-image', methods=['POST'])
@@ -1803,6 +1870,10 @@ def api_predict():
     # Log feature entry into user activities with profile image
     try:
         from blueprints.assistant_module import log_activity
+        price_diff_abs = abs(float(predicted_price) - float(display_price)) if display_price else 0.0
+        pct_change_val = float(pct_change) if pct_change else 0.0
+        action = recommendation
+        seasonal_tip = response.get("seasonal_insight")
         meta_payload = {
             "module": "price_prediction",
             "commodity": commodity,
@@ -1823,7 +1894,7 @@ def api_predict():
             username=session.get("username", "guest"),
             action_type="price_prediction",
             description=f"Predicted {commodity} @ {market}: ₹{predicted_price:.2f}",
-            details=f"Recommendation: {action}, Expected change: {price_diff_abs:+.1f}%",
+            details=f"Recommendation: {action}, Expected change: {pct_change_val:+.1f}%",
             page="/dashboard",
             profile_image=session.get("profile_image"),
             meta_json=meta_payload

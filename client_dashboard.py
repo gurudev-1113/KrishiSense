@@ -40,6 +40,71 @@ def get_user_avatar(username):
         pass
     return "/static/img/default-avatar.png"
 
+def get_user_district(username):
+    """Resolve the user's farming district from recent activity or market mapping."""
+    market_to_district = {
+        "puttur": "Dakshina Kannada",
+        "mangalore": "Dakshina Kannada",
+        "bantwal": "Dakshina Kannada",
+        "belthangady": "Dakshina Kannada",
+        "moodbidri": "Dakshina Kannada",
+        "sullia": "Dakshina Kannada",
+        "uppinangady": "Dakshina Kannada",
+        "udupi": "Udupi",
+        "kundapura": "Udupi",
+        "mysuru": "Mysuru",
+        "mysore": "Mysuru",
+        "mandya": "Mandya",
+        "hassan": "Hassan",
+        "kodagu": "Kodagu",
+        "madikeri": "Kodagu",
+        "chikkamagaluru": "Chikkamagaluru",
+        "shivamogga": "Shivamogga",
+        "shimoga": "Shivamogga",
+        "bengaluru": "Bengaluru Urban",
+        "bangalore": "Bengaluru Urban",
+        "tumakuru": "Tumakuru",
+        "belagavi": "Belagavi",
+        "dharwad": "Dharwad",
+        "hubballi": "Dharwad",
+        "kalaburagi": "Kalaburagi",
+        "raichur": "Raichur",
+        "ballari": "Ballari",
+        "davanagere": "Davanagere",
+        "kolar": "Kolar",
+        "chitradurga": "Chitradurga",
+    }
+    try:
+        conn = get_db(USER_DB_PATH)
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT description, meta_json FROM user_activities
+            WHERE LOWER(username) = LOWER(?)
+            ORDER BY id DESC LIMIT 25
+        """, (str(username or "guest"),))
+        rows = cursor.fetchall()
+        conn.close()
+        for r in rows:
+            meta_str = r["meta_json"] or ""
+            if meta_str:
+                try:
+                    meta = json.loads(meta_str)
+                    if meta.get("district"):
+                        return str(meta["district"])
+                    mkt = str(meta.get("market") or "").strip().lower()
+                    if mkt in market_to_district:
+                        return market_to_district[mkt]
+                except Exception:
+                    pass
+            desc_low = str(r["description"] or "").lower()
+            for k, dist in market_to_district.items():
+                if k in desc_low:
+                    return dist
+    except Exception:
+        pass
+    return "Dakshina Kannada"
+
+
 def get_user_info(username):
     try:
         conn = get_db(USER_DB_PATH)
@@ -682,12 +747,14 @@ def client_dashboard():
     username = session.get("username", "Farmer")
     profile_image = session.get("profile_image") or get_user_avatar(username)
     user_info = get_user_info(username)
+    user_district = get_user_district(username)
 
     return render_template(
         "client_dashboard.html",
         username=username,
         profile_image=profile_image,
-        user_info=user_info
+        user_info=user_info,
+        user_district=user_district
     )
 
 @client_dashboard_bp.route("/api/client/stats")

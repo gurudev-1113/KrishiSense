@@ -116,18 +116,22 @@ _lock = threading.Lock()
 def _evaluate_conditions(reading):
     """Returns the set of rule_keys whose raw condition is true for this reading."""
     hit = set()
-    if reading["moisture_pct"] is not None and reading["moisture_pct"] < 30:
+    moisture = reading.get("moisture_pct")
+    ph = reading.get("ph")
+    air_temp = reading.get("air_temp_c")
+    humidity = reading.get("humidity_pct")
+    if moisture is not None and moisture < 30:
         hit.add("moisture_low")
-    if reading["moisture_pct"] is not None and reading["moisture_pct"] > 85:
+    if moisture is not None and moisture > 85:
         hit.add("waterlogging")
-    if reading["ph"] is not None and reading["ph"] < 5.5:
+    if ph is not None and ph < 5.5:
         hit.add("acidic_soil")
-    if reading["ph"] is not None and reading["ph"] > 7.5:
+    if ph is not None and ph > 7.5:
         hit.add("alkaline_soil")
-    if reading["air_temp_c"] is not None and reading["air_temp_c"] > 38:
+    if air_temp is not None and air_temp > 38:
         hit.add("heat_stress")
-    if (reading["humidity_pct"] is not None and reading["air_temp_c"] is not None
-            and reading["humidity_pct"] > 85 and 18 <= reading["air_temp_c"] <= 28):
+    if (humidity is not None and air_temp is not None
+            and humidity > 85 and 18 <= air_temp <= 28):
         hit.add("fungal_risk")
     return hit
 
@@ -362,6 +366,8 @@ def api_history():
 
 @telemetry_bp.route("/api/alerts")
 def api_alerts():
+    if "user_id" not in session:
+        return jsonify({"error": "Authentication required"}), 401
     try:
         conn = get_db()
         rows = conn.execute(

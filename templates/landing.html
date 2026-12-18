@@ -14,9 +14,6 @@
 <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}?v=3">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-{% if session.get('user_id') %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/voice-assistant.css') }}">
-{% endif %}
 <style>
 :root {
   --primary: #0a3d24;
@@ -39,11 +36,21 @@ body {
   overflow-x:clip;
   width:100%;
   padding-top:67px;
+  position:relative;
   background:
     radial-gradient(1000px circle at 10% 10%, rgba(16, 185, 129, 0.08), transparent 60%),
     radial-gradient(800px circle at 90% 80%, rgba(245, 158, 11, 0.07), transparent 50%),
     linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
   color: var(--dark);
+}
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: url("{{ url_for('static', filename='img/landing-bg.jpg') }}") center center / cover no-repeat;
+  opacity: 0.16;
+  pointer-events: none;
+  z-index: -1;
 }
 
 /* Nav */
@@ -243,7 +250,12 @@ body { top: 0 !important; }
   padding:20px; box-shadow:0 18px 40px rgba(0,0,0,0.28);
 }
 .hw-node-top {
-  display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px;
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;
+}
+@media (max-width:480px){
+  .navbar { gap:10px; padding:10px 14px; }
+  .hw-node-top { flex-direction:column; align-items:flex-start; }
+  .hw-tab-btn { white-space:nowrap; }
 }
 .hw-node-title { font-size:0.82rem; font-weight:700; color:#cbd5e1; letter-spacing:0.04em; text-transform:uppercase; }
 .hw-tabs { display:inline-flex; background:rgba(255,255,255,0.08); border-radius:999px; padding:3px; gap:2px; }
@@ -429,8 +441,5 @@ Content-Type: application/json<br><br>
 </script>
 <script src="{{ url_for('static', filename='js/lang-toggle.js') }}"></script>
 <script src="{{ url_for('static', filename='js/pwa-install.js') }}"></script>
-{% if session.get('user_id') %}
-<script src="{{ url_for('static', filename='js/voice-assistant.js') }}"></script>
-{% endif %}
 </body>
 </html>

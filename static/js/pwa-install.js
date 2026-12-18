@@ -296,17 +296,19 @@
       font-weight: 800;
       font-size: 0.88rem;
       line-height: 1.2;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      white-space: normal;
     }
     .pwa-dock-sub {
       color: #cbd5e1;
       font-size: 0.72rem;
       margin-top: 2px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      white-space: normal;
+      line-height: 1.25;
+    }
+    @media (max-width: 480px) {
+      .pwa-dock-title { font-size: 0.8rem; }
+      .pwa-dock-sub { font-size: 0.68rem; }
+      .pwa-btn-install { padding: 7px 10px; font-size: 0.72rem; }
     }
     .pwa-dock-actions {
       display: flex;

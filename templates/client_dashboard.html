@@ -514,6 +514,296 @@
             width: 100%; max-height: 220px; object-fit: contain;
             border-radius: 10px; background: #0f172a; margin-top: 8px;
         }
+
+        /* ========== HERO 2-COL + 3D KARNATAKA MAP ========== */
+        .farmer-hero {
+            display: grid;
+            grid-template-columns: 1fr 370px;
+            align-items: center;
+            gap: 24px;
+        }
+        @media (max-width: 1024px) {
+            .farmer-hero { grid-template-columns: 1fr; }
+        }
+        .hero-left {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 18px;
+        }
+        .hero-profile-row {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        .ka-map-card {
+            z-index: 2;
+            background: rgba(6, 42, 24, 0.72);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(251, 191, 36, 0.32);
+            border-radius: 16px;
+            padding: 12px 14px;
+            color: #ffffff;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+            width: 100%;
+        }
+        .ka-map-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+        .ka-map-title {
+            font-size: 0.76rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #fef08a;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .ka-map-controls {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .ka-select {
+            background: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            border-radius: 8px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 3px 6px;
+            max-width: 132px;
+            cursor: pointer;
+        }
+        .ka-select option { background: #0a3d24; color: #ffffff; }
+        .ka-3d-btn {
+            background: rgba(245, 158, 11, 0.2);
+            color: #fde68a;
+            border: 1px solid rgba(245, 158, 11, 0.45);
+            border-radius: 8px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 3px 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .ka-3d-btn:hover { background: #f59e0b; color: #062a18; }
+        .ka-map-stage {
+            position: relative;
+            height: 205px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            perspective: 650px;
+            overflow: hidden;
+        }
+        .ka-map-svg {
+            width: 100%;
+            height: 100%;
+            max-width: 240px;
+            transform: rotateX(22deg) rotateZ(-4deg);
+            transform-style: preserve-3d;
+            transition: transform 0.45s ease;
+            filter: drop-shadow(0 12px 14px rgba(0, 0, 0, 0.45));
+        }
+        .ka-map-stage.flat-mode .ka-map-svg {
+            transform: rotateX(0deg) rotateZ(0deg);
+        }
+        .ka-extrude-poly {
+            fill: #041d11;
+            stroke: #03150c;
+            stroke-width: 1;
+        }
+        .ka-extrude-poly.active { fill: #92400e; }
+        .ka-district-poly {
+            fill: #14532d;
+            stroke: rgba(167, 243, 208, 0.45);
+            stroke-width: 1.1;
+            cursor: pointer;
+            transition: fill 0.2s ease, transform 0.2s ease;
+        }
+        .ka-district-poly:hover {
+            fill: #059669;
+            stroke: #fde68a;
+            stroke-width: 1.6;
+        }
+        .ka-district-poly.active {
+            fill: #f59e0b;
+            stroke: #ffffff;
+            stroke-width: 2;
+        }
+        .ka-pin-pulse {
+            fill: rgba(251, 191, 36, 0.35);
+            animation: kaPinPulse 1.8s infinite ease-out;
+        }
+        .ka-pin-dot { fill: #ffffff; stroke: #b45309; stroke-width: 2; }
+        .ka-pin-pill { fill: rgba(6, 42, 24, 0.92); stroke: #fbbf24; stroke-width: 1.2; }
+        .ka-pin-text { fill: #fef08a; font-size: 9.5px; font-weight: 800; dominant-baseline: central; }
+        @keyframes kaPinPulse {
+            0% { r: 5; opacity: 0.9; }
+            100% { r: 16; opacity: 0; }
+        }
+        .ka-map-tooltip {
+            display: none;
+            position: absolute;
+            background: rgba(15, 23, 42, 0.94);
+            color: #ffffff;
+            border: 1px solid rgba(251, 191, 36, 0.5);
+            border-radius: 8px;
+            padding: 5px 8px;
+            font-size: 0.72rem;
+            pointer-events: none;
+            z-index: 10;
+            box-shadow: 0 6px 16px rgba(0,0,0,0.35);
+        }
+        .ka-map-details {
+            margin-top: 6px;
+            padding-top: 8px;
+            border-top: 1px solid rgba(255, 255, 255, 0.14);
+            font-size: 0.74rem;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 3px;
+        }
+        .ka-detail-row { display: flex; justify-content: space-between; gap: 8px; color: #cbd5e1; }
+        .ka-detail-row strong { color: #fde68a; font-weight: 700; text-align: right; }
+
+        /* ========== 12-MONTH FARMING HISTORY CARDS ========== */
+        .month-cards-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 14px;
+            margin: 14px 0 18px;
+        }
+        @media (max-width: 1024px) { .month-cards-grid { grid-template-columns: repeat(3, 1fr); } }
+        @media (max-width: 640px) { .month-cards-grid { grid-template-columns: repeat(2, 1fr); } }
+        .month-card {
+            background: #ffffff;
+            border: 1.5px solid var(--surface-border);
+            border-radius: 16px;
+            padding: 16px;
+            cursor: pointer;
+            transition: var(--transition);
+            box-shadow: var(--shadow-subtle);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 10px;
+            text-align: left;
+            position: relative;
+            overflow: hidden;
+        }
+        .month-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 4px;
+            background: #e2e8f0;
+            transition: background 0.25s;
+        }
+        .month-card.has-records::before { background: var(--emerald-gradient); }
+        .month-card.is-current-month { border-color: rgba(245, 158, 11, 0.55); }
+        .month-card:hover {
+            transform: translateY(-4px);
+            border-color: var(--emerald-500);
+            box-shadow: var(--shadow-premium);
+        }
+        .month-card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+        .month-card-name {
+            font-size: 1rem;
+            font-weight: 800;
+            color: var(--primary);
+        }
+        .month-card-short {
+            font-size: 0.68rem;
+            font-weight: 800;
+            letter-spacing: 0.06em;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+        .month-card-count {
+            font-size: 0.74rem;
+            font-weight: 800;
+            padding: 3px 9px;
+            border-radius: 20px;
+            background: #f1f5f9;
+            color: var(--dark-soft);
+        }
+        .month-card.has-records .month-card-count {
+            background: #dcfce7;
+            color: #065f46;
+        }
+        .month-card-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            min-height: 22px;
+        }
+        .month-mini-pill {
+            font-size: 0.68rem;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 8px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            color: #334155;
+        }
+        .month-card-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: var(--emerald-600);
+        }
+        .selected-month-banner {
+            display: none;
+            background: linear-gradient(135deg, #0a3d24, #14532d);
+            color: #ffffff;
+            border-radius: 14px;
+            padding: 14px 18px;
+            margin: 12px 0 16px;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            box-shadow: 0 8px 20px rgba(10, 61, 36, 0.16);
+        }
+        .selected-month-banner.visible { display: flex; }
+        .selected-month-info h3 { font-size: 1.08rem; font-weight: 800; color: #fef08a; }
+        .selected-month-info p { font-size: 0.8rem; color: #cbd5e1; margin-top: 2px; }
+        .selected-month-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .btn-month-nav {
+            background: rgba(255, 255, 255, 0.14);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 10px;
+            padding: 7px 12px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+        }
+        .btn-month-nav:hover { background: #ffffff; color: #062a18; }
+        .btn-month-back {
+            background: #f59e0b;
+            color: #062a18;
+            border: none;
+        }
+        .btn-month-back:hover { background: #fbbf24; color: #062a18; }
     </style>
 </head>
 <body>
@@ -579,27 +869,54 @@
 <!-- ========== MAIN DASHBOARD CONTENT ========== -->
 <main class="container">
 
-    <!-- Farmer Hero Profile -->
+    <!-- Farmer Hero Profile + Interactive 3D Karnataka District Map -->
     <div class="farmer-hero">
         <div class="hero-left">
-            <img src="{{ profile_image }}" alt="{{ username }}" class="farmer-avatar-lg" data-open-profile-modal style="cursor:pointer;" title="Click to change profile photo" onerror="this.onerror=null; this.src='/static/img/default-avatar.png';">
-            <div>
-                <h1 class="hero-title">Welcome back, <span class="gold">{{ username }}</span>! 👨‍🌾</h1>
-                <p class="hero-sub" data-i18n="cd.heroSub">Your All-in-One Farm Performance &amp; Activity Intelligence Center. Track every price check, crop consultation, leaf scan, and field sensor reading in one place.</p>
-                <div class="hero-badges">
-                    <span class="hero-chip"><i class="fa-solid fa-shield-halved" style="color:var(--gold);"></i> <span id="heroRoleBadge">Verified Farmer</span></span>
-                    <span class="hero-chip"><i class="fa-solid fa-calendar-check" style="color:#86efac;"></i> Active Days: <b id="heroActiveDays">--</b></span>
-                    <span class="hero-chip"><i class="fa-solid fa-list-check" style="color:#93c5fd;"></i> Total Actions: <b id="heroTotalActions">--</b></span>
+            <div class="hero-profile-row">
+                <img src="{{ profile_image }}" alt="{{ username }}" class="farmer-avatar-lg" data-open-profile-modal style="cursor:pointer;" title="Click to change profile photo" onerror="this.onerror=null; this.src='/static/img/default-avatar.png';">
+                <div>
+                    <h1 class="hero-title">Welcome back, <span class="gold">{{ username }}</span>! 👨‍🌾</h1>
+                    <p class="hero-sub" data-i18n="cd.heroSub">Your All-in-One Farm Performance &amp; Activity Intelligence Center. Track every price check, crop consultation, leaf scan, and field sensor reading in one place.</p>
+                    <div class="hero-badges">
+                        <span class="hero-chip"><i class="fa-solid fa-shield-halved" style="color:var(--gold);"></i> <span id="heroRoleBadge">Verified Farmer</span></span>
+                        <span class="hero-chip"><i class="fa-solid fa-location-dot" style="color:#fbbf24;"></i> <span id="kaHeroDistrictLabel">{{ user_district or 'Dakshina Kannada' }}</span></span>
+                        <span class="hero-chip"><i class="fa-solid fa-calendar-check" style="color:#86efac;"></i> Active Days: <b id="heroActiveDays">--</b></span>
+                        <span class="hero-chip"><i class="fa-solid fa-list-check" style="color:#93c5fd;"></i> Total Actions: <b id="heroTotalActions">--</b></span>
+                    </div>
+                </div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+                <span style="font-size:0.75rem; font-weight:700; text-transform:uppercase; color:#94a3b8; letter-spacing:0.06em;">Quick Module Jump</span>
+                <div class="quick-nav-pills">
+                    <a href="{{ url_for('dashboard') }}" class="quick-pill"><i class="fa-solid fa-chart-pie" style="color:#f59e0b;"></i> Price DSS</a>
+                    <a href="{{ url_for('crop_bp.crop_form') }}" class="quick-pill"><i class="fa-solid fa-seedling" style="color:#10b981;"></i> Crop Advisor</a>
+                    <a href="{{ url_for('disease_bp.disease_index') }}" class="quick-pill"><i class="fa-solid fa-leaf" style="color:#14b8a6;"></i> Leaf Scan</a>
+                    <a href="{{ url_for('telemetry_bp.telemetry_dashboard') }}" class="quick-pill"><i class="fa-solid fa-satellite-dish" style="color:#38bdf8;"></i> IoT Sensors</a>
                 </div>
             </div>
         </div>
-        <div class="hero-right">
-            <span style="font-size:0.75rem; font-weight:700; text-transform:uppercase; color:#94a3b8; letter-spacing:0.06em;">Quick Module Jump</span>
-            <div class="quick-nav-pills">
-                <a href="{{ url_for('dashboard') }}" class="quick-pill"><i class="fa-solid fa-chart-pie" style="color:#f59e0b;"></i> Price DSS</a>
-                <a href="{{ url_for('crop_bp.crop_form') }}" class="quick-pill"><i class="fa-solid fa-seedling" style="color:#10b981;"></i> Crop Advisor</a>
-                <a href="{{ url_for('disease_bp.disease_index') }}" class="quick-pill"><i class="fa-solid fa-leaf" style="color:#14b8a6;"></i> Leaf Scan</a>
-                <a href="{{ url_for('telemetry_bp.telemetry_dashboard') }}" class="quick-pill"><i class="fa-solid fa-satellite-dish" style="color:#38bdf8;"></i> IoT Sensors</a>
+
+        <div class="ka-map-card" id="karnatakaMapWidget">
+            <div class="ka-map-header">
+                <span class="ka-map-title"><i class="fa-solid fa-map-location-dot"></i> Karnataka District Map</span>
+                <div class="ka-map-controls">
+                    <select id="kaDistrictSelect" class="ka-select" aria-label="Select Karnataka District"></select>
+                    <button type="button" id="kaToggle3DBtn" class="ka-3d-btn" title="Toggle 3D Perspective"><i class="fa-solid fa-cube"></i> 3D</button>
+                </div>
+            </div>
+            <div class="ka-map-stage" id="kaMapStage">
+                <div class="ka-map-tooltip" id="kaMapTooltip"></div>
+                <svg id="kaDistrictSvg" class="ka-map-svg" viewBox="0 0 290 445" aria-label="Interactive 3D Map of Karnataka Districts">
+                    <g id="kaExtrudeLayer" transform="translate(4, 7)"></g>
+                    <g id="kaSurfaceLayer"></g>
+                    <g id="kaPinGroup"></g>
+                </svg>
+            </div>
+            <div class="ka-map-details">
+                <div class="ka-detail-row"><span>District:</span><strong id="kaSelectedName">{{ user_district or 'Dakshina Kannada' }}</strong></div>
+                <div class="ka-detail-row"><span>Region:</span><strong id="kaSelectedDivision">Coastal Karnataka</strong></div>
+                <div class="ka-detail-row"><span>Key Crops:</span><strong id="kaSelectedCrops">Arecanut, Coconut, Cashew</strong></div>
+                <div class="ka-detail-row"><span>Mandi Hub:</span><strong id="kaSelectedMandi">Mangalore / Puttur</strong></div>
             </div>
         </div>
     </div>
@@ -795,6 +1112,22 @@
             </div>
         </div>
 
+        <!-- 12 Interactive Monthly Cards Overview (January - December) -->
+        <div class="month-cards-grid" id="monthlyOverviewGrid"></div>
+
+        <!-- Focused Month Header (Shown when a month card is clicked) -->
+        <div class="selected-month-banner" id="selectedMonthBanner">
+            <div class="selected-month-info">
+                <h3 id="selectedMonthTitle">January Farming History</h3>
+                <p id="selectedMonthSub">Showing filtered activities for this month</p>
+            </div>
+            <div class="selected-month-actions">
+                <button type="button" class="btn-month-nav" onclick="switchMonth(-1)"><i class="fa-solid fa-chevron-left"></i> Prev</button>
+                <button type="button" class="btn-month-nav" onclick="switchMonth(1)">Next <i class="fa-solid fa-chevron-right"></i></button>
+                <button type="button" class="btn-month-nav btn-month-back" onclick="clearMonthSelection()"><i class="fa-solid fa-grip"></i> All 12 Months</button>
+            </div>
+        </div>
+
         <!-- History Feed Container (Grouped by Date) -->
         <div id="historyTimelineFeed">
             <div class="empty-history">
@@ -843,9 +1176,17 @@
 <script src="{{ url_for('static', filename='js/voice-assistant.js', v='20261028_1') }}"></script>
 <!-- Language Toggle Script -->
 <script src="{{ url_for('static', filename='js/lang-toggle.js') }}"></script>
+<!-- Interactive 3D Karnataka District Map -->
+<script src="{{ url_for('static', filename='js/karnataka-map.js') }}"></script>
 
 <!-- Client Dashboard Interactive Script -->
 <script>
+    const MONTH_NAMES = [
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December"
+    ];
+    const MONTH_SHORT = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+    let currentSelectedMonth = null; // null = 12-month card overview, 0..11 = focused month
     let currentSelectedDate = "all";
     let currentSelectedModule = "all";
     let currentSearchTerm = "";
@@ -859,6 +1200,9 @@
     let trendChartInstance = null;
 
     document.addEventListener("DOMContentLoaded", function () {
+        if (typeof window.initKarnatakaDistrictMap === "function") {
+            window.initKarnatakaDistrictMap({{ (user_district or 'Dakshina Kannada')|tojson }});
+        }
         loadStats();
         loadHistory();
     });
@@ -1092,6 +1436,90 @@
         bar.innerHTML = html;
     }
 
+    function getActivityMonthIndex(dateStr) {
+        if (!dateStr) return -1;
+        const parts = String(dateStr).trim().split("-");
+        if (parts.length >= 2) {
+            const m = parseInt(parts[1], 10);
+            if (!isNaN(m) && m >= 1 && m <= 12) return m - 1;
+        }
+        return -1;
+    }
+
+    function renderMonthlyOverviewCards(baseFiltered) {
+        const grid = document.getElementById("monthlyOverviewGrid");
+        if (!grid) return;
+
+        const nowMonth = new Date().getMonth();
+        const buckets = Array.from({ length: 12 }, () => ({
+            total: 0,
+            price: 0,
+            crop: 0,
+            leaf: 0,
+            telemetry: 0,
+            profile: 0
+        }));
+
+        (baseFiltered || []).forEach(item => {
+            const mIdx = getActivityMonthIndex(item.date);
+            if (mIdx >= 0 && mIdx < 12) {
+                buckets[mIdx].total += 1;
+                const cat = (item.category || "").toLowerCase();
+                if (buckets[mIdx][cat] !== undefined) {
+                    buckets[mIdx][cat] += 1;
+                }
+            }
+        });
+
+        grid.innerHTML = MONTH_NAMES.map((mName, idx) => {
+            const b = buckets[idx];
+            const hasRec = b.total > 0;
+            const isCurr = idx === nowMonth;
+            const pills = [];
+            if (b.price) pills.push(`<span class="month-mini-pill">Price: ${b.price}</span>`);
+            if (b.crop) pills.push(`<span class="month-mini-pill">Crop: ${b.crop}</span>`);
+            if (b.leaf) pills.push(`<span class="month-mini-pill">Leaf: ${b.leaf}</span>`);
+            if (b.telemetry) pills.push(`<span class="month-mini-pill">Sensor: ${b.telemetry}</span>`);
+            if (b.profile && pills.length < 3) pills.push(`<span class="month-mini-pill">Account: ${b.profile}</span>`);
+            if (!hasRec) pills.push(`<span class="month-mini-pill" style="color:#94a3b8;">No records yet</span>`);
+
+            return `
+                <button type="button" class="month-card ${hasRec ? 'has-records' : ''} ${isCurr ? 'is-current-month' : ''}" onclick="selectMonthCard(${idx})">
+                    <div class="month-card-top">
+                        <div>
+                            <div class="month-card-short">${MONTH_SHORT[idx]}${isCurr ? ' · Current' : ''}</div>
+                            <div class="month-card-name">${mName}</div>
+                        </div>
+                        <span class="month-card-count">${b.total} ${b.total === 1 ? 'record' : 'records'}</span>
+                    </div>
+                    <div class="month-card-pills">${pills.slice(0, 3).join("")}</div>
+                    <div class="month-card-footer">
+                        <span>${hasRec ? 'View month history' : 'Open month'}</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </div>
+                </button>`;
+        }).join("");
+    }
+
+    function selectMonthCard(monthIdx) {
+        currentSelectedMonth = monthIdx;
+        applyFiltersAndRender();
+    }
+
+    function switchMonth(delta) {
+        if (currentSelectedMonth === null) {
+            currentSelectedMonth = new Date().getMonth();
+        } else {
+            currentSelectedMonth = (currentSelectedMonth + delta + 12) % 12;
+        }
+        applyFiltersAndRender();
+    }
+
+    function clearMonthSelection() {
+        currentSelectedMonth = null;
+        applyFiltersAndRender();
+    }
+
     function applyFiltersAndRender() {
         // 1. Determine dates available for the active module
         const modKey = currentSelectedModule || "all";
@@ -1102,23 +1530,16 @@
 
         renderAvailableDatePills(moduleDates);
 
-        // 2. Perform in-memory filtering over allActivities
-        let filtered = (allActivities || []).slice();
+        // 2. Perform in-memory filtering over allActivities (module + search first for month cards)
+        let baseFiltered = (allActivities || []).slice();
 
-        // Filter by Module
         if (currentSelectedModule && currentSelectedModule !== "all") {
-            filtered = filtered.filter(item => (item.category || "").toLowerCase() === currentSelectedModule.toLowerCase());
+            baseFiltered = baseFiltered.filter(item => (item.category || "").toLowerCase() === currentSelectedModule.toLowerCase());
         }
 
-        // Filter by Date
-        if (currentSelectedDate && currentSelectedDate !== "all") {
-            filtered = filtered.filter(item => (item.date || "").trim() === currentSelectedDate.trim());
-        }
-
-        // Filter by Search Term
         if (currentSearchTerm) {
             const st = currentSearchTerm.toLowerCase();
-            filtered = filtered.filter(item => {
+            baseFiltered = baseFiltered.filter(item => {
                 const desc = (item.description || "").toLowerCase();
                 const det = (item.details || "").toLowerCase();
                 const page = (item.page || "").toLowerCase();
@@ -1127,6 +1548,48 @@
                 const mStr = item.meta ? JSON.stringify(item.meta).toLowerCase() : "";
                 return desc.includes(st) || det.includes(st) || page.includes(st) || badge.includes(st) || d.includes(st) || mStr.includes(st);
             });
+        }
+
+        renderMonthlyOverviewCards(baseFiltered);
+
+        const gridEl = document.getElementById("monthlyOverviewGrid");
+        const bannerEl = document.getElementById("selectedMonthBanner");
+        const feedEl = document.getElementById("historyTimelineFeed");
+        const hasSpecificDate = currentSelectedDate && currentSelectedDate !== "all";
+        const hasSearch = Boolean(currentSearchTerm);
+
+        // If no month selected and no explicit date/search filter, keep the clean 12-month cards overview
+        if (currentSelectedMonth === null && !hasSpecificDate && !hasSearch) {
+            if (gridEl) gridEl.style.display = "grid";
+            if (bannerEl) bannerEl.classList.remove("visible");
+            if (feedEl) feedEl.style.display = "none";
+            updateFilterSummary(baseFiltered.length);
+            return;
+        }
+
+        let filtered = baseFiltered.slice();
+
+        // Filter by selected Month
+        if (currentSelectedMonth !== null) {
+            filtered = filtered.filter(item => getActivityMonthIndex(item.date) === currentSelectedMonth);
+            if (gridEl) gridEl.style.display = "none";
+            if (bannerEl) {
+                bannerEl.classList.add("visible");
+                const titleEl = document.getElementById("selectedMonthTitle");
+                const subEl = document.getElementById("selectedMonthSub");
+                if (titleEl) titleEl.textContent = `${MONTH_NAMES[currentSelectedMonth]} Farming History`;
+                if (subEl) subEl.textContent = `${filtered.length} ${filtered.length === 1 ? 'record' : 'records'} found in ${MONTH_NAMES[currentSelectedMonth]}`;
+            }
+        } else {
+            if (gridEl) gridEl.style.display = "grid";
+            if (bannerEl) bannerEl.classList.remove("visible");
+        }
+
+        if (feedEl) feedEl.style.display = "block";
+
+        // Filter by exact Date if chosen
+        if (hasSpecificDate) {
+            filtered = filtered.filter(item => (item.date || "").trim() === currentSelectedDate.trim());
         }
 
         // 3. Group chronologically by date
@@ -1163,6 +1626,9 @@
                 profile: "Account"
             };
             parts.push(`Module: <b>${labels[currentSelectedModule] || currentSelectedModule}</b>`);
+        }
+        if (currentSelectedMonth !== null) {
+            parts.push(`Month: <b>${MONTH_NAMES[currentSelectedMonth]}</b>`);
         }
         if (currentSelectedDate !== "all") {
             parts.push(`Date: <b>${currentSelectedDate}</b>`);
@@ -1344,6 +1810,7 @@
     }
 
     function resetAllFilters() {
+        currentSelectedMonth = null;
         currentSelectedDate = "all";
         currentSelectedModule = "all";
         currentSearchTerm = "";

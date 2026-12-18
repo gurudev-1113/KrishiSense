@@ -559,6 +559,8 @@ def call_external_llm(user_message, current_page, lang="en"):
 # ------------------------------------------------------------------
 @assistant_bp.route("/api/assistant/chat", methods=["POST"])
 def api_chat():
+    if "user_id" not in session:
+        return jsonify({"success": False, "error": "Authentication required"}), 401
     data = request.get_json(silent=True) or {}
     message = (data.get("message") or "").strip()
     current_page = data.get("current_page", "/dashboard")
@@ -634,6 +636,8 @@ def api_chat():
 
 @assistant_bp.route("/api/assistant/activity", methods=["POST"])
 def api_log_activity():
+    if "user_id" not in session:
+        return jsonify({"success": False, "error": "Authentication required"}), 401
     data = request.get_json(silent=True) or {}
     username = session.get("username", "guest")
     action_type = data.get("action_type", "user_action")
@@ -648,6 +652,8 @@ def api_log_activity():
 
 @assistant_bp.route("/api/assistant/activities", methods=["GET"])
 def api_get_activities():
+    if "user_id" not in session:
+        return jsonify({"success": False, "error": "Authentication required"}), 401
     username = session.get("username", "guest")
     user_avatar = session.get("profile_image") or get_user_avatar(username)
     items = get_activities(username, limit=30)

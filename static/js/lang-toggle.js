@@ -291,6 +291,15 @@
             .lang-toggle .lang-btn { border:none; background:transparent; color:#f0e6d2; font-weight:700;
                 font-size:0.72rem; padding:5px 11px; border-radius:24px; cursor:pointer; transition:all .15s; }
             .lang-toggle .lang-btn.active { background:#b9822a; color:#fff; }
+            .login-card .lang-toggle, .register-card .lang-toggle {
+                background:rgba(10,61,36,0.08); border:1px solid rgba(10,61,36,0.18);
+            }
+            .login-card .lang-toggle .lang-btn, .register-card .lang-toggle .lang-btn {
+                color:#0a3d24;
+            }
+            .login-card .lang-toggle .lang-btn.active, .register-card .lang-toggle .lang-btn.active {
+                background:#0a3d24; color:#fff;
+            }
         `;
         document.head.appendChild(style);
     }
