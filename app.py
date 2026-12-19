@@ -1209,14 +1209,14 @@ def get_stats():
     conn = get_db()
     try:
         row = conn.execute(
-            "SELECT COUNT(*), COUNT(DISTINCT Commodity), COUNT(DISTINCT Market), MIN(Date), MAX(Date) FROM prices"
+            "SELECT COUNT(*) AS total_records, COUNT(DISTINCT Commodity) AS commodities, COUNT(DISTINCT Market) AS markets, MIN(Date) AS start_date, MAX(Date) AS end_date FROM prices"
         ).fetchone()
         data = {
-            "total_records": int(row[0] or 0),
-            "commodities": int(row[1] or 0),
-            "markets": int(row[2] or 0),
-            "start_date": row[3] if row[3] else "2019",
-            "end_date": row[4] if row[4] else "2024",
+            "total_records": int(row["total_records"] or 0),
+            "commodities": int(row["commodities"] or 0),
+            "markets": int(row["markets"] or 0),
+            "start_date": row["start_date"] if row["start_date"] else "2019",
+            "end_date": row["end_date"] if row["end_date"] else "2024",
             "models_loaded": LR is not None
         }
         _STATS_CACHE["data"] = data
