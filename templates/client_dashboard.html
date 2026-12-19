@@ -692,6 +692,40 @@
         .ka-detail-row { display: flex; justify-content: space-between; gap: 8px; color: #cbd5e1; }
         .ka-detail-row strong { color: #fde68a; font-weight: 700; text-align: right; }
 
+        /* ========== MOBILE RESPONSIVENESS (<= 768px & <= 480px) ========== */
+        html, body { overflow-x: clip; max-width: 100vw; }
+        @media (max-width: 768px) {
+            .topbar-inner { padding: 0 12px; gap: 8px; }
+            .topbar-left .logo-sub { display: none; }
+            .topbar-left .logo-text { font-size: 1.15rem; }
+            .topbar-left .brand-logo-img { width: 34px; height: 34px; }
+            .topbar-right { width: 100%; justify-content: flex-start; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 4px; -webkit-overflow-scrolling: touch; gap: 6px; }
+            .topbar-right .btn-nav, .topbar-right .btn-logout, .topbar-right .user-profile-badge { flex-shrink: 0; white-space: nowrap; font-size: 0.76rem; padding: 5px 10px; }
+            .container { padding: 14px 12px !important; }
+            .farmer-hero { padding: 18px 14px; gap: 16px; border-radius: 16px; }
+            .hero-profile-row { gap: 12px; }
+            .farmer-avatar-lg { width: 64px; height: 64px; }
+            .hero-title { font-size: 1.35rem; }
+            .hero-sub { font-size: 0.84rem; }
+            .quick-pill { padding: 6px 10px; font-size: 0.74rem; }
+            .ka-map-card { padding: 10px 12px; }
+            .ka-relief-frame { height: 195px; max-width: 100%; }
+            .smart-score-card, .chart-box, .history-section { padding: 18px 14px; border-radius: 16px; }
+            .history-title-group h2 { font-size: 1.2rem; }
+            .filter-toolbar { padding: 10px 12px; }
+            .filter-right { width: 100%; }
+            .date-picker-wrap, .search-box { width: 100%; }
+            .search-box input { width: 100%; min-width: 0; }
+            .history-card { flex-direction: column; align-items: flex-start; gap: 10px; }
+            .history-card-right { width: 100%; justify-content: space-between; }
+            .selected-month-banner { padding: 12px 14px; }
+            .selected-month-actions { width: 100%; justify-content: space-between; }
+        }
+        @media (max-width: 380px) {
+            .month-cards-grid { grid-template-columns: 1fr; }
+            .month-card { padding: 12px; }
+        }
+
         /* ========== 12-MONTH FARMING HISTORY CARDS ========== */
         .month-cards-grid {
             display: grid;

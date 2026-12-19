@@ -158,6 +158,30 @@ body::before {
     margin-top: 22px !important;
     border-radius: 16px !important;
   }
+  .hero-actions {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+  }
+  .stats-strip {
+    padding: 0 16px !important;
+    margin-bottom: 40px !important;
+    gap: 12px !important;
+  }
+  .section {
+    padding: 16px 16px 52px !important;
+  }
+  .section-head h2 { font-size: 1.6rem !important; }
+  .hw-section { padding: 48px 16px !important; }
+  .hw-inner { gap: 28px !important; }
+  .hw-inner h2 { font-size: 1.5rem !important; }
+}
+@media (max-width: 420px) {
+  .navbar .brand-logo-img { width: 24px; height: 24px; }
+  .navbar .brand-text { font-size: 0.9rem; }
+  .navbar .cta { padding: 4px 9px; font-size: 0.7rem; }
+  .hw-metrics { grid-template-columns: 1fr !important; }
+}
 }
 
 @media (max-width: 365px) {
