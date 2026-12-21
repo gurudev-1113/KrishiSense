@@ -1214,6 +1214,7 @@
             <table style="width:100%; border-collapse:collapse;">
                 <thead>
                     <tr style="background:#f8fafc; border-bottom:2px solid #e2e8f0;">
+                        <th style="padding:16px 14px; text-align:left; font-weight:700; color:#64748b; font-size:0.8rem; text-transform:uppercase; letter-spacing:0.04em;">QR Code</th>
                         <th style="padding:16px 14px; text-align:left; font-weight:700; color:#64748b; font-size:0.8rem; text-transform:uppercase; letter-spacing:0.04em;">Username</th>
                         <th style="padding:16px 14px; text-align:left; font-weight:700; color:#64748b; font-size:0.8rem; text-transform:uppercase; letter-spacing:0.04em;">Email</th>
                         <th style="padding:16px 14px; text-align:left; font-weight:700; color:#64748b; font-size:0.8rem; text-transform:uppercase; letter-spacing:0.04em;">Registered Date</th>
@@ -1222,7 +1223,7 @@
                 </thead>
                 <tbody id="usersTableBody">
                     <tr>
-                        <td colspan="4" style="padding:32px 14px; text-align:center; color:#999; font-size:0.95rem;">
+                        <td colspan="5" style="padding:32px 14px; text-align:center; color:#999; font-size:0.95rem;">
                             <i class="fas fa-spinner fa-spin" style="margin-right:8px;"></i>Loading users...
                         </td>
                     </tr>
@@ -1904,7 +1905,25 @@
                 userCount.textContent = data.users.length;
                 usersTable.innerHTML = data.users.map((user, idx) => `
                     <tr style="border-bottom:1px solid #e2e8f0; transition:background-color 0.2s ease;">
-                        <td style="padding:14px; font-weight:600; color:#0a3d24;">${user.username}</td>
+                        <td style="padding:12px 14px;">
+                            ${user.qr_image_url ? `
+                                <div style="display:flex; align-items:center; gap:10px;">
+                                    <a href="${user.qr_verification_url || '#'}" target="_blank" title="Verify QR for ${user.username}">
+                                        <img src="${user.qr_image_url}" alt="QR ${user.username}" style="width:46px; height:46px; border-radius:6px; border:1px solid #cbd5e1; background:#fff; display:block;">
+                                    </a>
+                                    <div style="display:flex; flex-direction:column; gap:4px;">
+                                        <span style="font-size:0.7rem; font-weight:800; padding:2px 7px; border-radius:12px; width:fit-content; background:${user.qr_status === 'active' ? '#dcfce7' : '#fee2e2'}; color:${user.qr_status === 'active' ? '#166534' : '#991b1b'}; text-transform:uppercase;">${user.qr_status || 'active'}</span>
+                                        <div style="display:flex; gap:6px; font-size:0.72rem;">
+                                            <a href="/api/qr/download?user_id=${user.id}" style="color:#0a3d24; font-weight:700; text-decoration:none;"><i class="fas fa-download"></i> PNG</a>
+                                            <button type="button" onclick="adminQrAction(${user.id}, '${user.qr_status === 'active' ? 'revoke' : 'regenerate'}')" style="background:none; border:none; padding:0; cursor:pointer; color:${user.qr_status === 'active' ? '#dc2626' : '#059669'}; font-weight:700; font-size:0.72rem;">
+                                                ${user.qr_status === 'active' ? 'Revoke' : 'Re-issue'}
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            ` : '<span style="color:#94a3b8; font-size:0.8rem;">-</span>'}
+                        </td>
+                        <td style="padding:14px; font-weight:600; color:#0a3d24;">${user.username} <span style="font-size:0.75rem; color:#94a3b8;">(#${user.id})</span></td>
                         <td style="padding:14px; color:#64748b; font-size:0.95rem;">${user.email || '<span style="color:#cbd5e1;">-</span>'}</td>
                         <td style="padding:14px; color:#64748b; font-size:0.95rem;">${new Date(user.created_at).toLocaleDateString()}</td>
                         <td style="padding:14px; color:#64748b; font-size:0.95rem;">
@@ -1924,11 +1943,28 @@
                 });
             } else {
                 userCount.textContent = '0';
-                usersTable.innerHTML = '<tr><td colspan="4" style="padding:32px 14px; text-align:center; color:#999; font-size:0.95rem;">No users registered yet</td></tr>';
+                usersTable.innerHTML = '<tr><td colspan="5" style="padding:32px 14px; text-align:center; color:#999; font-size:0.95rem;">No users registered yet</td></tr>';
             }
         } catch(e) {
             console.error('Error loading users:', e);
-            document.getElementById('usersTableBody').innerHTML = '<tr><td colspan="4" style="padding:32px 14px; text-align:center; color:#dc2626; font-size:0.95rem;">Error loading users</td></tr>';
+            document.getElementById('usersTableBody').innerHTML = '<tr><td colspan="5" style="padding:32px 14px; text-align:center; color:#dc2626; font-size:0.95rem;">Error loading users</td></tr>';
+        }
+    }
+
+    async function adminQrAction(userId, action) {
+        try {
+            const endpoint = action === 'revoke' ? '/api/qr/revoke' : '/api/qr/regenerate';
+            const res = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user_id: userId })
+            });
+            const data = await res.json();
+            if (data.success) {
+                loadRegisteredUsers();
+            }
+        } catch (e) {
+            console.error('Admin QR action failed:', e);
         }
     }
 </script>

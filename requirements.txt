@@ -12,6 +12,7 @@ onnxruntime>=1.19.0
 onnxmltools>=1.13.0
 skl2onnx>=1.16.0
 Pillow>=10.3.0
+qrcode>=7.4.2
 Werkzeug>=3.0.3
 requests>=2.32.0
 pyserial>=3.5

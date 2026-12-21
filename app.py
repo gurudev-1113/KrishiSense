@@ -77,6 +77,7 @@ from blueprints.crop_module import crop_bp
 from blueprints.disease_module import disease_bp
 from blueprints.telemetry_module import telemetry_bp, init_telemetry_db, start_simulator_if_enabled
 from blueprints.assistant_module import assistant_bp, init_activity_table
+from blueprints.qr_module import qr_bp, init_qr_db, ensure_user_qr_code
 from admin_dashboard import admin_dashboard_bp
 from client_dashboard import client_dashboard_bp
 
@@ -103,11 +104,13 @@ app.register_blueprint(crop_bp)
 app.register_blueprint(disease_bp)
 app.register_blueprint(telemetry_bp)
 app.register_blueprint(assistant_bp)
+app.register_blueprint(qr_bp)
 app.register_blueprint(admin_dashboard_bp)
 app.register_blueprint(client_dashboard_bp)
 
 init_telemetry_db()
 init_activity_table()
+init_qr_db()
 
 # ============================================================
 # JSON SERIALIZATION HELPER
@@ -259,7 +262,19 @@ def create_user(username, password, email=None, profile_image=None):
             (username, hashed, email, profile_image)
         )
         conn.commit()
+        new_uid = None
+        try:
+            row = cursor.execute("SELECT id FROM users WHERE username = ?", (username,)).fetchone()
+            if row:
+                new_uid = row["id"] if hasattr(row, "keys") else row[0]
+        except Exception:
+            pass
         conn.close()
+        if new_uid is not None:
+            try:
+                ensure_user_qr_code(new_uid)
+            except Exception as qr_err:
+                print(f"[QR] Non-fatal QR generation error for user {new_uid}: {qr_err}")
         return True
     except IntegrityError:
         conn.close()
@@ -2428,7 +2443,23 @@ if __name__ == "__main__":
     except Exception:
         lan_ip = "127.0.0.1"
 
-    print(f"📱 Mobile / LAN Access on http://{lan_ip}:5000")
+    port = int(os.environ.get('PORT', 5000))
+    mobile_url = f"http://{lan_ip}:{port}/"
+    print(f"📱 Mobile / LAN Access on {mobile_url}")
+    try:
+        import qrcode
+        qr = qrcode.QRCode(border=2, box_size=10)
+        qr.add_data(mobile_url)
+        qr.make(fit=True)
+        print("📷 Scan this QR code with Google Lens / Mobile Camera (same Wi-Fi):")
+        qr.print_ascii(invert=True)
+        qr_dir = os.path.join(app.root_path, "static", "qr_codes")
+        os.makedirs(qr_dir, exist_ok=True)
+        qr.make_image(fill_color="#0a3d24", back_color="#ffffff").save(
+            os.path.join(qr_dir, "mobile_access_qr.png")
+        )
+    except Exception as qr_ex:
+        print(f"⚠️ Could not print terminal QR code: {qr_ex}")
     print("📝 Press Ctrl+C to stop the server")
     print("="*60 + "\n")
     

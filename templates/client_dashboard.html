@@ -1104,6 +1104,54 @@
         </div>
     </div>
 
+    <!-- ========== INDIVIDUAL FARMER QR CODE SECTION ========== -->
+    <section class="history-section" id="userQrSection" style="margin-bottom:28px;">
+        <div class="history-topbar" style="margin-bottom:16px;">
+            <div class="history-title-group">
+                <h2><i class="fa-solid fa-qrcode" style="color:var(--emerald-600);"></i> My Farmer Verification QR Code</h2>
+                <p>Your unique cryptographic identity QR code for instant farmer verification and scanning.</p>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+                <span id="userQrLoading" style="display:none; font-size:0.8rem; color:var(--text-muted); align-items:center; gap:6px;"><i class="fa-solid fa-spinner fa-spin"></i> Loading...</span>
+                <span id="userQrStatus" style="padding:4px 12px; border-radius:20px; font-size:0.75rem; font-weight:800; background:#dcfce7; color:#166534;">ACTIVE</span>
+            </div>
+        </div>
+
+        <div id="userQrMsg" style="display:none; margin-bottom:14px; padding:10px 14px; border-radius:10px; font-size:0.84rem; font-weight:700;"></div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:24px; align-items:center;">
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:16px; padding:14px; text-align:center; flex-shrink:0;">
+                <img id="userQrImg" src="" alt="Farmer Verification QR Code" style="width:168px; height:168px; display:block; border-radius:10px; background:#ffffff;">
+            </div>
+
+            <div style="flex:1; min-width:240px;">
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin-bottom:16px;">
+                    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:10px 12px;">
+                        <div style="font-size:0.7rem; font-weight:800; color:var(--text-muted); text-transform:uppercase;">Farmer ID</div>
+                        <div id="userQrId" style="font-size:1rem; font-weight:800; color:var(--primary); margin-top:2px;">#{{ user_info.id if user_info and user_info.id else '--' }}</div>
+                    </div>
+                    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:10px 12px;">
+                        <div style="font-size:0.7rem; font-weight:800; color:var(--text-muted); text-transform:uppercase;">Generated On</div>
+                        <div id="userQrDate" style="font-size:0.85rem; font-weight:700; color:var(--dark); margin-top:2px;">--</div>
+                    </div>
+                </div>
+
+                <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+                    <a href="/api/qr/download" class="btn-modal-action btn-launch" style="text-decoration:none;"><i class="fa-solid fa-download"></i> Download PNG</a>
+                    <a id="userQrVerifyLink" href="#" target="_blank" class="filter-chip-btn" style="text-decoration:none;"><i class="fa-solid fa-shield-check" style="color:#10b981;"></i> Open Verify Page</a>
+                    <button type="button" id="btnQrRegenerate" class="filter-chip-btn"><i class="fa-solid fa-rotate"></i> Regenerate</button>
+                    <button type="button" id="btnQrRevoke" class="btn-modal-action btn-delete-entry"><i class="fa-solid fa-ban"></i> Revoke</button>
+                </div>
+
+                <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                    <input type="text" id="userQrVerifyInput" placeholder="Paste QR URL or token to test verification..." style="flex:1; min-width:200px; padding:7px 12px; border:1px solid #cbd5e1; border-radius:10px; font-size:0.82rem;">
+                    <button type="button" id="btnQrVerifyCheck" class="filter-chip-btn"><i class="fa-solid fa-magnifying-glass"></i> Verify QR</button>
+                </div>
+                <div id="userQrVerifyResult" style="font-size:0.8rem; font-weight:700; margin-top:6px;"></div>
+            </div>
+        </div>
+    </section>
+
     <!-- ========== DATE-BASED HISTORY EXPLORER ========== -->
     <section class="history-section" id="historySection">
         <div class="history-topbar">
@@ -1237,6 +1285,8 @@
 <script src="{{ url_for('static', filename='js/lang-toggle.js') }}"></script>
 <!-- Interactive 3D Karnataka District Map -->
 <script src="{{ url_for('static', filename='js/karnataka-map.js') }}"></script>
+<!-- User QR Code Controller -->
+<script src="{{ url_for('static', filename='js/user-qr.js') }}"></script>
 
 <!-- Client Dashboard Interactive Script -->
 <script>

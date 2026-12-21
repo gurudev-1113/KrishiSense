@@ -237,12 +237,27 @@ def get_all_users():
     cursor = conn.cursor()
 
     try:
+        from blueprints.qr_module import ensure_user_qr_code
         cursor.execute("""
             SELECT id, username, email, created_at, last_login
             FROM users
             ORDER BY created_at DESC
         """)
-        users = [dict(row) for row in cursor.fetchall()]
+        users = []
+        for row in cursor.fetchall():
+            u = dict(row)
+            try:
+                qr_rec = ensure_user_qr_code(u["id"])
+                u["qr_status"] = qr_rec.get("qr_status", "active")
+                u["qr_image_url"] = qr_rec.get("qr_image_url", "")
+                u["qr_created_at"] = qr_rec.get("created_at", "")
+                u["qr_verification_url"] = qr_rec.get("verification_url", "")
+            except Exception:
+                u["qr_status"] = "unavailable"
+                u["qr_image_url"] = ""
+                u["qr_created_at"] = ""
+                u["qr_verification_url"] = ""
+            users.append(u)
         return jsonify({'users': users, 'total': len(users)})
     finally:
         conn.close()
