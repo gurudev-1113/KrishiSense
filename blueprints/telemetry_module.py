@@ -22,6 +22,9 @@ from flask import Blueprint, request, jsonify, session, render_template, redirec
 
 telemetry_bp = Blueprint("telemetry_bp", __name__)
 
+_LATEST_CACHE = {"row": None, "last_seen": None, "fetched_at": 0.0}
+_CACHE_LOCK = threading.Lock()
+
 TELEMETRY_DB = "telemetry.db"
 DEVICE_TOKEN = os.environ.get("KRISHISENSE_DEVICE_TOKEN", "demo-node-token")
 # Default is now OFF: no fake numbers are shown unless you explicitly ask
@@ -290,6 +293,10 @@ def record_reading(payload):
         pass
 
     if not quarantined:
+        with _CACHE_LOCK:
+            _LATEST_CACHE["row"] = dict(reading)
+            _LATEST_CACHE["last_seen"] = reading["ts"]
+            _LATEST_CACHE["fetched_at"] = time.time()
         evaluate_rules(reading)
 
     return {"status": "ok", "quarantined": quarantined, "ts": ts}
@@ -311,27 +318,6 @@ def api_telemetry():
 def api_latest():
     if "user_id" not in session:
         return jsonify({"error": "Unauthorized"}), 401
-    conn = get_db()
-    try:
-        row = conn.execute(
-            "SELECT * FROM readings WHERE COALESCE(quarantined, 0) = 0 ORDER BY id DESC LIMIT 1"
-        ).fetchone()
-        device = conn.execute("SELECT last_seen FROM devices WHERE name='pot-node-1'").fetchone()
-    finally:
-        conn.close()
-    if not row:
-        return jsonify({"status": "no data yet"}), 200
-
-    online = False
-    seconds_ago = None
-    if device and device["last_seen"]:
-        try:
-            diff = (datetime.utcnow() - datetime.fromisoformat(device["last_seen"])).total_seconds()
-            seconds_ago = round(diff, 1)
-            # Active if a reading arrived within the last 35 seconds (Arduino sends ~every 20s)
-            online = diff <= 35.0
-        except Exception:
-            online = False
 
     serial_status = None
     try:
@@ -340,8 +326,50 @@ def api_latest():
     except Exception:
         pass
 
+    now_mono = time.time()
+    row_dict = None
+    last_seen_ts = None
+    with _CACHE_LOCK:
+        if _LATEST_CACHE["row"] is not None and (now_mono - _LATEST_CACHE["fetched_at"]) < 5.0:
+            row_dict = dict(_LATEST_CACHE["row"])
+            last_seen_ts = _LATEST_CACHE["last_seen"]
+
+    if row_dict is None:
+        conn = get_db()
+        try:
+            row = conn.execute(
+                "SELECT * FROM readings WHERE COALESCE(quarantined, 0) = 0 ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+            device = conn.execute("SELECT last_seen FROM devices WHERE name='pot-node-1'").fetchone()
+            if row:
+                row_dict = dict(row)
+                last_seen_ts = (device["last_seen"] if device and device["last_seen"] else row_dict.get("ts"))
+                with _CACHE_LOCK:
+                    _LATEST_CACHE["row"] = dict(row_dict)
+                    _LATEST_CACHE["last_seen"] = last_seen_ts
+                    _LATEST_CACHE["fetched_at"] = now_mono
+        finally:
+            conn.close()
+
+    if not row_dict:
+        return jsonify({"status": "no data yet", "serial_status": serial_status}), 200
+
+    online = False
+    seconds_ago = None
+    if last_seen_ts:
+        try:
+            diff = (datetime.utcnow() - datetime.fromisoformat(str(last_seen_ts))).total_seconds()
+            seconds_ago = round(max(0.0, diff), 1)
+            # Active if a reading arrived within 75s (handles 20-45s Arduino cycle + DB latency)
+            online = diff <= 75.0
+        except Exception:
+            online = False
+
+    if not online and serial_status and serial_status.get("connected") and seconds_ago is not None and seconds_ago <= 120.0:
+        online = True
+
     return jsonify({
-        **dict(row),
+        **row_dict,
         "node_online": online,
         "seconds_since_last_seen": seconds_ago,
         "serial_status": serial_status,

@@ -1064,6 +1064,7 @@ async function refreshLatest() {
     try {
         triggerSyncBar();
         const res = await fetch("{{ url_for('telemetry_bp.api_latest') }}");
+        if (!res.ok) return;
         const data = await res.json();
         
         const pill = document.getElementById('statusPill');
