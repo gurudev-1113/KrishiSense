@@ -2444,8 +2444,9 @@ if __name__ == "__main__":
         lan_ip = "127.0.0.1"
 
     port = int(os.environ.get('PORT', 5000))
-    mobile_url = f"http://{lan_ip}:{port}/"
-    print(f"📱 Mobile / LAN Access on {mobile_url}")
+    base_env = (os.environ.get("KRISHISENSE_BASE_URL") or "").strip().rstrip("/")
+    mobile_url = f"{base_env}/" if base_env else f"http://{lan_ip}:{port}/"
+    print(f"📱 Mobile / Public Access on {mobile_url}")
     try:
         import qrcode
         qr = qrcode.QRCode(border=2, box_size=10)
