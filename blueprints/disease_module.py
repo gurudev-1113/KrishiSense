@@ -427,7 +427,7 @@ Respond strictly in valid JSON matching this schema:
         for model_name in candidate_models:
             try:
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={gemini_key}"
-                r = requests.post(url, json=payload, timeout=(4, 8))
+                r = requests.post(url, json=payload, timeout=(5, 14))
                 if r.status_code == 200:
                     raw_text = r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
                     if raw_text.startswith("```"):
@@ -583,9 +583,20 @@ def disease_predict():
     image_url = "/" + save_path.replace(os.sep, "/")
 
     # =========================================================================
-    # STAGE 1: High-Precision Multimodal AI Analysis (Universal: ANY Crop Leaf)
+    # PARALLEL EXECUTION: Run Gemini Vision + Local CNN/Colorimetry Simultaneously
     # =========================================================================
-    gemini_result = diagnose_with_gemini(save_path)
+    from concurrent.futures import ThreadPoolExecutor
+    def _run_local_stage():
+        suit = verify_leaf_and_crop_suitability(save_path)
+        pred = predict_image(save_path) if suit[0] else (None, 0.0, 0.0)
+        return suit, pred
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        gem_future = pool.submit(diagnose_with_gemini, save_path)
+        loc_future = pool.submit(_run_local_stage)
+        gemini_result = gem_future.result()
+        local_suit, local_pred = loc_future.result()
+
     if gemini_result and isinstance(gemini_result, dict):
         if not gemini_result.get("is_leaf", True):
             return jsonify({
@@ -754,7 +765,7 @@ def disease_predict():
     # =========================================================================
     # STAGE 2: Local CNN & Universal Offline Vision Safeguard Pipeline
     # =========================================================================
-    is_suitable, reason, plant_ratio = verify_leaf_and_crop_suitability(save_path)
+    is_suitable, reason, plant_ratio = local_suit
     if not is_suitable:
         return jsonify({
             "success": False,
@@ -763,7 +774,7 @@ def disease_predict():
             "green_ratio": f"{plant_ratio * 100:.1f}%",
         })
 
-    predicted_class, confidence, margin = predict_image(save_path)
+    predicted_class, confidence, margin = local_pred
 
     # Require high confidence + clear margin before claiming one of the 7 trained Apple/Potato/Tomato classes
     if confidence >= 0.85 and margin >= 0.25 and predicted_class in REMEDIES:
