@@ -427,7 +427,7 @@ Respond strictly in valid JSON matching this schema:
         for model_name in candidate_models:
             try:
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={gemini_key}"
-                r = requests.post(url, json=payload, timeout=20)
+                r = requests.post(url, json=payload, timeout=(4, 8))
                 if r.status_code == 200:
                     raw_text = r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
                     if raw_text.startswith("```"):
@@ -440,6 +440,9 @@ Respond strictly in valid JSON matching this schema:
                 elif r.status_code in (400, 404, 429, 503):
                     print(f"[Gemini Vision] {model_name} HTTP {r.status_code}, trying fallback...")
                     continue
+            except requests.exceptions.RequestException as net_ex:
+                print(f"[Gemini Vision] Network/timeout on {model_name}: {net_ex}; falling back to offline CNN.")
+                break
             except Exception as ex:
                 print(f"[Gemini Vision] {model_name} error: {ex}")
                 continue

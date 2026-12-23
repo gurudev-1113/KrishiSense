@@ -1399,11 +1399,15 @@ def csrf_and_cookie_guard():
             return
         if request.path == "/api/telemetry":
             return
-        # Enforce CSRF token on browser form submissions; require same-origin for JSON APIs
+        # Enforce CSRF token on login/register forms; for AJAX/other POSTs allow valid token or verified same-origin
         if not request.path.startswith("/api/"):
             token = request.form.get("_csrf_token") or request.headers.get("X-CSRFToken")
-            if not token or not secrets.compare_digest(str(token), str(session.get("_csrf_token", ""))):
-                abort(403)
+            if token and secrets.compare_digest(str(token), str(session.get("_csrf_token", ""))):
+                return
+            origin = request.headers.get("Origin") or request.headers.get("Referer") or ""
+            if request.path not in ("/login", "/register") and origin and request.host in origin:
+                return
+            abort(403)
         else:
             origin = request.headers.get("Origin") or request.headers.get("Referer")
             if origin and request.host not in origin:
