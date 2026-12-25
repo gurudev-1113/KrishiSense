@@ -82,8 +82,8 @@
 
         <section class="kpi-grid">
             <div class="kpi-card">
-                <div class="kpi-label">Registered Warehouses</div>
-                <div class="kpi-val">{{ warehouses|length }}</div>
+                <div class="kpi-label">Available Warehouses</div>
+                <div class="kpi-val">{{ directory_warehouses|length }}</div>
             </div>
             <div class="kpi-card">
                 <div class="kpi-label">Active Storage Lots</div>
@@ -96,7 +96,8 @@
         </section>
 
         <section class="panel">
-            <h2><i class="fa-solid fa-warehouse" style="color:var(--emerald);"></i> My Warehouses</h2>
+            <h2><i class="fa-solid fa-warehouse" style="color:var(--emerald);"></i> Available Warehouses &amp; Live Capacity</h2>
+            {% if is_admin %}
             <form class="form-row" id="warehouseForm">
                 <input type="text" id="whName" placeholder="Warehouse name (e.g. Puttur Spice Store)" required>
                 <input type="text" id="whDistrict" placeholder="District" value="Dakshina Kannada" required>
@@ -109,18 +110,24 @@
                 <button type="submit" class="btn-primary"><i class="fa-solid fa-plus"></i> Add Warehouse</button>
             </form>
             <div id="whMsg" style="font-size:0.82rem; font-weight:700; margin-bottom:8px;"></div>
-            {% if warehouses %}
+            {% else %}
+            <p class="empty-note" style="padding:4px 0 10px;">Warehouses and storage capacities are managed by Admin. Changes made by Admin reflect here immediately.</p>
+            {% endif %}
+            {% if directory_warehouses %}
             <div style="overflow-x:auto;">
                 <table>
-                    <thead><tr><th>Code</th><th>Name</th><th>District</th><th>Type</th><th>Capacity (kg)</th><th>Status</th></tr></thead>
+                    <thead><tr><th>Code</th><th>Name</th><th>District</th><th>Type</th><th>Total (kg)</th><th>Used (kg)</th><th>Reserved (kg)</th><th>Available (kg)</th><th>Status</th></tr></thead>
                     <tbody>
-                        {% for w in warehouses %}
+                        {% for w in directory_warehouses %}
                         <tr>
                             <td><code>{{ w.code }}</code></td>
                             <td><strong>{{ w.name }}</strong></td>
                             <td>{{ w.district }}</td>
                             <td>{{ w.storage_type }}</td>
                             <td>{{ w.total_capacity_kg }}</td>
+                            <td>{{ w.used_capacity_kg }}</td>
+                            <td>{{ w.reserved_capacity_kg }}</td>
+                            <td><strong style="color:var(--primary);">{{ w.available_capacity_kg }}</strong></td>
                             <td>{{ w.status|upper }}</td>
                         </tr>
                         {% endfor %}
@@ -128,7 +135,7 @@
                 </table>
             </div>
             {% else %}
-            <p class="empty-note">No warehouses registered yet. Add your first storage facility above.</p>
+            <p class="empty-note">No active warehouses configured by Admin yet.</p>
             {% endif %}
         </section>
 

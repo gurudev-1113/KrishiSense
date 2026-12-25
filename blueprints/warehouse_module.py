@@ -562,9 +562,25 @@ def agristore_landing():
         lots = [dict(r) for r in lot_rows]
 
         dir_rows = conn.execute(
-            "SELECT id, code, name, district, storage_type FROM warehouses WHERE status = 'active' ORDER BY id DESC"
+            """
+            SELECT w.id, w.code, w.name, w.district, w.address, w.storage_type, w.status,
+                   COALESCE(c.total_capacity_kg, 0) AS total_capacity_kg,
+                   COALESCE(c.used_capacity_kg, 0) AS used_capacity_kg,
+                   COALESCE(c.reserved_capacity_kg, 0) AS reserved_capacity_kg
+            FROM warehouses w
+            LEFT JOIN warehouse_capacity c ON c.warehouse_id = w.id AND c.zone_id IS NULL
+            WHERE w.status = 'active'
+            ORDER BY w.id DESC
+            """
         ).fetchall()
-        directory_warehouses = [dict(r) for r in dir_rows]
+        directory_warehouses = []
+        for r in dir_rows:
+            d = dict(r)
+            tot = float(d.get("total_capacity_kg") or 0.0)
+            used = float(d.get("used_capacity_kg") or 0.0)
+            resv = float(d.get("reserved_capacity_kg") or 0.0)
+            d["available_capacity_kg"] = round(max(0.0, tot - used - resv), 2)
+            directory_warehouses.append(d)
 
         bk_rows = conn.execute(
             """
@@ -621,6 +637,7 @@ def agristore_landing():
         directory_warehouses=directory_warehouses,
         bookings=bookings,
         is_operator=is_operator,
+        is_admin=bool(session.get("is_admin")),
         operator_bookings=operator_bookings,
         lots=lots,
         total_stock_kg=total_stock_kg,
@@ -658,14 +675,13 @@ def api_agristore_health():
 
 @warehouse_bp.route("/api/agristore/warehouses", methods=["GET", "POST"])
 def api_agristore_warehouses():
-    """List or register a warehouse for the authenticated user."""
-    user_id, err = _require_farmer()
-    if err:
-        return err
-
+    """List active warehouses for farmers or create a warehouse (Admin-only)."""
     init_warehouse_db()
 
     if request.method == "GET":
+        user_id, err = _require_farmer()
+        if err:
+            return err
         scope = (request.args.get("scope") or "owned").strip().lower()
         conn = get_connection(USER_DB_PATH, timeout=30.0)
         try:
@@ -694,9 +710,22 @@ def api_agristore_warehouses():
                     """,
                     (user_id,),
                 ).fetchall()
-            return _ok({"warehouses": [dict(r) for r in rows]})
+            out = []
+            for r in rows:
+                d = dict(r)
+                tot = float(d.get("capacity_kg") or 0.0)
+                used = float(d.get("used_capacity_kg") or 0.0)
+                resv = float(d.get("reserved_capacity_kg") or 0.0)
+                d["available_capacity_kg"] = round(max(0.0, tot - used - resv), 2)
+                out.append(d)
+            return _ok({"warehouses": out})
         finally:
             conn.close()
+
+    # POST: Admin-only warehouse creation
+    user_id, err = _require_admin()
+    if err:
+        return err
 
     data = request.get_json(silent=True) or {}
     name = (data.get("name") or "").strip()
@@ -861,9 +890,77 @@ def api_agristore_operator_overview():
         conn.close()
 
 
+@warehouse_bp.route("/api/agristore/warehouses/<int:warehouse_id>", methods=["PUT"])
+def api_agristore_warehouse_update(warehouse_id):
+    """Admin-only endpoint to update warehouse details and capacity."""
+    actor_id, err = _require_admin()
+    if err:
+        return err
+
+    init_warehouse_db()
+    data = request.get_json(silent=True) or {}
+    conn = get_connection(USER_DB_PATH, timeout=30.0)
+    try:
+        wh = conn.execute("SELECT * FROM warehouses WHERE id = ?", (warehouse_id,)).fetchone()
+        if not wh:
+            return _err("Warehouse not found", 404)
+
+        name = (data.get("name") or wh["name"]).strip()
+        district = (data.get("district") or wh["district"]).strip()
+        address = (data.get("address") if data.get("address") is not None else (wh["address"] or "")).strip()
+        storage_type = (data.get("storage_type") or wh["storage_type"]).strip().lower()
+        status = (data.get("status") or wh["status"]).strip().lower()
+        if not name or len(name) < 2:
+            return _err("Valid warehouse name is required", 400)
+        if storage_type not in VALID_STORAGE_TYPES:
+            return _err("Invalid storage_type", 400)
+        if status not in ("active", "inactive"):
+            return _err("Invalid status. Allowed: active, inactive", 400)
+
+        cap_row = _get_capacity_row(conn, warehouse_id, None)
+        cap_info = _compute_capacity_dict(cap_row)
+        new_cap = cap_info["total_capacity_kg"]
+        if data.get("capacity_kg") is not None:
+            try:
+                new_cap = float(data.get("capacity_kg"))
+            except (TypeError, ValueError):
+                return _err("Invalid capacity_kg", 400)
+            if new_cap < 0:
+                return _err("capacity_kg cannot be negative", 400)
+            if new_cap < (cap_info["used_capacity_kg"] + cap_info["reserved_capacity_kg"]):
+                return _err("capacity_kg cannot be less than used + reserved capacity", 409)
+
+        conn.execute(
+            """
+            UPDATE warehouses
+            SET name = ?, district = ?, address = ?, storage_type = ?, status = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+            """,
+            (name, district, address, storage_type, status, warehouse_id),
+        )
+        if cap_row:
+            conn.execute(
+                "UPDATE warehouse_capacity SET total_capacity_kg = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                (new_cap, cap_row["id"]),
+            )
+        else:
+            conn.execute(
+                "INSERT INTO warehouse_capacity (warehouse_id, total_capacity_kg, used_capacity_kg, reserved_capacity_kg) VALUES (?, ?, 0, 0)",
+                (warehouse_id, new_cap),
+            )
+        conn.commit()
+        updated = dict(conn.execute("SELECT * FROM warehouses WHERE id = ?", (warehouse_id,)).fetchone())
+        updated.update(_compute_capacity_dict(_get_capacity_row(conn, warehouse_id, None)))
+    finally:
+        conn.close()
+
+    _log_access(actor_id, "admin_update_warehouse", warehouse_id=warehouse_id, details=f"cap={new_cap}")
+    return _ok({"warehouse": updated})
+
+
 @warehouse_bp.route("/api/agristore/admin/overview", methods=["GET"])
 def api_agristore_admin_overview():
-    """Admin-only AgriStore system overview (RBAC-protected)."""
+    """Admin-only AgriStore system overview with per-warehouse capacity & activity accuracy."""
     user_id, err = _require_admin()
     if err:
         return err
@@ -871,9 +968,57 @@ def api_agristore_admin_overview():
     init_warehouse_db()
     conn = get_connection(USER_DB_PATH, timeout=30.0)
     try:
-        wh_total = conn.execute("SELECT COUNT(*) AS cnt FROM warehouses").fetchone()["cnt"]
+        wh_rows = conn.execute(
+            """
+            SELECT w.*,
+                   COALESCE(c.total_capacity_kg, 0) AS total_capacity_kg,
+                   COALESCE(c.used_capacity_kg, 0) AS used_capacity_kg,
+                   COALESCE(c.reserved_capacity_kg, 0) AS reserved_capacity_kg,
+                   (SELECT COUNT(*) FROM warehouse_zones z WHERE z.warehouse_id = w.id AND z.status = 'active') AS zones_count,
+                   (SELECT COUNT(*) FROM storage_lots l WHERE l.warehouse_id = w.id AND l.status = 'stored') AS lots_count,
+                   (SELECT COUNT(*) FROM warehouse_bookings b WHERE b.warehouse_id = w.id AND b.status = 'pending') AS pending_bookings_count,
+                   (SELECT COUNT(*) FROM warehouse_bookings b WHERE b.warehouse_id = w.id AND b.status = 'approved') AS approved_bookings_count
+            FROM warehouses w
+            LEFT JOIN warehouse_capacity c ON c.warehouse_id = w.id AND c.zone_id IS NULL
+            ORDER BY w.id DESC
+            """
+        ).fetchall()
+
+        warehouses = []
+        tot_cap = tot_used = tot_resv = 0.0
+        for r in wh_rows:
+            d = dict(r)
+            t = float(d.get("total_capacity_kg") or 0.0)
+            u = float(d.get("used_capacity_kg") or 0.0)
+            resv = float(d.get("reserved_capacity_kg") or 0.0)
+            avail = round(max(0.0, t - u - resv), 2)
+            d["available_capacity_kg"] = avail
+            warehouses.append(d)
+            tot_cap += t
+            tot_used += u
+            tot_resv += resv
+
+        bk_rows = conn.execute(
+            """
+            SELECT b.*, w.name AS warehouse_name, u.username AS farmer_username
+            FROM warehouse_bookings b
+            JOIN warehouses w ON w.id = b.warehouse_id
+            JOIN users u ON u.id = b.farmer_user_id
+            ORDER BY b.id DESC
+            """
+        ).fetchall()
         lot_total = conn.execute("SELECT COUNT(*) AS cnt FROM storage_lots").fetchone()["cnt"]
-        return _ok({"admin_user_id": user_id, "total_warehouses": int(wh_total or 0), "total_lots": int(lot_total or 0)})
+        return _ok({
+            "admin_user_id": user_id,
+            "total_warehouses": len(warehouses),
+            "total_lots": int(lot_total or 0),
+            "total_capacity_kg": round(tot_cap, 2),
+            "total_used_kg": round(tot_used, 2),
+            "total_reserved_kg": round(tot_resv, 2),
+            "total_available_kg": round(max(0.0, tot_cap - tot_used - tot_resv), 2),
+            "warehouses": warehouses,
+            "bookings": [dict(r) for r in bk_rows],
+        })
     finally:
         conn.close()
 

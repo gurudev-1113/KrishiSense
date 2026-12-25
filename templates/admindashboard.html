@@ -1233,6 +1233,83 @@
     </div>
 </div>
 
+<!-- ========== AGRISTORE WAREHOUSE MANAGEMENT SECTION ========== -->
+<div style="max-width:1440px; margin:28px auto 40px; padding:0 24px;">
+    <div style="background:#fff; border-radius:16px; border:1px solid #e2e8f0; box-shadow:0 4px 16px rgba(15,23,42,0.06); padding:24px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+            <h2 style="margin:0; font-size:1.25rem; font-weight:800; color:#0f3d28; display:flex; align-items:center; gap:10px;">
+                <i class="fas fa-warehouse" style="color:#16a34a;"></i>
+                AgriStore Warehouse &amp; Capacity Control
+            </h2>
+            <div id="agristoreAdminKpis" style="display:flex; gap:10px; flex-wrap:wrap; font-size:0.8rem; font-weight:700;">
+                <span style="background:#f1f5f9; padding:6px 12px; border-radius:20px; color:#334155;">Warehouses: <b id="asKpiWh">--</b></span>
+                <span style="background:#ecfdf5; padding:6px 12px; border-radius:20px; color:#065f46;">Total Cap: <b id="asKpiTotal">--</b> kg</span>
+                <span style="background:#fef3c7; padding:6px 12px; border-radius:20px; color:#92400e;">Used + Reserved: <b id="asKpiUsed">--</b> kg</span>
+                <span style="background:#eff6ff; padding:6px 12px; border-radius:20px; color:#1e40af;">Available: <b id="asKpiAvail">--</b> kg</span>
+            </div>
+        </div>
+
+        <form id="adminAddWarehouseForm" style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px; background:#f8fafc; padding:14px; border-radius:12px; border:1px solid #e2e8f0;">
+            <input type="text" id="asWhName" placeholder="Warehouse Name (e.g. Channagiri Cold Hub)" required style="flex:1.5; min-width:180px; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;">
+            <input type="text" id="asWhDistrict" placeholder="District" value="Dakshina Kannada" required style="flex:1; min-width:140px; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;">
+            <input type="text" id="asWhAddress" placeholder="Address / Location (optional)" style="flex:1.2; min-width:150px; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;">
+            <select id="asWhType" style="padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; background:#fff;">
+                <option value="ambient">Ambient</option>
+                <option value="cold_storage">Cold Storage</option>
+                <option value="hermetic">Hermetic</option>
+            </select>
+            <input type="number" id="asWhCap" placeholder="Total Capacity (kg)" min="0" step="0.1" value="5000" required style="width:150px; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;">
+            <button type="submit" style="background:#0f3d28; color:#fff; border:none; border-radius:8px; padding:9px 18px; font-weight:700; cursor:pointer; font-size:0.86rem;">
+                <i class="fas fa-plus"></i> Add Warehouse
+            </button>
+        </form>
+        <div id="asAdminMsg" style="margin-bottom:10px; font-size:0.85rem; font-weight:700;"></div>
+
+        <h3 style="margin:14px 0 8px; font-size:0.95rem; font-weight:800; color:#334155;">All Warehouses — Detailed Capacity &amp; Status</h3>
+        <div style="overflow-x:auto; margin-bottom:20px;">
+            <table style="width:100%; border-collapse:collapse;">
+                <thead>
+                    <tr style="border-bottom:2px solid #e2e8f0; background:#f8fafc;">
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Code / Name</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">District &amp; Type</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Total (kg)</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Used (kg)</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Reserved (kg)</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Available (kg)</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Lots / Pending</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Status</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="asAdminWarehousesBody">
+                    <tr><td colspan="9" style="padding:20px; text-align:center; color:#64748b;">Loading warehouses...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h3 style="margin:14px 0 8px; font-size:0.95rem; font-weight:800; color:#334155;">Farmer Storage Booking Requests (All Warehouses)</h3>
+        <div style="overflow-x:auto;">
+            <table style="width:100%; border-collapse:collapse;">
+                <thead>
+                    <tr style="border-bottom:2px solid #e2e8f0; background:#f8fafc;">
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Booking Ref</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Farmer</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Warehouse</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Commodity</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Requested (kg)</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Deposit Date</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Status</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="asAdminBookingsBody">
+                    <tr><td colspan="8" style="padding:20px; text-align:center; color:#64748b;">Loading bookings...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
 <!-- ============================================================
      JAVASCRIPT - FULL FUNCTIONALITY
      ============================================================ -->
@@ -1967,6 +2044,169 @@
             console.error('Admin QR action failed:', e);
         }
     }
+
+    async function loadAgriStoreAdmin() {
+        try {
+            const res = await fetch('/api/agristore/admin/overview');
+            const payload = await res.json();
+            if (!payload.success) return;
+            const d = payload.data;
+            document.getElementById('asKpiWh').textContent = d.total_warehouses;
+            document.getElementById('asKpiTotal').textContent = d.total_capacity_kg;
+            document.getElementById('asKpiUsed').textContent = (Number(d.total_used_kg || 0) + Number(d.total_reserved_kg || 0)).toFixed(2);
+            document.getElementById('asKpiAvail').textContent = d.total_available_kg;
+
+            const whBody = document.getElementById('asAdminWarehousesBody');
+            if (d.warehouses && d.warehouses.length > 0) {
+                whBody.innerHTML = d.warehouses.map(w => `
+                    <tr style="border-bottom:1px solid #f1f5f9;">
+                        <td style="padding:10px 12px;"><code>${w.code}</code><br><strong>${w.name}</strong></td>
+                        <td style="padding:10px 12px;">${w.district}<br><span style="font-size:0.78rem;color:#64748b;">${w.storage_type}</span></td>
+                        <td style="padding:10px 12px; font-weight:700;">${w.total_capacity_kg}</td>
+                        <td style="padding:10px 12px;">${w.used_capacity_kg}</td>
+                        <td style="padding:10px 12px;">${w.reserved_capacity_kg}</td>
+                        <td style="padding:10px 12px; font-weight:800; color:#15803d;">${w.available_capacity_kg}</td>
+                        <td style="padding:10px 12px;">Lots: <b>${w.lots_count}</b> | Pending: <b>${w.pending_bookings_count}</b></td>
+                        <td style="padding:10px 12px;"><span style="padding:3px 8px; border-radius:12px; font-size:0.75rem; font-weight:700; background:${w.status === 'active' ? '#dcfce7' : '#fee2e2'}; color:${w.status === 'active' ? '#166534' : '#991b1b'};">${w.status.toUpperCase()}</span></td>
+                        <td style="padding:10px 12px;">
+                            <button type="button" onclick="adminUpdateWhCapacity(${w.id}, ${w.total_capacity_kg})" style="background:#0f3d28;color:#fff;border:none;padding:5px 9px;border-radius:6px;font-size:0.76rem;font-weight:700;cursor:pointer;margin-right:4px;">Edit Cap</button>
+                            <button type="button" onclick="adminToggleWhStatus(${w.id}, '${w.status === 'active' ? 'inactive' : 'active'}')" style="background:#64748b;color:#fff;border:none;padding:5px 9px;border-radius:6px;font-size:0.76rem;font-weight:700;cursor:pointer;">${w.status === 'active' ? 'Deactivate' : 'Activate'}</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } else {
+                whBody.innerHTML = '<tr><td colspan="9" style="padding:20px; text-align:center; color:#64748b;">No warehouses added yet.</td></tr>';
+            }
+
+            const bkBody = document.getElementById('asAdminBookingsBody');
+            if (d.bookings && d.bookings.length > 0) {
+                bkBody.innerHTML = d.bookings.map(b => `
+                    <tr style="border-bottom:1px solid #f1f5f9;">
+                        <td style="padding:10px 12px;"><code>${b.booking_code}</code></td>
+                        <td style="padding:10px 12px;">${b.farmer_username}</td>
+                        <td style="padding:10px 12px;">${b.warehouse_name}</td>
+                        <td style="padding:10px 12px;"><strong>${b.commodity}</strong></td>
+                        <td style="padding:10px 12px;">${b.requested_kg}</td>
+                        <td style="padding:10px 12px;">${b.start_date}</td>
+                        <td style="padding:10px 12px; font-weight:700;">${b.status.toUpperCase()}</td>
+                        <td style="padding:10px 12px;">
+                            ${b.status === 'pending' ? `
+                                <button type="button" onclick="adminBookingAction(${b.id}, 'approve')" style="background:#16a34a;color:#fff;border:none;padding:5px 9px;border-radius:6px;font-size:0.76rem;font-weight:700;cursor:pointer;margin-right:4px;">Approve</button>
+                                <button type="button" onclick="adminBookingAction(${b.id}, 'reject')" style="background:#dc2626;color:#fff;border:none;padding:5px 9px;border-radius:6px;font-size:0.76rem;font-weight:700;cursor:pointer;">Reject</button>
+                            ` : b.status === 'approved' ? `
+                                <button type="button" onclick="adminBookingIntake(${b.id}, ${b.requested_kg})" style="background:#0f3d28;color:#fff;border:none;padding:5px 9px;border-radius:6px;font-size:0.76rem;font-weight:700;cursor:pointer;">Record Intake</button>
+                            ` : `<span style="color:#64748b;font-size:0.8rem;">${b.rejection_reason || 'Done'}</span>`}
+                        </td>
+                    </tr>
+                `).join('');
+            } else {
+                bkBody.innerHTML = '<tr><td colspan="8" style="padding:20px; text-align:center; color:#64748b;">No booking requests yet.</td></tr>';
+            }
+        } catch (e) {
+            console.error('Error loading AgriStore admin overview:', e);
+        }
+    }
+
+    document.getElementById('adminAddWarehouseForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const msg = document.getElementById('asAdminMsg');
+        msg.textContent = 'Creating warehouse...';
+        msg.style.color = '#475569';
+        const res = await fetch('/api/agristore/warehouses', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                name: document.getElementById('asWhName').value,
+                district: document.getElementById('asWhDistrict').value,
+                address: document.getElementById('asWhAddress').value,
+                storage_type: document.getElementById('asWhType').value,
+                capacity_kg: document.getElementById('asWhCap').value
+            })
+        });
+        const p = await res.json();
+        if (p.success) {
+            msg.textContent = 'Warehouse added and synced to user dashboards.';
+            msg.style.color = '#16a34a';
+            document.getElementById('adminAddWarehouseForm').reset();
+            loadAgriStoreAdmin();
+        } else {
+            msg.textContent = p.error || 'Failed to add warehouse.';
+            msg.style.color = '#dc2626';
+        }
+    });
+
+    async function adminUpdateWhCapacity(whId, currentCap) {
+        const val = prompt('Enter new total capacity (kg):', String(currentCap));
+        if (val === null) return;
+        const msg = document.getElementById('asAdminMsg');
+        const res = await fetch(`/api/agristore/warehouses/${whId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ capacity_kg: parseFloat(val) })
+        });
+        const p = await res.json();
+        if (p.success) {
+            msg.textContent = 'Capacity updated.';
+            msg.style.color = '#16a34a';
+            loadAgriStoreAdmin();
+        } else {
+            msg.textContent = p.error || 'Update failed.';
+            msg.style.color = '#dc2626';
+        }
+    }
+
+    async function adminToggleWhStatus(whId, newStatus) {
+        const msg = document.getElementById('asAdminMsg');
+        const res = await fetch(`/api/agristore/warehouses/${whId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: newStatus })
+        });
+        const p = await res.json();
+        if (p.success) {
+            loadAgriStoreAdmin();
+        } else {
+            msg.textContent = p.error || 'Status update failed.';
+            msg.style.color = '#dc2626';
+        }
+    }
+
+    async function adminBookingAction(bkId, action) {
+        const msg = document.getElementById('asAdminMsg');
+        const opts = { method: 'POST', headers: { 'Content-Type': 'application/json' } };
+        if (action === 'reject') {
+            const reason = prompt('Enter rejection reason:');
+            if (!reason) return;
+            opts.body = JSON.stringify({ reason });
+        }
+        const res = await fetch(`/api/agristore/bookings/${bkId}/${action}`, opts);
+        const p = await res.json();
+        if (p.success) {
+            loadAgriStoreAdmin();
+        } else {
+            msg.textContent = p.error || 'Booking action failed.';
+            msg.style.color = '#dc2626';
+        }
+    }
+
+    async function adminBookingIntake(bkId, defaultKg) {
+        const netStr = prompt('Enter actual net weight (kg):', String(defaultKg || 100));
+        if (!netStr) return;
+        const grade = prompt('Enter quality grade:', 'Grade A') || 'Standard';
+        const res = await fetch(`/api/agristore/bookings/${bkId}/intake`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ quantity_kg: parseFloat(netStr), quality_grade: grade })
+        });
+        const p = await res.json();
+        if (p.success) {
+            loadAgriStoreAdmin();
+        } else {
+            document.getElementById('asAdminMsg').textContent = p.error || 'Intake failed.';
+        }
+    }
+
+    loadAgriStoreAdmin();
 </script>
 
 

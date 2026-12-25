@@ -30,8 +30,10 @@ class TestAgriStoreDay2(unittest.TestCase):
         for uname in ("day2_owner", "day2_operator", "day2_farmer_a", "day2_farmer_b"):
             app_mod.create_user(uname, "Pass1234!")
 
-        # Create a warehouse as day2_owner
+        # Create a warehouse as Admin (warehouse & capacity creation is Admin-only)
         cls.login("day2_owner")
+        with cls.client.session_transaction() as sess:
+            sess["is_admin"] = True
         r_wh = cls.client.post(
             "/api/agristore/warehouses",
             json={"name": "Day2 Central Store", "district": "Dakshina Kannada", "capacity_kg": 5000},
@@ -387,6 +389,35 @@ class TestAgriStoreDay2(unittest.TestCase):
         r_user_qr = self.client.get("/api/qr/my-code")
         self.assertEqual(r_user_qr.status_code, 200)
         self.assertNotEqual(r_user_qr.get_json()["qr"]["qr_token"], lot_qr_token)
+
+    def test_05_admin_warehouse_capacity_sync_and_overview(self):
+        # Farmer cannot update warehouse capacity
+        self.login("day2_farmer_a")
+        self.assertEqual(
+            self.client.put(f"/api/agristore/warehouses/{self.wh_id}", json={"capacity_kg": 9000}).status_code,
+            403,
+        )
+
+        # Admin updates warehouse capacity and checks detailed overview
+        with self.client.session_transaction() as sess:
+            sess["is_admin"] = True
+        r_upd = self.client.put(f"/api/agristore/warehouses/{self.wh_id}", json={"capacity_kg": 7500})
+        self.assertEqual(r_upd.status_code, 200)
+        self.assertEqual(r_upd.get_json()["data"]["warehouse"]["total_capacity_kg"], 7500.0)
+
+        r_adm = self.client.get("/api/agristore/admin/overview")
+        self.assertEqual(r_adm.status_code, 200)
+        wh_list = r_adm.get_json()["data"]["warehouses"]
+        target = next(w for w in wh_list if w["id"] == self.wh_id)
+        self.assertEqual(target["total_capacity_kg"], 7500.0)
+        self.assertEqual(target["available_capacity_kg"], 7500.0)
+
+        # Farmer dashboard (/agristore) immediately reflects the updated 7500.0 capacity
+        self.login("day2_farmer_a")
+        r_page = self.client.get("/agristore")
+        self.assertEqual(r_page.status_code, 200)
+        self.assertIn(b"7500.0", r_page.data)
+        self.assertNotIn(b"Add Warehouse", r_page.data)
 
 
 if __name__ == "__main__":

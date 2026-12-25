@@ -66,6 +66,14 @@ class TestAgriStoreFoundation(unittest.TestCase):
 
         # Admin route blocked for regular farmer (403)
         self.assertEqual(self.client.get("/api/agristore/admin/overview").status_code, 403)
+        self.assertEqual(
+            self.client.post("/api/agristore/warehouses", json={"name": "FarmerTry", "capacity_kg": 100}).status_code,
+            403,
+        )
+
+        # Admin creates warehouse & configures capacity
+        with self.client.session_transaction() as sess:
+            sess["is_admin"] = True
 
         # Invalid inputs rejected (400)
         self.assertEqual(
@@ -87,6 +95,10 @@ class TestAgriStoreFoundation(unittest.TestCase):
         )
         self.assertEqual(r_wh.status_code, 201)
         wh_id = r_wh.get_json()["data"]["warehouse"]["id"]
+
+        # Drop admin flag back to farmer
+        with self.client.session_transaction() as sess:
+            sess["is_admin"] = False
 
         # Owner is registered as warehouse_staff manager, so operator overview succeeds
         self.assertEqual(self.client.get("/api/agristore/operator/overview").status_code, 200)
