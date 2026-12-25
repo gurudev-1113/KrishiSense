@@ -1288,6 +1288,7 @@
         </div>
 
         <h3 style="margin:14px 0 8px; font-size:0.95rem; font-weight:800; color:#334155;">Farmer Storage Booking Requests (All Warehouses)</h3>
+        <div id="asBookingMsg" style="margin-bottom:8px; font-size:0.85rem; font-weight:700;"></div>
         <div style="overflow-x:auto;">
             <table style="width:100%; border-collapse:collapse;">
                 <thead>
@@ -2172,20 +2173,31 @@
     }
 
     async function adminBookingAction(bkId, action) {
-        const msg = document.getElementById('asAdminMsg');
+        const msg = document.getElementById('asBookingMsg') || document.getElementById('asAdminMsg');
+        msg.textContent = action === 'approve' ? 'Approving booking...' : 'Rejecting booking...';
+        msg.style.color = '#475569';
         const opts = { method: 'POST', headers: { 'Content-Type': 'application/json' } };
         if (action === 'reject') {
             const reason = prompt('Enter rejection reason:');
-            if (!reason) return;
+            if (!reason) { msg.textContent = ''; return; }
             opts.body = JSON.stringify({ reason });
         }
-        const res = await fetch(`/api/agristore/bookings/${bkId}/${action}`, opts);
-        const p = await res.json();
-        if (p.success) {
-            loadAgriStoreAdmin();
-        } else {
-            msg.textContent = p.error || 'Booking action failed.';
+        try {
+            const res = await fetch(`/api/agristore/bookings/${bkId}/${action}`, opts);
+            const p = await res.json();
+            if (p.success) {
+                msg.textContent = `Booking #${bkId} ${action === 'approve' ? 'approved' : 'rejected'} successfully.`;
+                msg.style.color = '#16a34a';
+                loadAgriStoreAdmin();
+            } else {
+                msg.textContent = p.error || 'Booking action failed.';
+                msg.style.color = '#dc2626';
+                loadAgriStoreAdmin();
+            }
+        } catch (err) {
+            msg.textContent = 'Request failed. Refreshing...';
             msg.style.color = '#dc2626';
+            loadAgriStoreAdmin();
         }
     }
 

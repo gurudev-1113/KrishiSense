@@ -332,7 +332,7 @@
             const res = await fetch(`/api/agristore/bookings/${id}/approve`, { method: "POST" });
             const payload = await res.json();
             if (payload.success) window.location.reload();
-            else { msg.textContent = payload.error || "Approval failed"; msg.style.color = "#dc2626"; }
+            else { msg.textContent = payload.error || "Approval failed"; msg.style.color = "#dc2626"; setTimeout(() => window.location.reload(), 1200); }
         }
 
         async function rejectBooking(id) {
