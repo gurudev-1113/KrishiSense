@@ -37,8 +37,10 @@
         .kpi-val { font-size: 1.8rem; font-weight: 900; color: var(--primary); margin-top: 6px; }
         .panel { background: #fff; border: 1px solid var(--border); border-radius: 18px; padding: 24px; margin-bottom: 22px; box-shadow: 0 4px 14px rgba(0,0,0,0.04); }
         .panel h2 { font-size: 1.15rem; font-weight: 800; color: var(--primary-dark); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
-        .form-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
-        .form-row input, .form-row select { padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 0.85rem; flex: 1; min-width: 150px; }
+        .form-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; align-items: flex-end; }
+        .form-row input, .form-row select { padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 0.85rem; flex: 1; min-width: 150px; background: #fff; }
+        .form-field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 150px; }
+        .form-field label { font-size: 0.72rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.04em; }
         .btn-primary { background: var(--primary); color: #fff; border: none; border-radius: 10px; padding: 9px 18px; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
         .btn-primary:hover { background: #14532d; }
         .empty-note { color: #64748b; font-size: 0.9rem; padding: 14px 0; }
@@ -132,8 +134,8 @@
 
         <section class="panel">
             <h2><i class="fa-solid fa-calendar-check" style="color:var(--primary);"></i> Storage Bookings &amp; Reservations</h2>
-            <form id="bookingForm" class="form-grid" style="margin-bottom:14px;">
-                <div>
+            <form id="bookingForm" class="form-row" style="margin-bottom:14px;">
+                <div class="form-field">
                     <label for="bkWarehouse">Warehouse</label>
                     <select id="bkWarehouse" required>
                         <option value="">Select Warehouse...</option>
@@ -142,15 +144,15 @@
                         {% endfor %}
                     </select>
                 </div>
-                <div>
+                <div class="form-field">
                     <label for="bkCommodity">Commodity</label>
                     <input id="bkCommodity" type="text" placeholder="e.g. Arecanut" required />
                 </div>
-                <div>
+                <div class="form-field">
                     <label for="bkQty">Estimated Quantity</label>
                     <input id="bkQty" type="number" min="1" step="0.1" value="100" required />
                 </div>
-                <div>
+                <div class="form-field" style="max-width:120px; min-width:110px;">
                     <label for="bkUnit">Unit</label>
                     <select id="bkUnit">
                         <option value="kg">kg</option>
@@ -159,13 +161,11 @@
                         <option value="bags">bags</option>
                     </select>
                 </div>
-                <div>
+                <div class="form-field">
                     <label for="bkDate">Expected Deposit Date</label>
                     <input id="bkDate" type="date" required />
                 </div>
-                <div style="display:flex;align-items:flex-end;">
-                    <button class="btn-primary" type="submit"><i class="fa-solid fa-paper-plane"></i> Request Booking</button>
-                </div>
+                <button class="btn-primary" type="submit"><i class="fa-solid fa-paper-plane"></i> Request Booking</button>
             </form>
             <div id="bkMsg" style="margin-bottom:10px;font-size:0.85rem;font-weight:700;"></div>
             {% if bookings %}

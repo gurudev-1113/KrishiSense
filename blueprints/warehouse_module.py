@@ -339,11 +339,33 @@ def _ensure_column(conn, table, column, col_def):
 # Authorization & Audit Helpers
 # ------------------------------------------------------------------
 
+def _resolve_user_id(raw_uid):
+    if raw_uid is None:
+        return None
+    s = str(raw_uid).strip()
+    if s.isdigit():
+        return int(s)
+    # Handle built-in string session IDs such as 'admin'
+    uname = (session.get("username") or s).strip()
+    conn = get_connection(USER_DB_PATH, timeout=30.0)
+    try:
+        row = conn.execute("SELECT id FROM users WHERE username = ? LIMIT 1", (uname,)).fetchone()
+        if row:
+            return int(row["id"])
+    except Exception:
+        pass
+    finally:
+        conn.close()
+    if session.get("is_admin"):
+        return 0
+    return None
+
+
 def _require_farmer():
-    uid = session.get("user_id")
-    if not uid:
+    uid = _resolve_user_id(session.get("user_id"))
+    if uid is None:
         return None, _err("Authentication required", 401)
-    return int(uid), None
+    return uid, None
 
 
 def _is_warehouse_operator(user_id, warehouse_id=None):
@@ -498,7 +520,9 @@ def agristore_landing():
         return redirect(url_for("login"))
 
     init_warehouse_db()
-    user_id = int(session["user_id"])
+    user_id = _resolve_user_id(session.get("user_id"))
+    if user_id is None:
+        return redirect(url_for("login"))
     username = session.get("username", "Farmer")
 
     qr_info = None
