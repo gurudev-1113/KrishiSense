@@ -97,22 +97,7 @@
 
         <section class="panel">
             <h2><i class="fa-solid fa-warehouse" style="color:var(--emerald);"></i> Available Warehouses &amp; Live Capacity</h2>
-            {% if is_admin %}
-            <form class="form-row" id="warehouseForm">
-                <input type="text" id="whName" placeholder="Warehouse name (e.g. Puttur Spice Store)" required>
-                <input type="text" id="whDistrict" placeholder="District" value="Dakshina Kannada" required>
-                <input type="number" id="whCapacity" placeholder="Capacity (kg)" min="0" step="10" required>
-                <select id="whType">
-                    <option value="ambient">Ambient</option>
-                    <option value="cold_storage">Cold Storage</option>
-                    <option value="hermetic">Hermetic</option>
-                </select>
-                <button type="submit" class="btn-primary"><i class="fa-solid fa-plus"></i> Add Warehouse</button>
-            </form>
-            <div id="whMsg" style="font-size:0.82rem; font-weight:700; margin-bottom:8px;"></div>
-            {% else %}
             <p class="empty-note" style="padding:4px 0 10px;">Warehouses and storage capacities are managed by Admin. Changes made by Admin reflect here immediately.</p>
-            {% endif %}
             {% if directory_warehouses %}
             <div style="overflow-x:auto;">
                 <table>
@@ -178,7 +163,7 @@
             {% if bookings %}
             <div style="overflow-x:auto;">
                 <table>
-                    <thead><tr><th>Booking Ref</th><th>Warehouse</th><th>Commodity</th><th>Requested (kg)</th><th>Deposit Date</th><th>Status</th></tr></thead>
+                    <thead><tr><th>Booking Ref</th><th>Warehouse</th><th>Commodity</th><th>Requested (kg)</th><th>Deposit Date</th><th>Status</th><th>Storage Timer</th><th>Price (₹)</th></tr></thead>
                     <tbody>
                         {% for b in bookings %}
                         <tr>
@@ -188,6 +173,16 @@
                             <td>{{ b.requested_kg }}</td>
                             <td>{{ b.start_date }}</td>
                             <td>{{ b.status|upper }}</td>
+                            <td>
+                                {% if b.status == 'completed' and b.intake_at_iso %}
+                                <span class="live-storage-timer" data-intake="{{ b.intake_at_iso }}" style="font-family:monospace;font-weight:700;color:#0f3d28;">--</span>
+                                {% else %}--{% endif %}
+                            </td>
+                            <td>
+                                {% if b.status == 'completed' and b.intake_at_iso %}
+                                <span class="live-storage-price" data-intake="{{ b.intake_at_iso }}" data-qty="{{ b.actual_kg or b.requested_kg }}" data-rate="{{ b.rate_per_kg_day or 0.05 }}" style="font-weight:800;color:#15803d;">₹{{ b.live_price_inr }}</span>
+                                {% else %}--{% endif %}
+                            </td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -244,7 +239,7 @@
             {% if lots %}
             <div style="overflow-x:auto;">
                 <table>
-                    <thead><tr><th>Lot Code</th><th>Warehouse</th><th>Commodity</th><th>Quantity (kg)</th><th>Grade</th><th>Status</th><th>Lot QR</th></tr></thead>
+                    <thead><tr><th>Lot Code</th><th>Warehouse</th><th>Commodity</th><th>Quantity (kg)</th><th>Grade</th><th>Status</th><th>Storage Timer</th><th>Price (₹)</th><th>Lot QR</th></tr></thead>
                     <tbody>
                         {% for l in lots %}
                         <tr>
@@ -254,6 +249,8 @@
                             <td>{{ l.quantity_kg or 0 }}</td>
                             <td>{{ l.quality_grade or 'Standard' }}</td>
                             <td>{{ l.status|upper }}</td>
+                            <td><span class="live-storage-timer" data-intake="{{ l.intake_at_iso or '' }}" style="font-family:monospace;font-weight:700;color:#0f3d28;">--</span></td>
+                            <td><span class="live-storage-price" data-intake="{{ l.intake_at_iso or '' }}" data-qty="{{ l.quantity_kg or 0 }}" data-rate="{{ l.rate_per_kg_day or 0.05 }}" style="font-weight:800;color:#15803d;">₹{{ l.live_price_inr or 0 }}</span></td>
                             <td><a href="/api/agristore/lots/{{ l.id }}/qr/download" style="color:var(--primary);font-weight:700;text-decoration:none;"><i class="fa-solid fa-qrcode"></i> PNG</a></td>
                         </tr>
                         {% endfor %}
@@ -368,6 +365,36 @@
             if (payload.success) window.location.reload();
             else { msg.textContent = payload.error || "Intake failed"; msg.style.color = "#dc2626"; }
         }
+
+        function updateLiveStorageTimers() {
+            const nowMs = Date.now();
+            document.querySelectorAll(".live-storage-timer").forEach((el) => {
+                const iso = el.getAttribute("data-intake");
+                if (!iso) return;
+                const startMs = Date.parse(iso);
+                if (isNaN(startMs)) return;
+                const diffSec = Math.max(0, Math.floor((nowMs - startMs) / 1000));
+                const d = Math.floor(diffSec / 86400);
+                const h = Math.floor((diffSec % 86400) / 3600);
+                const m = Math.floor((diffSec % 3600) / 60);
+                const s = diffSec % 60;
+                const pad = (n) => String(n).padStart(2, "0");
+                el.textContent = `${d}d ${pad(h)}:${pad(m)}:${pad(s)}`;
+            });
+            document.querySelectorAll(".live-storage-price").forEach((el) => {
+                const iso = el.getAttribute("data-intake");
+                const qty = parseFloat(el.getAttribute("data-qty") || "0");
+                const rate = parseFloat(el.getAttribute("data-rate") || "0.05");
+                if (!iso || qty <= 0) return;
+                const startMs = Date.parse(iso);
+                if (isNaN(startMs)) return;
+                const diffSec = Math.max(0, (nowMs - startMs) / 1000);
+                const days = Math.max(1, Math.ceil(diffSec / 86400));
+                el.textContent = `₹${(qty * rate * days).toFixed(2)}`;
+            });
+        }
+        updateLiveStorageTimers();
+        setInterval(updateLiveStorageTimers, 1000);
     </script>
 </body>
 </html>

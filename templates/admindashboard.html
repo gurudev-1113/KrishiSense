@@ -1300,11 +1300,12 @@
                         <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Requested (kg)</th>
                         <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Deposit Date</th>
                         <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Status</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Timer &amp; Price</th>
                         <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Actions</th>
                     </tr>
                 </thead>
                 <tbody id="asAdminBookingsBody">
-                    <tr><td colspan="8" style="padding:20px; text-align:center; color:#64748b;">Loading bookings...</td></tr>
+                    <tr><td colspan="9" style="padding:20px; text-align:center; color:#64748b;">Loading bookings...</td></tr>
                 </tbody>
             </table>
         </div>
@@ -2091,6 +2092,12 @@
                         <td style="padding:10px 12px;">${b.start_date}</td>
                         <td style="padding:10px 12px; font-weight:700;">${b.status.toUpperCase()}</td>
                         <td style="padding:10px 12px;">
+                            ${b.status === 'completed' && b.intake_at_iso ? `
+                                <span class="admin-intake-timer" data-intake="${b.intake_at_iso}" style="font-family:monospace;font-weight:700;color:#0f3d28;">--</span><br>
+                                <span class="admin-intake-price" data-intake="${b.intake_at_iso}" data-qty="${b.actual_kg || b.requested_kg}" data-rate="${b.rate_per_kg_day || 0.05}" style="font-weight:800;color:#15803d;">₹${b.live_price_inr || 0}</span>
+                            ` : '<span style="color:#94a3b8;">--</span>'}
+                        </td>
+                        <td style="padding:10px 12px;">
                             ${b.status === 'pending' ? `
                                 <button type="button" onclick="adminBookingAction(${b.id}, 'approve')" style="background:#16a34a;color:#fff;border:none;padding:5px 9px;border-radius:6px;font-size:0.76rem;font-weight:700;cursor:pointer;margin-right:4px;">Approve</button>
                                 <button type="button" onclick="adminBookingAction(${b.id}, 'reject')" style="background:#dc2626;color:#fff;border:none;padding:5px 9px;border-radius:6px;font-size:0.76rem;font-weight:700;cursor:pointer;">Reject</button>
@@ -2101,8 +2108,9 @@
                     </tr>
                 `).join('');
             } else {
-                bkBody.innerHTML = '<tr><td colspan="8" style="padding:20px; text-align:center; color:#64748b;">No booking requests yet.</td></tr>';
+                bkBody.innerHTML = '<tr><td colspan="9" style="padding:20px; text-align:center; color:#64748b;">No booking requests yet.</td></tr>';
             }
+            updateAdminStorageTimers();
         } catch (e) {
             console.error('Error loading AgriStore admin overview:', e);
         }
@@ -2219,6 +2227,35 @@
     }
 
     loadAgriStoreAdmin();
+
+    function updateAdminStorageTimers() {
+        const nowMs = Date.now();
+        document.querySelectorAll('.admin-intake-timer').forEach((el) => {
+            const iso = el.getAttribute('data-intake');
+            if (!iso) return;
+            const startMs = Date.parse(iso);
+            if (isNaN(startMs)) return;
+            const diffSec = Math.max(0, Math.floor((nowMs - startMs) / 1000));
+            const d = Math.floor(diffSec / 86400);
+            const h = Math.floor((diffSec % 86400) / 3600);
+            const m = Math.floor((diffSec % 3600) / 60);
+            const s = diffSec % 60;
+            const pad = (n) => String(n).padStart(2, '0');
+            el.textContent = `${d}d ${pad(h)}:${pad(m)}:${pad(s)}`;
+        });
+        document.querySelectorAll('.admin-intake-price').forEach((el) => {
+            const iso = el.getAttribute('data-intake');
+            const qty = parseFloat(el.getAttribute('data-qty') || '0');
+            const rate = parseFloat(el.getAttribute('data-rate') || '0.05');
+            if (!iso || qty <= 0) return;
+            const startMs = Date.parse(iso);
+            if (isNaN(startMs)) return;
+            const diffSec = Math.max(0, (nowMs - startMs) / 1000);
+            const days = Math.max(1, Math.ceil(diffSec / 86400));
+            el.textContent = `₹${(qty * rate * days).toFixed(2)}`;
+        });
+    }
+    setInterval(updateAdminStorageTimers, 1000);
 </script>
 
 

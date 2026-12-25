@@ -295,6 +295,7 @@ def init_warehouse_db():
         conn.commit()
 
         # Safe, repeatable Day 2 column migrations (SQLite & PostgreSQL compatible)
+        _ensure_column(conn, "warehouses", "rate_per_kg_day", "REAL NOT NULL DEFAULT 0.05")
         _ensure_column(conn, "warehouse_zones", "updated_at", "TIMESTAMP")
         _ensure_column(conn, "warehouse_staff", "assigned_by", "INTEGER")
         _ensure_column(conn, "warehouse_staff", "updated_by", "INTEGER")
@@ -450,6 +451,36 @@ def _require_warehouse_admin(warehouse_id):
     return uid, None
 
 
+def _iso_utc(val):
+    if not val:
+        return None
+    if isinstance(val, datetime):
+        return val.strftime("%Y-%m-%dT%H:%M:%SZ")
+    s = str(val).strip()
+    if "T" not in s and " " in s:
+        s = s.replace(" ", "T")
+    if "." in s:
+        s = s.split(".")[0]
+    if not s.endswith("Z") and "+" not in s:
+        s += "Z"
+    return s
+
+
+def _compute_live_storage_price(intake_at, quantity_kg, rate_per_kg_day=0.05):
+    qty = float(quantity_kg or 0.0)
+    rate = float(rate_per_kg_day or 0.05)
+    if qty <= 0 or not intake_at:
+        return 0.0
+    iso = _iso_utc(intake_at)
+    try:
+        dt = datetime.strptime(iso, "%Y-%m-%dT%H:%M:%SZ")
+        elapsed_sec = max(0.0, (datetime.utcnow() - dt).total_seconds())
+        days = max(1, int((elapsed_sec + 86399) // 86400))
+    except Exception:
+        days = 1
+    return round(qty * rate * days, 2)
+
+
 def _begin_tx(conn):
     """Begin an explicit transaction safely for SQLite3 and PostgreSQL."""
     if not is_postgres_enabled():
@@ -560,6 +591,7 @@ def agristore_landing():
         lot_rows = conn.execute(
             """
             SELECT l.id, l.lot_code, l.lot_qr_token, l.status, l.intake_at, w.name AS warehouse_name,
+                   COALESCE(w.rate_per_kg_day, 0.05) AS rate_per_kg_day,
                    i.commodity, i.variety, i.quantity_kg, i.unit, i.quality_grade
             FROM storage_lots l
             JOIN warehouses w ON w.id = l.warehouse_id
@@ -569,11 +601,19 @@ def agristore_landing():
             """,
             (user_id,),
         ).fetchall()
-        lots = [dict(r) for r in lot_rows]
+        lots = []
+        for r in lot_rows:
+            d = dict(r)
+            d["intake_at_iso"] = _iso_utc(d.get("intake_at"))
+            d["live_price_inr"] = _compute_live_storage_price(
+                d.get("intake_at"), d.get("quantity_kg"), d.get("rate_per_kg_day")
+            )
+            lots.append(d)
 
         dir_rows = conn.execute(
             """
             SELECT w.id, w.code, w.name, w.district, w.address, w.storage_type, w.status,
+                   COALESCE(w.rate_per_kg_day, 0.05) AS rate_per_kg_day,
                    COALESCE(c.total_capacity_kg, 0) AS total_capacity_kg,
                    COALESCE(c.used_capacity_kg, 0) AS used_capacity_kg,
                    COALESCE(c.reserved_capacity_kg, 0) AS reserved_capacity_kg
@@ -594,16 +634,26 @@ def agristore_landing():
 
         bk_rows = conn.execute(
             """
-            SELECT b.*, w.name AS warehouse_name, z.name AS zone_name
+            SELECT b.*, w.name AS warehouse_name, COALESCE(w.rate_per_kg_day, 0.05) AS rate_per_kg_day,
+                   z.name AS zone_name, l.id AS lot_id, l.lot_code, l.intake_at, i.quantity_kg AS actual_kg
             FROM warehouse_bookings b
             JOIN warehouses w ON w.id = b.warehouse_id
             LEFT JOIN warehouse_zones z ON z.id = b.zone_id
+            LEFT JOIN storage_lots l ON l.booking_id = b.id
+            LEFT JOIN storage_items i ON i.lot_id = l.id
             WHERE b.farmer_user_id = ?
             ORDER BY b.id DESC
             """,
             (user_id,),
         ).fetchall()
-        bookings = [dict(r) for r in bk_rows]
+        bookings = []
+        for r in bk_rows:
+            d = dict(r)
+            d["intake_at_iso"] = _iso_utc(d.get("intake_at"))
+            d["live_price_inr"] = _compute_live_storage_price(
+                d.get("intake_at"), d.get("actual_kg") or d.get("requested_kg"), d.get("rate_per_kg_day")
+            ) if d.get("intake_at") else 0.0
+            bookings.append(d)
 
         is_operator = _is_warehouse_operator(user_id)
         operator_bookings = []
@@ -1010,13 +1060,24 @@ def api_agristore_admin_overview():
 
         bk_rows = conn.execute(
             """
-            SELECT b.*, w.name AS warehouse_name, u.username AS farmer_username
+            SELECT b.*, w.name AS warehouse_name, COALESCE(w.rate_per_kg_day, 0.05) AS rate_per_kg_day,
+                   u.username AS farmer_username, l.id AS lot_id, l.lot_code, l.intake_at, i.quantity_kg AS actual_kg
             FROM warehouse_bookings b
             JOIN warehouses w ON w.id = b.warehouse_id
             JOIN users u ON u.id = b.farmer_user_id
+            LEFT JOIN storage_lots l ON l.booking_id = b.id
+            LEFT JOIN storage_items i ON i.lot_id = l.id
             ORDER BY b.id DESC
             """
         ).fetchall()
+        bookings_out = []
+        for r in bk_rows:
+            d = dict(r)
+            d["intake_at_iso"] = _iso_utc(d.get("intake_at"))
+            d["live_price_inr"] = _compute_live_storage_price(
+                d.get("intake_at"), d.get("actual_kg") or d.get("requested_kg"), d.get("rate_per_kg_day")
+            ) if d.get("intake_at") else 0.0
+            bookings_out.append(d)
         lot_total = conn.execute("SELECT COUNT(*) AS cnt FROM storage_lots").fetchone()["cnt"]
         return _ok({
             "admin_user_id": user_id,
@@ -1027,7 +1088,7 @@ def api_agristore_admin_overview():
             "total_reserved_kg": round(tot_resv, 2),
             "total_available_kg": round(max(0.0, tot_cap - tot_used - tot_resv), 2),
             "warehouses": warehouses,
-            "bookings": [dict(r) for r in bk_rows],
+            "bookings": bookings_out,
         })
     finally:
         conn.close()
