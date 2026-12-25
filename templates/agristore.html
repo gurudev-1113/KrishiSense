@@ -94,15 +94,26 @@
         </section>
 
         <section class="panel">
-            <h2><i class="fa-solid fa-warehouse" style="color:var(--emerald);"></i> Available Warehouses &amp; Live Capacity</h2>
-            <p class="empty-note" style="padding:4px 0 10px;">Warehouses and storage capacities are managed by Admin. Changes made by Admin reflect here immediately.</p>
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:8px;">
+                <h2 style="margin:0;"><i class="fa-solid fa-warehouse" style="color:var(--emerald);"></i> Available Warehouses &amp; Live Capacity</h2>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <label for="whFilterSelect" style="font-size:0.78rem;font-weight:700;color:#475569;text-transform:uppercase;">Filter Warehouse:</label>
+                    <select id="whFilterSelect" onchange="filterByWarehouse(this.value)" style="padding:7px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:0.84rem;font-weight:700;background:#fff;color:#0f3d28;">
+                        <option value="all">All Warehouses ({{ directory_warehouses|length }})</option>
+                        {% for w in directory_warehouses %}
+                        <option value="{{ w.id }}">{{ w.name }} — {{ w.district }} ({{ w.available_capacity_kg }} kg avail)</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <p class="empty-note" style="padding:4px 0 10px;">Select a warehouse above to filter capacity, bookings, and stored lots for that facility.</p>
             {% if directory_warehouses %}
             <div style="overflow-x:auto;">
                 <table>
                     <thead><tr><th>Code</th><th>Name</th><th>District</th><th>Type</th><th>Total (kg)</th><th>Used (kg)</th><th>Reserved (kg)</th><th>Available (kg)</th><th>Status</th></tr></thead>
                     <tbody>
                         {% for w in directory_warehouses %}
-                        <tr>
+                        <tr class="wh-filter-row" data-wh-id="{{ w.id }}" style="cursor:pointer;" onclick="filterByWarehouse('{{ w.id }}')" title="Click to view only {{ w.name }}">
                             <td><code>{{ w.code }}</code></td>
                             <td><strong>{{ w.name }}</strong></td>
                             <td>{{ w.district }}</td>
@@ -164,7 +175,7 @@
                     <thead><tr><th>Booking Ref</th><th>Warehouse</th><th>Commodity</th><th>Requested (kg)</th><th>Deposit Date</th><th>Status</th><th>Storage Timer</th><th>Price (₹)</th></tr></thead>
                     <tbody>
                         {% for b in bookings %}
-                        <tr>
+                        <tr class="wh-filter-row" data-wh-id="{{ b.warehouse_id }}">
                             <td><code>{{ b.booking_code }}</code></td>
                             <td>{{ b.warehouse_name }}</td>
                             <td><strong>{{ b.commodity }}</strong></td>
@@ -240,7 +251,7 @@
                     <thead><tr><th>Lot Code</th><th>Warehouse</th><th>Commodity</th><th>Quantity (kg)</th><th>Grade</th><th>Status</th><th>Storage Timer</th><th>Price (₹)</th><th>Lot QR</th></tr></thead>
                     <tbody>
                         {% for l in lots %}
-                        <tr>
+                        <tr class="wh-filter-row" data-wh-id="{{ l.warehouse_id }}">
                             <td><code>{{ l.lot_code }}</code></td>
                             <td>{{ l.warehouse_name }}</td>
                             <td><strong>{{ l.commodity or '--' }}</strong></td>
@@ -393,6 +404,20 @@
         }
         updateLiveStorageTimers();
         setInterval(updateLiveStorageTimers, 1000);
+
+        function filterByWarehouse(whId) {
+            const val = String(whId || "all");
+            const sel = document.getElementById("whFilterSelect");
+            if (sel && sel.value !== val) sel.value = val;
+            document.querySelectorAll(".wh-filter-row").forEach((row) => {
+                const rowWh = String(row.getAttribute("data-wh-id") || "");
+                row.style.display = (val === "all" || rowWh === val) ? "" : "none";
+            });
+            const bkWh = document.getElementById("bkWarehouse");
+            if (bkWh && val !== "all") {
+                bkWh.value = val;
+            }
+        }
     </script>
 </body>
 </html>

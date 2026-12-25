@@ -590,7 +590,7 @@ def agristore_landing():
 
         lot_rows = conn.execute(
             """
-            SELECT l.id, l.lot_code, l.lot_qr_token, l.status, l.intake_at, w.name AS warehouse_name,
+            SELECT l.id, l.lot_code, l.lot_qr_token, l.warehouse_id, l.status, l.intake_at, w.name AS warehouse_name,
                    COALESCE(w.rate_per_kg_day, 0.05) AS rate_per_kg_day,
                    i.commodity, i.variety, i.quantity_kg, i.unit, i.quality_grade
             FROM storage_lots l
