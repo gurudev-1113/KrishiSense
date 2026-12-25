@@ -1369,6 +1369,45 @@
                 </tbody>
             </table>
         </div>
+
+        <h3 style="margin:24px 0 8px; font-size:0.95rem; font-weight:800; color:#334155;">Pending &amp; Recent Withdrawal Requests</h3>
+        <div style="overflow-x:auto; margin-bottom:20px;">
+            <table style="width:100%; border-collapse:collapse;">
+                <thead>
+                    <tr style="border-bottom:2px solid #e2e8f0; background:#f8fafc;">
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Withdrawal Ref</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Farmer</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Lot / Warehouse</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Requested / Rem (kg)</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Type</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Status</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="asAdminWithdrawalsBody">
+                    <tr><td colspan="7" style="padding:20px; text-align:center; color:#64748b;">Loading withdrawals...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h3 style="margin:24px 0 8px; font-size:0.95rem; font-weight:800; color:#334155;">Stored Lots Billing, Payments &amp; Receipts</h3>
+        <div style="overflow-x:auto;">
+            <table style="width:100%; border-collapse:collapse;">
+                <thead>
+                    <tr style="border-bottom:2px solid #e2e8f0; background:#f8fafc;">
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Lot / Commodity</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Orig / Rem (kg)</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Total Charges</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Paid / Outstanding</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Payment Status</th>
+                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="asAdminLotsBillingBody">
+                    <tr><td colspan="6" style="padding:20px; text-align:center; color:#64748b;">Loading billing...</td></tr>
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 </div>
@@ -2182,6 +2221,53 @@
                 bkBody.innerHTML = '<tr><td colspan="9" style="padding:20px; text-align:center; color:#64748b;">No booking requests yet.</td></tr>';
             }
             updateAdminStorageTimers();
+
+            const wdBody = document.getElementById('asAdminWithdrawalsBody');
+            if (wdBody) {
+                if (d.withdrawals && d.withdrawals.length > 0) {
+                    wdBody.innerHTML = d.withdrawals.map(w => `
+                        <tr style="border-bottom:1px solid #f1f5f9;">
+                            <td style="padding:10px 12px;"><code>${w.withdrawal_code}</code></td>
+                            <td style="padding:10px 12px;">${w.farmer_username}</td>
+                            <td style="padding:10px 12px;"><code>${w.lot_code}</code><br><span style="font-size:0.78rem;color:#64748b;">${w.warehouse_name}</span></td>
+                            <td style="padding:10px 12px;">${w.requested_kg} / <b>${w.remaining_quantity_kg ?? '--'}</b></td>
+                            <td style="padding:10px 12px;">${w.withdrawal_type.toUpperCase()}</td>
+                            <td style="padding:10px 12px; font-weight:700;">${w.status.toUpperCase()}</td>
+                            <td style="padding:10px 12px;">
+                                ${w.status === 'pending' ? `
+                                    <button type="button" onclick="adminWithdrawalApprove(${w.id}, ${w.requested_kg})" style="background:#16a34a;color:#fff;border:none;padding:5px 9px;border-radius:6px;font-size:0.76rem;font-weight:700;cursor:pointer;margin-right:4px;">Approve &amp; Release</button>
+                                    <button type="button" onclick="adminWithdrawalReject(${w.id})" style="background:#dc2626;color:#fff;border:none;padding:5px 9px;border-radius:6px;font-size:0.76rem;font-weight:700;cursor:pointer;">Reject</button>
+                                ` : `<span style="color:#64748b;font-size:0.8rem;">${w.rejection_reason || (w.released_kg + ' kg released')}</span>`}
+                            </td>
+                        </tr>
+                    `).join('');
+                } else {
+                    wdBody.innerHTML = '<tr><td colspan="7" style="padding:20px; text-align:center; color:#64748b;">No withdrawal requests yet.</td></tr>';
+                }
+            }
+
+            const lbBody = document.getElementById('asAdminLotsBillingBody');
+            if (lbBody) {
+                if (d.lots && d.lots.length > 0) {
+                    lbBody.innerHTML = d.lots.map(l => {
+                        const rcp = (d.receipts || []).find(r => r.lot_id === l.lot_id);
+                        return `
+                        <tr style="border-bottom:1px solid #f1f5f9;">
+                            <td style="padding:10px 12px;"><code>${l.lot_code}</code><br><strong>${l.commodity}</strong></td>
+                            <td style="padding:10px 12px;">${l.original_quantity_kg} / <b>${l.remaining_quantity_kg}</b></td>
+                            <td style="padding:10px 12px; font-weight:700;">₹${l.total_charges_inr}</td>
+                            <td style="padding:10px 12px;">₹${l.paid_total_inr} / <b>₹${l.outstanding_inr}</b></td>
+                            <td style="padding:10px 12px; font-weight:700;">${l.payment_status.toUpperCase()}</td>
+                            <td style="padding:10px 12px;">
+                                ${l.outstanding_inr > 0 ? `<button type="button" onclick="adminRecordPayment(${l.lot_id}, ${l.outstanding_inr})" style="background:#0f3d28;color:#fff;border:none;padding:5px 9px;border-radius:6px;font-size:0.76rem;font-weight:700;cursor:pointer;margin-right:4px;">Record Payment</button>` : ''}
+                                ${rcp ? `<a href="/api/agristore/receipts/${rcp.id}/download" style="color:#dc2626;font-weight:700;font-size:0.78rem;text-decoration:none;"><i class="fas fa-file-pdf"></i> PDF</a>` : ''}
+                            </td>
+                        </tr>`;
+                    }).join('');
+                } else {
+                    lbBody.innerHTML = '<tr><td colspan="6" style="padding:20px; text-align:center; color:#64748b;">No stored lots yet.</td></tr>';
+                }
+            }
         } catch (e) {
             console.error('Error loading AgriStore admin overview:', e);
         }
@@ -2336,6 +2422,53 @@
             el.textContent = `₹${(qty * rate * days).toFixed(2)}`;
         });
     }
+    async function adminWithdrawalApprove(wdId, defaultKg) {
+        const qtyStr = prompt('Enter actual quantity (kg) to release:', String(defaultKg));
+        if (!qtyStr) return;
+        const qty = parseFloat(qtyStr);
+        if (!confirm(`Confirm release of ${qty} kg? Inventory and capacity will be updated.`)) return;
+        const msg = document.getElementById('asBookingMsg');
+        const res = await fetch(`/api/agristore/withdrawals/${wdId}/approve`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ released_kg: qty })
+        });
+        const p = await res.json();
+        if (p.success) { msg.textContent = 'Withdrawal released & PDF receipt generated.'; msg.style.color = '#16a34a'; loadAgriStoreAdmin(); }
+        else { msg.textContent = p.error || 'Release failed.'; msg.style.color = '#dc2626'; }
+    }
+
+    async function adminWithdrawalReject(wdId) {
+        const reason = prompt('Enter rejection reason:');
+        if (!reason) return;
+        const msg = document.getElementById('asBookingMsg');
+        const res = await fetch(`/api/agristore/withdrawals/${wdId}/reject`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ reason })
+        });
+        const p = await res.json();
+        if (p.success) { loadAgriStoreAdmin(); }
+        else { msg.textContent = p.error || 'Rejection failed.'; msg.style.color = '#dc2626'; }
+    }
+
+    async function adminRecordPayment(lotId, defaultAmt) {
+        const amtStr = prompt('Enter verified payment amount (INR):', String(defaultAmt));
+        if (!amtStr) return;
+        const ref = prompt('Enter transaction reference (e.g. UPI-123456):', 'TXN-' + Date.now());
+        if (!ref) return;
+        const mode = prompt('Payment mode (upi, cash, bank_transfer, card, cheque):', 'upi') || 'upi';
+        const msg = document.getElementById('asBookingMsg');
+        const res = await fetch('/api/agristore/payments', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ lot_id: lotId, amount_inr: parseFloat(amtStr), payment_ref: ref, payment_mode: mode, status: 'successful' })
+        });
+        const p = await res.json();
+        if (p.success) { msg.textContent = 'Payment recorded & receipt issued.'; msg.style.color = '#16a34a'; loadAgriStoreAdmin(); }
+        else { msg.textContent = p.error || 'Payment failed.'; msg.style.color = '#dc2626'; }
+    }
+
     function switchAdminPanel(panelId) {
         document.querySelectorAll('.admin-tab-panel').forEach(p => p.classList.remove('active'));
         document.querySelectorAll('.admin-kpi-nav-card').forEach(c => c.classList.remove('active'));

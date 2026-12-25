@@ -6,6 +6,8 @@ connection pool and session-based authentication / RBAC.
 """
 
 import io
+import json
+import math
 import secrets
 from datetime import datetime
 import qrcode
@@ -20,6 +22,9 @@ VALID_STORAGE_TYPES = ("ambient", "cold_storage", "hermetic")
 VALID_STAFF_ROLES = ("operator", "inspector", "manager", "warehouse_admin")
 VALID_BOOKING_UNITS = ("kg", "quintal", "ton", "bags")
 VALID_BOOKING_STATUSES = ("pending", "approved", "rejected", "cancelled", "completed")
+VALID_WITHDRAWAL_STATUSES = ("pending", "approved", "rejected", "completed")
+VALID_PAYMENT_MODES = ("upi", "cash", "bank_transfer", "card", "cheque")
+VALID_PAYMENT_STATUSES = ("pending", "successful", "failed", "refunded")
 
 AGRISTORE_TABLES = (
     "warehouses",
@@ -289,13 +294,40 @@ def init_warehouse_db():
             "CREATE INDEX IF NOT EXISTS idx_mov_lot ON storage_movements(lot_id)",
             "CREATE INDEX IF NOT EXISTS idx_charges_farmer ON storage_charges(farmer_user_id)",
             "CREATE INDEX IF NOT EXISTS idx_access_user ON warehouse_access_logs(user_id)",
+            """
+            CREATE TABLE IF NOT EXISTS storage_withdrawals (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                withdrawal_code TEXT UNIQUE NOT NULL,
+                lot_id INTEGER NOT NULL,
+                warehouse_id INTEGER NOT NULL,
+                farmer_user_id INTEGER NOT NULL,
+                requested_kg REAL NOT NULL,
+                released_kg REAL NOT NULL DEFAULT 0,
+                withdrawal_type TEXT NOT NULL DEFAULT 'partial',
+                status TEXT NOT NULL DEFAULT 'pending',
+                notes TEXT,
+                rejection_reason TEXT,
+                reviewed_by INTEGER,
+                reviewed_at TIMESTAMP,
+                released_at TIMESTAMP,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (lot_id) REFERENCES storage_lots(id),
+                FOREIGN KEY (warehouse_id) REFERENCES warehouses(id),
+                FOREIGN KEY (farmer_user_id) REFERENCES users(id)
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_wd_lot ON storage_withdrawals(lot_id)",
+            "CREATE INDEX IF NOT EXISTS idx_wd_farmer ON storage_withdrawals(farmer_user_id)",
+            "CREATE INDEX IF NOT EXISTS idx_wd_wh_status ON storage_withdrawals(warehouse_id, status)",
         ]
         for stmt in statements:
             cursor.execute(stmt)
         conn.commit()
 
-        # Safe, repeatable Day 2 column migrations (SQLite & PostgreSQL compatible)
+        # Safe, repeatable Day 2 & Day 3 column migrations (SQLite & PostgreSQL compatible)
         _ensure_column(conn, "warehouses", "rate_per_kg_day", "REAL NOT NULL DEFAULT 0.05")
+        _ensure_column(conn, "warehouses", "tax_rate_pct", "REAL NOT NULL DEFAULT 0")
         _ensure_column(conn, "warehouse_zones", "updated_at", "TIMESTAMP")
         _ensure_column(conn, "warehouse_staff", "assigned_by", "INTEGER")
         _ensure_column(conn, "warehouse_staff", "updated_by", "INTEGER")
@@ -310,11 +342,31 @@ def init_warehouse_db():
         _ensure_column(conn, "storage_lots", "storage_location", "TEXT")
         _ensure_column(conn, "storage_lots", "intake_photo_path", "TEXT")
         _ensure_column(conn, "storage_lots", "created_by", "INTEGER")
+        _ensure_column(conn, "storage_lots", "agreed_rate_per_kg_day", "REAL NOT NULL DEFAULT 0.05")
+        _ensure_column(conn, "storage_lots", "original_quantity_kg", "REAL")
+        _ensure_column(conn, "storage_lots", "remaining_quantity_kg", "REAL")
         _ensure_column(conn, "storage_items", "unit", "TEXT NOT NULL DEFAULT 'kg'")
         _ensure_column(conn, "storage_items", "gross_weight_kg", "REAL")
         _ensure_column(conn, "storage_items", "tare_weight_kg", "REAL")
         _ensure_column(conn, "storage_items", "net_weight_kg", "REAL")
+        _ensure_column(conn, "storage_items", "original_quantity_kg", "REAL")
         _ensure_column(conn, "storage_inspections", "condition", "TEXT DEFAULT 'good'")
+        _ensure_column(conn, "storage_charges", "withdrawal_id", "INTEGER")
+        _ensure_column(conn, "storage_charges", "charge_type", "TEXT NOT NULL DEFAULT 'finalized'")
+        _ensure_column(conn, "storage_charges", "billable_quantity_kg", "REAL NOT NULL DEFAULT 0")
+        _ensure_column(conn, "storage_charges", "tax_rate_pct", "REAL NOT NULL DEFAULT 0")
+        _ensure_column(conn, "storage_charges", "tax_amount_inr", "REAL NOT NULL DEFAULT 0")
+        _ensure_column(conn, "storage_charges", "total_amount_inr", "REAL NOT NULL DEFAULT 0")
+        _ensure_column(conn, "storage_charges", "period_start", "TIMESTAMP")
+        _ensure_column(conn, "storage_charges", "period_end", "TIMESTAMP")
+        _ensure_column(conn, "storage_payments", "lot_id", "INTEGER")
+        _ensure_column(conn, "storage_payments", "recorded_by", "INTEGER")
+        _ensure_column(conn, "storage_payments", "notes", "TEXT")
+        _ensure_column(conn, "storage_receipts", "withdrawal_id", "INTEGER")
+        _ensure_column(conn, "storage_receipts", "payment_id", "INTEGER")
+        _ensure_column(conn, "storage_receipts", "charge_id", "INTEGER")
+        _ensure_column(conn, "storage_receipts", "receipt_payload", "TEXT")
+        _ensure_column(conn, "storage_receipts", "issued_by", "INTEGER")
         conn.commit()
     finally:
         conn.close()
@@ -466,19 +518,276 @@ def _iso_utc(val):
     return s
 
 
+def _compute_billable_days(start_ts, end_ts=None):
+    """Consistent minimum 1-day billing duration from start_ts to end_ts (or UTC now)."""
+    iso_start = _iso_utc(start_ts)
+    if not iso_start:
+        return 1
+    try:
+        dt_start = datetime.strptime(iso_start, "%Y-%m-%dT%H:%M:%SZ")
+        if end_ts:
+            iso_end = _iso_utc(end_ts)
+            dt_end = datetime.strptime(iso_end, "%Y-%m-%dT%H:%M:%SZ")
+        else:
+            dt_end = datetime.utcnow()
+        elapsed_sec = max(0.0, (dt_end - dt_start).total_seconds())
+        return max(1, int(math.ceil(elapsed_sec / 86400.0)) if elapsed_sec > 0 else 1)
+    except Exception:
+        return 1
+
+
 def _compute_live_storage_price(intake_at, quantity_kg, rate_per_kg_day=0.05):
     qty = float(quantity_kg or 0.0)
     rate = float(rate_per_kg_day or 0.05)
     if qty <= 0 or not intake_at:
         return 0.0
-    iso = _iso_utc(intake_at)
-    try:
-        dt = datetime.strptime(iso, "%Y-%m-%dT%H:%M:%SZ")
-        elapsed_sec = max(0.0, (datetime.utcnow() - dt).total_seconds())
-        days = max(1, int((elapsed_sec + 86399) // 86400))
-    except Exception:
-        days = 1
+    days = _compute_billable_days(intake_at)
     return round(qty * rate * days, 2)
+
+
+def _get_lot_billing_summary(conn, lot_id):
+    """
+    Compute complete, double-billing-free billing summary for a storage lot:
+    - Finalized charges (`storage_charges`) apply strictly to released quantities.
+    - Accrued charges apply strictly to current `remaining_quantity_kg`.
+    """
+    lot = conn.execute(
+        """
+        SELECT l.*, w.name AS warehouse_name, w.address AS warehouse_address,
+               COALESCE(w.rate_per_kg_day, 0.05) AS wh_rate_per_kg_day,
+               COALESCE(w.tax_rate_pct, 0) AS tax_rate_pct,
+               i.commodity, i.variety, i.quantity_kg AS item_qty_kg, i.unit, i.quality_grade,
+               i.original_quantity_kg AS item_orig_kg
+        FROM storage_lots l
+        JOIN warehouses w ON w.id = l.warehouse_id
+        LEFT JOIN storage_items i ON i.lot_id = l.id
+        WHERE l.id = ?
+        """,
+        (int(lot_id),),
+    ).fetchone()
+    if not lot:
+        return None
+
+    lot_d = dict(lot)
+    orig_qty = float(
+        lot_d.get("original_quantity_kg")
+        if lot_d.get("original_quantity_kg") is not None
+        else (lot_d.get("item_orig_kg") if lot_d.get("item_orig_kg") is not None else (lot_d.get("item_qty_kg") or 0.0))
+    )
+    rem_qty = float(
+        lot_d.get("remaining_quantity_kg")
+        if lot_d.get("remaining_quantity_kg") is not None
+        else (0.0 if lot_d.get("status") == "released" else (lot_d.get("item_qty_kg") or 0.0))
+    )
+    released_qty = round(max(0.0, orig_qty - rem_qty), 3)
+    agreed_rate = float(lot_d.get("agreed_rate_per_kg_day") or lot_d.get("wh_rate_per_kg_day") or 0.05)
+    tax_rate = float(lot_d.get("tax_rate_pct") or 0.0)
+
+    charges_rows = conn.execute(
+        "SELECT * FROM storage_charges WHERE lot_id = ? ORDER BY id ASC",
+        (int(lot_id),),
+    ).fetchall()
+    finalized_charges = [dict(r) for r in charges_rows]
+    finalized_total = round(
+        sum(
+            float(
+                c.get("total_amount_inr")
+                if c.get("total_amount_inr")
+                else (c.get("amount_inr") or 0.0)
+            )
+            for c in finalized_charges
+        ),
+        2,
+    )
+
+    end_ref = lot_d.get("released_at") if lot_d.get("status") == "released" else None
+    elapsed_days = _compute_billable_days(lot_d.get("intake_at"), end_ref)
+
+    accrued_base = round(rem_qty * agreed_rate * elapsed_days, 2) if rem_qty > 0 else 0.0
+    accrued_tax = round(accrued_base * (tax_rate / 100.0), 2) if tax_rate > 0 else 0.0
+    accrued_total = round(accrued_base + accrued_tax, 2)
+    total_charges = round(finalized_total + accrued_total, 2)
+
+    pay_rows = conn.execute(
+        "SELECT * FROM storage_payments WHERE lot_id = ? ORDER BY id DESC",
+        (int(lot_id),),
+    ).fetchall()
+    payments = [dict(r) for r in pay_rows]
+    paid_total = round(
+        sum(float(p.get("amount_inr") or 0.0) for p in payments if p.get("status") == "successful"),
+        2,
+    )
+    outstanding = round(max(0.0, total_charges - paid_total), 2)
+
+    if total_charges <= 0:
+        pay_status = "settled"
+    elif outstanding <= 0.009:
+        pay_status = "paid"
+    elif paid_total > 0:
+        pay_status = "partial"
+    else:
+        pay_status = "pending"
+
+    return {
+        "lot_id": int(lot_id),
+        "lot_code": lot_d["lot_code"],
+        "warehouse_id": int(lot_d["warehouse_id"]),
+        "warehouse_name": lot_d["warehouse_name"],
+        "warehouse_address": lot_d.get("warehouse_address") or "",
+        "farmer_user_id": int(lot_d["farmer_user_id"]),
+        "commodity": lot_d.get("commodity") or "",
+        "unit": lot_d.get("unit") or "kg",
+        "lot_status": lot_d.get("status"),
+        "original_quantity_kg": orig_qty,
+        "remaining_quantity_kg": rem_qty,
+        "released_quantity_kg": released_qty,
+        "agreed_rate_per_kg_day": agreed_rate,
+        "tax_rate_pct": tax_rate,
+        "intake_at_iso": _iso_utc(lot_d.get("intake_at")),
+        "released_at_iso": _iso_utc(lot_d.get("released_at")),
+        "timer_stopped": lot_d.get("status") == "released",
+        "elapsed_days": elapsed_days,
+        "finalized_charges": finalized_charges,
+        "finalized_total_inr": finalized_total,
+        "accrued_remaining_inr": accrued_total,
+        "total_charges_inr": total_charges,
+        "paid_total_inr": paid_total,
+        "outstanding_inr": outstanding,
+        "payment_status": pay_status,
+        "payments": payments,
+    }
+
+
+def _issue_receipt(conn, lot_id, receipt_type, issued_by, withdrawal_id=None, payment_id=None, charge_id=None, extra=None):
+    """Create an immutable receipt record with full snapshot payload in storage_receipts."""
+    summary = _get_lot_billing_summary(conn, lot_id)
+    if not summary:
+        return None
+    prefix_map = {
+        "intake": "RCP-IN",
+        "partial_withdrawal": "RCP-PWD",
+        "final_withdrawal": "RCP-FWD",
+        "billing": "RCP-BIL",
+        "payment": "RCP-PAY",
+    }
+    prefix = prefix_map.get(receipt_type, "RCP")
+    receipt_no = f"{prefix}-{lot_id}-{secrets.token_hex(4).upper()}"
+
+    rep_row = conn.execute("SELECT username FROM users WHERE id = ? LIMIT 1", (int(issued_by),)).fetchone()
+    rep_name = rep_row["username"] if rep_row else f"Staff #{issued_by}"
+
+    payload = {
+        "receipt_no": receipt_no,
+        "receipt_type": receipt_type,
+        "issued_at": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "warehouse_name": summary["warehouse_name"],
+        "warehouse_address": summary["warehouse_address"] or "Registered AgriStore Facility",
+        "farmer_ref": f"Farmer ID #{summary['farmer_user_id']}",
+        "lot_id": summary["lot_id"],
+        "lot_code": summary["lot_code"],
+        "commodity": summary["commodity"],
+        "original_quantity_kg": summary["original_quantity_kg"],
+        "released_quantity_kg": summary["released_quantity_kg"],
+        "remaining_quantity_kg": summary["remaining_quantity_kg"],
+        "rate_per_kg_day": summary["agreed_rate_per_kg_day"],
+        "billable_days": summary["elapsed_days"],
+        "total_charges_inr": summary["total_charges_inr"],
+        "paid_total_inr": summary["paid_total_inr"],
+        "outstanding_inr": summary["outstanding_inr"],
+        "payment_status": summary["payment_status"],
+        "authorized_representative": rep_name,
+    }
+    if extra:
+        payload.update(extra)
+
+    conn.execute(
+        """
+        INSERT INTO storage_receipts
+        (receipt_no, lot_id, farmer_user_id, receipt_type, withdrawal_id, payment_id, charge_id, receipt_payload, issued_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            receipt_no,
+            int(lot_id),
+            summary["farmer_user_id"],
+            receipt_type,
+            withdrawal_id,
+            payment_id,
+            charge_id,
+            json.dumps(payload),
+            int(issued_by),
+        ),
+    )
+    row = conn.execute("SELECT * FROM storage_receipts WHERE receipt_no = ?", (receipt_no,)).fetchone()
+    return dict(row)
+
+
+def _pdf_escape(text):
+    return str(text or "").replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+
+def _build_receipt_pdf_bytes(receipt_dict):
+    """Build a valid, zero-dependency PDF-1.4 digital receipt from immutable receipt payload."""
+    try:
+        payload = json.loads(receipt_dict.get("receipt_payload") or "{}")
+    except Exception:
+        payload = {}
+
+    lines = [
+        ("KrishiSense AgriStore - Official Digital Receipt", True),
+        ("------------------------------------------------------------", False),
+        (f"Receipt No       : {payload.get('receipt_no') or receipt_dict.get('receipt_no')}", False),
+        (f"Receipt Type     : {str(payload.get('receipt_type') or receipt_dict.get('receipt_type')).upper()}", False),
+        (f"Issued At (UTC)  : {payload.get('issued_at') or receipt_dict.get('issued_at')}", False),
+        (f"Warehouse        : {payload.get('warehouse_name', '--')}", False),
+        (f"Address          : {payload.get('warehouse_address', '--')}", False),
+        (f"Farmer Reference : {payload.get('farmer_ref', '--')}", False),
+        (f"Storage Lot      : {payload.get('lot_code', '--')} (ID #{payload.get('lot_id', '--')})", False),
+        (f"Commodity        : {payload.get('commodity', '--')}", False),
+        (f"Original Qty     : {payload.get('original_quantity_kg', 0)} kg", False),
+        (f"Released Qty     : {payload.get('released_quantity_kg', 0)} kg", False),
+        (f"Remaining Qty    : {payload.get('remaining_quantity_kg', 0)} kg", False),
+        (f"Storage Rate     : INR {payload.get('rate_per_kg_day', 0.05)} / kg / day", False),
+        (f"Billable Days    : {payload.get('billable_days', 1)} day(s)", False),
+        (f"Total Charges    : INR {payload.get('total_charges_inr', 0)}", False),
+        (f"Amount Paid      : INR {payload.get('paid_total_inr', 0)}", False),
+        (f"Outstanding Bal  : INR {payload.get('outstanding_inr', 0)}", False),
+        (f"Payment Status   : {str(payload.get('payment_status', 'pending')).upper()}", False),
+        (f"Authorized Rep   : {payload.get('authorized_representative', 'Warehouse Officer')}", False),
+        ("------------------------------------------------------------", False),
+        ("Immutable AgriStore digital record. Verify via KrishiSense.", False),
+    ]
+
+    stream_cmds = ["BT", "/F1 11 Tf", "50 760 Td", "18 TL"]
+    for idx, (text, is_bold) in enumerate(lines):
+        if idx == 0 and is_bold:
+            stream_cmds.append("/F1 14 Tf")
+            stream_cmds.append(f"({_pdf_escape(text)}) Tj T*")
+            stream_cmds.append("/F1 11 Tf")
+        else:
+            stream_cmds.append(f"({_pdf_escape(text)}) Tj T*")
+    stream_cmds.append("ET")
+    stream_bytes = "\n".join(stream_cmds).encode("latin-1", errors="replace")
+
+    objs = [
+        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+        b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n",
+        f"4 0 obj\n<< /Length {len(stream_bytes)} >>\nstream\n".encode("ascii") + stream_bytes + b"\nendstream\nendobj\n",
+        b"5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
+    ]
+
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = [0]
+    for o in objs:
+        offsets.append(len(out))
+        out.extend(o)
+    xref_pos = len(out)
+    out.extend(f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode("ascii"))
+    for off in offsets[1:]:
+        out.extend(f"{off:010d} 00000 n \n".encode("ascii"))
+    out.extend(f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n".encode("ascii"))
+    return io.BytesIO(bytes(out))
 
 
 def _begin_tx(conn):
@@ -590,8 +899,9 @@ def agristore_landing():
 
         lot_rows = conn.execute(
             """
-            SELECT l.id, l.lot_code, l.lot_qr_token, l.warehouse_id, l.status, l.intake_at, w.name AS warehouse_name,
-                   COALESCE(w.rate_per_kg_day, 0.05) AS rate_per_kg_day,
+            SELECT l.id, l.lot_code, l.lot_qr_token, l.warehouse_id, l.status, l.intake_at, l.released_at,
+                   l.original_quantity_kg, l.remaining_quantity_kg, l.agreed_rate_per_kg_day,
+                   w.name AS warehouse_name, COALESCE(w.rate_per_kg_day, 0.05) AS rate_per_kg_day,
                    i.commodity, i.variety, i.quantity_kg, i.unit, i.quality_grade
             FROM storage_lots l
             JOIN warehouses w ON w.id = l.warehouse_id
@@ -605,9 +915,23 @@ def agristore_landing():
         for r in lot_rows:
             d = dict(r)
             d["intake_at_iso"] = _iso_utc(d.get("intake_at"))
-            d["live_price_inr"] = _compute_live_storage_price(
-                d.get("intake_at"), d.get("quantity_kg"), d.get("rate_per_kg_day")
-            )
+            d["released_at_iso"] = _iso_utc(d.get("released_at"))
+            d["timer_stopped"] = d.get("status") == "released"
+            bill = _get_lot_billing_summary(conn, d["id"])
+            if bill:
+                d["original_quantity_kg"] = bill["original_quantity_kg"]
+                d["remaining_quantity_kg"] = bill["remaining_quantity_kg"]
+                d["released_quantity_kg"] = bill["released_quantity_kg"]
+                d["agreed_rate_per_kg_day"] = bill["agreed_rate_per_kg_day"]
+                d["live_price_inr"] = bill["total_charges_inr"]
+                d["paid_total_inr"] = bill["paid_total_inr"]
+                d["outstanding_inr"] = bill["outstanding_inr"]
+                d["payment_status"] = bill["payment_status"]
+                d["elapsed_days"] = bill["elapsed_days"]
+            else:
+                d["live_price_inr"] = 0.0
+                d["outstanding_inr"] = 0.0
+                d["payment_status"] = "pending"
             lots.append(d)
 
         dir_rows = conn.execute(
@@ -684,10 +1008,81 @@ def agristore_landing():
                     (user_id,),
                 ).fetchall()
             operator_bookings = [dict(r) for r in op_rows]
+
+        wd_rows = conn.execute(
+            """
+            SELECT wd.*, l.lot_code, w.name AS warehouse_name, i.commodity
+            FROM storage_withdrawals wd
+            JOIN storage_lots l ON l.id = wd.lot_id
+            JOIN warehouses w ON w.id = wd.warehouse_id
+            LEFT JOIN storage_items i ON i.lot_id = l.id
+            WHERE wd.farmer_user_id = ?
+            ORDER BY wd.id DESC
+            """,
+            (user_id,),
+        ).fetchall()
+        withdrawals = [dict(r) for r in wd_rows]
+
+        pay_rows = conn.execute(
+            """
+            SELECT p.*, l.lot_code, w.name AS warehouse_name
+            FROM storage_payments p
+            LEFT JOIN storage_lots l ON l.id = p.lot_id
+            LEFT JOIN warehouses w ON w.id = l.warehouse_id
+            WHERE p.farmer_user_id = ?
+            ORDER BY p.id DESC
+            """,
+            (user_id,),
+        ).fetchall()
+        payments = [dict(r) for r in pay_rows]
+
+        rcp_rows = conn.execute(
+            """
+            SELECT r.*, l.lot_code, w.name AS warehouse_name
+            FROM storage_receipts r
+            JOIN storage_lots l ON l.id = r.lot_id
+            JOIN warehouses w ON w.id = l.warehouse_id
+            WHERE r.farmer_user_id = ?
+            ORDER BY r.id DESC
+            """,
+            (user_id,),
+        ).fetchall()
+        receipts = [dict(r) for r in rcp_rows]
+
+        operator_withdrawals = []
+        if is_operator:
+            if session.get("is_admin"):
+                op_wd_rows = conn.execute(
+                    """
+                    SELECT wd.*, l.lot_code, w.name AS warehouse_name, u.username AS farmer_username, i.commodity
+                    FROM storage_withdrawals wd
+                    JOIN storage_lots l ON l.id = wd.lot_id
+                    JOIN warehouses w ON w.id = wd.warehouse_id
+                    JOIN users u ON u.id = wd.farmer_user_id
+                    LEFT JOIN storage_items i ON i.lot_id = l.id
+                    ORDER BY wd.id DESC
+                    """
+                ).fetchall()
+            else:
+                op_wd_rows = conn.execute(
+                    """
+                    SELECT wd.*, l.lot_code, w.name AS warehouse_name, u.username AS farmer_username, i.commodity
+                    FROM storage_withdrawals wd
+                    JOIN storage_lots l ON l.id = wd.lot_id
+                    JOIN warehouses w ON w.id = wd.warehouse_id
+                    JOIN users u ON u.id = wd.farmer_user_id
+                    LEFT JOIN storage_items i ON i.lot_id = l.id
+                    JOIN warehouse_staff s ON s.warehouse_id = wd.warehouse_id
+                    WHERE s.user_id = ? AND s.status = 'active'
+                    ORDER BY wd.id DESC
+                    """,
+                    (user_id,),
+                ).fetchall()
+            operator_withdrawals = [dict(r) for r in op_wd_rows]
     finally:
         conn.close()
 
-    total_stock_kg = round(sum(float(l.get("quantity_kg") or 0) for l in lots), 2)
+    total_stock_kg = round(sum(float(l.get("remaining_quantity_kg") if l.get("remaining_quantity_kg") is not None else (l.get("quantity_kg") or 0)) for l in lots), 2)
     return render_template(
         "agristore.html",
         username=username,
@@ -699,7 +1094,11 @@ def agristore_landing():
         is_operator=is_operator,
         is_admin=bool(session.get("is_admin")),
         operator_bookings=operator_bookings,
+        operator_withdrawals=operator_withdrawals,
         lots=lots,
+        withdrawals=withdrawals,
+        payments=payments,
+        receipts=receipts,
         total_stock_kg=total_stock_kg,
     )
 
@@ -1079,6 +1478,42 @@ def api_agristore_admin_overview():
             ) if d.get("intake_at") else 0.0
             bookings_out.append(d)
         lot_total = conn.execute("SELECT COUNT(*) AS cnt FROM storage_lots").fetchone()["cnt"]
+        wd_rows = conn.execute(
+            """
+            SELECT wd.*, l.lot_code, l.remaining_quantity_kg, w.name AS warehouse_name, u.username AS farmer_username, i.commodity
+            FROM storage_withdrawals wd
+            JOIN storage_lots l ON l.id = wd.lot_id
+            JOIN warehouses w ON w.id = wd.warehouse_id
+            JOIN users u ON u.id = wd.farmer_user_id
+            LEFT JOIN storage_items i ON i.lot_id = l.id
+            ORDER BY wd.id DESC
+            """
+        ).fetchall()
+        lot_rows = conn.execute("SELECT id FROM storage_lots ORDER BY id DESC").fetchall()
+        lots_billing = []
+        for lr in lot_rows:
+            s = _get_lot_billing_summary(conn, lr["id"])
+            if s:
+                lots_billing.append(s)
+        pay_rows = conn.execute(
+            """
+            SELECT p.*, l.lot_code, w.name AS warehouse_name, u.username AS farmer_username
+            FROM storage_payments p
+            LEFT JOIN storage_lots l ON l.id = p.lot_id
+            LEFT JOIN warehouses w ON w.id = l.warehouse_id
+            JOIN users u ON u.id = p.farmer_user_id
+            ORDER BY p.id DESC
+            """
+        ).fetchall()
+        rcp_rows = conn.execute(
+            """
+            SELECT r.*, l.lot_code, w.name AS warehouse_name
+            FROM storage_receipts r
+            JOIN storage_lots l ON l.id = r.lot_id
+            JOIN warehouses w ON w.id = l.warehouse_id
+            ORDER BY r.id DESC
+            """
+        ).fetchall()
         return _ok({
             "admin_user_id": user_id,
             "total_warehouses": len(warehouses),
@@ -1089,6 +1524,10 @@ def api_agristore_admin_overview():
             "total_available_kg": round(max(0.0, tot_cap - tot_used - tot_resv), 2),
             "warehouses": warehouses,
             "bookings": bookings_out,
+            "withdrawals": [dict(r) for r in wd_rows],
+            "lots": lots_billing,
+            "payments": [dict(r) for r in pay_rows],
+            "receipts": [dict(r) for r in rcp_rows],
         })
     finally:
         conn.close()
@@ -2043,24 +2482,26 @@ def api_agristore_booking_intake(booking_id):
         farmer_id = int(b_row["farmer_user_id"])
         lot_code = f"LOT-{farmer_id}-{secrets.token_hex(4).upper()}"
         lot_qr_token = f"AGLOT-{secrets.token_urlsafe(24)}"
+        wh_info = conn.execute("SELECT COALESCE(rate_per_kg_day, 0.05) AS rate_per_kg_day FROM warehouses WHERE id = ?", (warehouse_id,)).fetchone()
+        agreed_rate = float(wh_info["rate_per_kg_day"] if wh_info else 0.05)
 
         conn.execute(
             """
             INSERT INTO storage_lots
-            (lot_code, lot_qr_token, warehouse_id, zone_id, farmer_user_id, booking_id, storage_location, created_by, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'stored')
+            (lot_code, lot_qr_token, warehouse_id, zone_id, farmer_user_id, booking_id, storage_location, created_by, agreed_rate_per_kg_day, original_quantity_kg, remaining_quantity_kg, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'stored')
             """,
-            (lot_code, lot_qr_token, warehouse_id, target_zone_id, farmer_id, booking_id, storage_location, actor_id),
+            (lot_code, lot_qr_token, warehouse_id, target_zone_id, farmer_id, booking_id, storage_location, actor_id, agreed_rate, actual_kg, actual_kg),
         )
         lot_row = dict(conn.execute("SELECT * FROM storage_lots WHERE lot_code = ?", (lot_code,)).fetchone())
 
         conn.execute(
             """
             INSERT INTO storage_items
-            (lot_id, commodity, variety, quantity_kg, unit, unit_bags, quality_grade, gross_weight_kg, tare_weight_kg, net_weight_kg)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (lot_id, commodity, variety, quantity_kg, original_quantity_kg, unit, unit_bags, quality_grade, gross_weight_kg, tare_weight_kg, net_weight_kg)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (lot_row["id"], commodity, variety, actual_kg, unit, unit_bags, quality_grade, gross_val, tare_val, net_val),
+            (lot_row["id"], commodity, variety, actual_kg, actual_kg, unit, unit_bags, quality_grade, gross_val, tare_val, net_val),
         )
         conn.execute(
             """
@@ -2081,6 +2522,7 @@ def api_agristore_booking_intake(booking_id):
             "UPDATE warehouse_bookings SET status = 'completed', updated_at = CURRENT_TIMESTAMP WHERE id = ?",
             (booking_id,),
         )
+        intake_receipt = _issue_receipt(conn, lot_row["id"], "intake", actor_id)
         conn.commit()
     except Exception:
         conn.rollback()
@@ -2089,7 +2531,7 @@ def api_agristore_booking_intake(booking_id):
         conn.close()
 
     _log_access(actor_id, "booking_intake", warehouse_id=warehouse_id, details=f"{b_row['booking_code']}->{lot_code}")
-    return _ok({"lot": lot_row, "booking_status": "completed"}, 201)
+    return _ok({"lot": lot_row, "booking_status": "completed", "receipt": intake_receipt}, 201)
 
 
 def _get_authorized_lot(conn, lot_id, user_id):
@@ -2356,5 +2798,716 @@ def api_agristore_lot_movements(lot_id):
             (lot_id,),
         ).fetchall()
         return _ok({"movements": [dict(r) for r in rows]})
+    finally:
+        conn.close()
+
+
+# ------------------------------------------------------------------
+# DAY 3 TASK 1: Product Withdrawal & Release Workflow
+# ------------------------------------------------------------------
+
+def _lot_remaining_kg(conn, lot_row):
+    if lot_row.get("remaining_quantity_kg") is not None:
+        return float(lot_row["remaining_quantity_kg"])
+    if lot_row.get("status") == "released":
+        return 0.0
+    item = conn.execute("SELECT quantity_kg FROM storage_items WHERE lot_id = ? LIMIT 1", (lot_row["id"],)).fetchone()
+    return float(item["quantity_kg"] if item else 0.0)
+
+
+@warehouse_bp.route("/api/agristore/lots/<int:lot_id>/withdrawals", methods=["POST"])
+def api_agristore_lot_withdrawal_request(lot_id):
+    """Farmer requests partial or full withdrawal of their own stored lot."""
+    user_id, err = _require_farmer()
+    if err:
+        return err
+
+    init_warehouse_db()
+    data = request.get_json(silent=True) or {}
+    try:
+        requested_kg = float(data.get("requested_kg") or 0)
+    except (TypeError, ValueError):
+        return _err("Valid positive requested_kg is required", 400)
+    if requested_kg <= 0:
+        return _err("requested_kg must be positive", 400)
+    notes = (data.get("notes") or "").strip()
+
+    conn = get_connection(USER_DB_PATH, timeout=30.0)
+    try:
+        lot_row = conn.execute("SELECT * FROM storage_lots WHERE id = ?", (lot_id,)).fetchone()
+        if not lot_row:
+            return _err("Storage lot not found", 404)
+        lot_d = dict(lot_row)
+        if int(lot_d["farmer_user_id"]) != user_id:
+            return _err("Access denied: you can only withdraw your own storage lots", 403)
+        if lot_d["status"] == "released":
+            return _err("Storage lot is already fully released", 409)
+
+        rem_kg = _lot_remaining_kg(conn, lot_d)
+        if rem_kg <= 0:
+            return _err("No remaining quantity available for withdrawal", 409)
+
+        pending_sum = conn.execute(
+            "SELECT COALESCE(SUM(requested_kg), 0) AS s FROM storage_withdrawals WHERE lot_id = ? AND status = 'pending'",
+            (lot_id,),
+        ).fetchone()["s"]
+        if (float(pending_sum or 0.0) + requested_kg) > (rem_kg + 1e-6):
+            return _err(f"Requested quantity exceeds available remaining quantity ({rem_kg} kg)", 409)
+
+        wd_type = "full" if abs(requested_kg - rem_kg) <= 1e-6 else "partial"
+        wd_code = f"WD-{user_id}-{secrets.token_hex(4).upper()}"
+        conn.execute(
+            """
+            INSERT INTO storage_withdrawals
+            (withdrawal_code, lot_id, warehouse_id, farmer_user_id, requested_kg, withdrawal_type, status, notes, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, CURRENT_TIMESTAMP)
+            """,
+            (wd_code, lot_id, int(lot_d["warehouse_id"]), user_id, requested_kg, wd_type, notes),
+        )
+        conn.commit()
+        wd_row = dict(conn.execute("SELECT * FROM storage_withdrawals WHERE withdrawal_code = ?", (wd_code,)).fetchone())
+    finally:
+        conn.close()
+
+    _log_access(user_id, "request_withdrawal", warehouse_id=int(lot_d["warehouse_id"]), details=f"{wd_code}:{requested_kg}kg")
+    return _ok({"withdrawal": wd_row}, 201)
+
+
+@warehouse_bp.route("/api/agristore/withdrawals", methods=["GET"])
+def api_agristore_withdrawals_list():
+    """List withdrawal requests for farmer or authorized warehouse operator."""
+    user_id, err = _require_farmer()
+    if err:
+        return err
+
+    init_warehouse_db()
+    scope = (request.args.get("scope") or "farmer").strip().lower()
+    status_filter = (request.args.get("status") or "").strip().lower()
+
+    conn = get_connection(USER_DB_PATH, timeout=30.0)
+    try:
+        if scope == "operator":
+            if session.get("is_admin"):
+                sql = """
+                    SELECT wd.*, l.lot_code, w.name AS warehouse_name, u.username AS farmer_username, i.commodity
+                    FROM storage_withdrawals wd
+                    JOIN storage_lots l ON l.id = wd.lot_id
+                    JOIN warehouses w ON w.id = wd.warehouse_id
+                    JOIN users u ON u.id = wd.farmer_user_id
+                    LEFT JOIN storage_items i ON i.lot_id = l.id
+                    WHERE 1=1
+                """
+                params = []
+            else:
+                if not _is_warehouse_operator(user_id):
+                    return _err("Warehouse operator authorization required", 403)
+                sql = """
+                    SELECT wd.*, l.lot_code, w.name AS warehouse_name, u.username AS farmer_username, i.commodity
+                    FROM storage_withdrawals wd
+                    JOIN storage_lots l ON l.id = wd.lot_id
+                    JOIN warehouses w ON w.id = wd.warehouse_id
+                    JOIN users u ON u.id = wd.farmer_user_id
+                    LEFT JOIN storage_items i ON i.lot_id = l.id
+                    JOIN warehouse_staff s ON s.warehouse_id = wd.warehouse_id
+                    WHERE s.user_id = ? AND s.status = 'active'
+                """
+                params = [user_id]
+        else:
+            sql = """
+                SELECT wd.*, l.lot_code, w.name AS warehouse_name, i.commodity
+                FROM storage_withdrawals wd
+                JOIN storage_lots l ON l.id = wd.lot_id
+                JOIN warehouses w ON w.id = wd.warehouse_id
+                LEFT JOIN storage_items i ON i.lot_id = l.id
+                WHERE wd.farmer_user_id = ?
+            """
+            params = [user_id]
+
+        if status_filter:
+            sql += " AND wd.status = ?"
+            params.append(status_filter)
+        sql += " ORDER BY wd.id DESC"
+        rows = conn.execute(sql, tuple(params)).fetchall()
+        return _ok({"withdrawals": [dict(r) for r in rows]})
+    finally:
+        conn.close()
+
+
+@warehouse_bp.route("/api/agristore/withdrawals/<int:withdrawal_id>", methods=["GET"])
+def api_agristore_withdrawal_detail(withdrawal_id):
+    """Retrieve a single withdrawal request with RBAC."""
+    user_id, err = _require_farmer()
+    if err:
+        return err
+
+    init_warehouse_db()
+    conn = get_connection(USER_DB_PATH, timeout=30.0)
+    try:
+        row = conn.execute(
+            """
+            SELECT wd.*, l.lot_code, w.name AS warehouse_name, i.commodity
+            FROM storage_withdrawals wd
+            JOIN storage_lots l ON l.id = wd.lot_id
+            JOIN warehouses w ON w.id = wd.warehouse_id
+            LEFT JOIN storage_items i ON i.lot_id = l.id
+            WHERE wd.id = ?
+            """,
+            (withdrawal_id,),
+        ).fetchone()
+        if not row:
+            return _err("Withdrawal request not found", 404)
+        if int(row["farmer_user_id"]) != user_id and not _is_warehouse_operator(user_id, int(row["warehouse_id"])):
+            return _err("Access denied to this withdrawal request", 403)
+        return _ok({"withdrawal": dict(row)})
+    finally:
+        conn.close()
+
+
+@warehouse_bp.route("/api/agristore/withdrawals/<int:withdrawal_id>/approve", methods=["POST"])
+def api_agristore_withdrawal_approve(withdrawal_id):
+    """Approve & release a withdrawal transactionally: update lot, item, capacity, OUT movement, finalized charge & PDF receipt."""
+    init_warehouse_db()
+    conn = get_connection(USER_DB_PATH, timeout=30.0)
+    try:
+        wd = conn.execute("SELECT * FROM storage_withdrawals WHERE id = ?", (withdrawal_id,)).fetchone()
+        if not wd:
+            return _err("Withdrawal request not found", 404)
+        warehouse_id = int(wd["warehouse_id"])
+    finally:
+        conn.close()
+
+    actor_id, err = _require_operator(warehouse_id)
+    if err:
+        return err
+
+    data = request.get_json(silent=True) or {}
+    released_raw = data.get("released_kg")
+    if released_raw is not None and released_raw != "":
+        try:
+            released_kg = float(released_raw)
+        except (TypeError, ValueError):
+            return _err("Invalid released_kg", 400)
+    else:
+        released_kg = float(wd["requested_kg"] or 0.0)
+    if released_kg <= 0:
+        return _err("released_kg must be positive", 400)
+
+    conn = get_connection(USER_DB_PATH, timeout=30.0)
+    try:
+        _begin_tx(conn)
+        wd_row = conn.execute("SELECT * FROM storage_withdrawals WHERE id = ?", (withdrawal_id,)).fetchone()
+        if wd_row["status"] != "pending":
+            conn.rollback()
+            return _err(f"Invalid status transition from '{wd_row['status']}' to 'completed'", 409)
+
+        lot_id = int(wd_row["lot_id"])
+        lot_row = dict(conn.execute("SELECT * FROM storage_lots WHERE id = ?", (lot_id,)).fetchone())
+        if lot_row["status"] == "released":
+            conn.rollback()
+            return _err("Lot is already fully released", 409)
+
+        rem_kg = _lot_remaining_kg(conn, lot_row)
+        if released_kg > (rem_kg + 1e-6):
+            conn.rollback()
+            return _err(f"Cannot release {released_kg} kg; only {rem_kg} kg remaining", 409)
+
+        new_remaining = round(max(0.0, rem_kg - released_kg), 3)
+        is_full = new_remaining <= 0.001
+        if is_full:
+            new_remaining = 0.0
+            new_lot_status = "released"
+            actual_wd_type = "full"
+            receipt_type = "final_withdrawal"
+        else:
+            new_lot_status = "partially_released"
+            actual_wd_type = "partial"
+            receipt_type = "partial_withdrawal"
+
+        orig_qty = float(
+            lot_row.get("original_quantity_kg")
+            if lot_row.get("original_quantity_kg") is not None
+            else rem_kg
+        )
+
+        # Preserve original_quantity_kg, update remaining_quantity_kg & status; stop timer ONLY on full release
+        if is_full:
+            conn.execute(
+                """
+                UPDATE storage_lots
+                SET original_quantity_kg = ?, remaining_quantity_kg = 0, status = 'released', released_at = CURRENT_TIMESTAMP
+                WHERE id = ?
+                """,
+                (orig_qty, lot_id),
+            )
+        else:
+            conn.execute(
+                """
+                UPDATE storage_lots
+                SET original_quantity_kg = ?, remaining_quantity_kg = ?, status = 'partially_released'
+                WHERE id = ?
+                """,
+                (orig_qty, new_remaining, lot_id),
+            )
+
+        conn.execute(
+            """
+            UPDATE storage_items
+            SET quantity_kg = ?, original_quantity_kg = COALESCE(original_quantity_kg, ?)
+            WHERE lot_id = ?
+            """,
+            (new_remaining, orig_qty, lot_id),
+        )
+
+        # Record OUT movement
+        conn.execute(
+            """
+            INSERT INTO storage_movements (lot_id, actor_user_id, movement_type, quantity_kg, notes)
+            VALUES (?, ?, 'OUT', ?, ?)
+            """,
+            (lot_id, actor_id, released_kg, f"{actual_wd_type.title()} release via {wd_row['withdrawal_code']}"),
+        )
+
+        # Decrease used_capacity_kg safely without going negative
+        cap = _get_capacity_row(conn, warehouse_id, lot_row.get("zone_id"))
+        if cap:
+            cur_used = float(cap["used_capacity_kg"] or 0.0)
+            conn.execute(
+                "UPDATE warehouse_capacity SET used_capacity_kg = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                (round(max(0.0, cur_used - released_kg), 3), cap["id"]),
+            )
+
+        # Finalize storage charge ONLY for released_kg (prevents double billing)
+        wh_row = conn.execute(
+            "SELECT COALESCE(rate_per_kg_day, 0.05) AS rate_per_kg_day, COALESCE(tax_rate_pct, 0) AS tax_rate_pct FROM warehouses WHERE id = ?",
+            (warehouse_id,),
+        ).fetchone()
+        agreed_rate = float(lot_row.get("agreed_rate_per_kg_day") or (wh_row["rate_per_kg_day"] if wh_row else 0.05))
+        tax_rate = float(wh_row["tax_rate_pct"] if wh_row else 0.0)
+        bill_days = _compute_billable_days(lot_row.get("intake_at"))
+        base_amt = round(released_kg * agreed_rate * bill_days, 2)
+        tax_amt = round(base_amt * (tax_rate / 100.0), 2) if tax_rate > 0 else 0.0
+        tot_amt = round(base_amt + tax_amt, 2)
+
+        conn.execute(
+            """
+            INSERT INTO storage_charges
+            (lot_id, farmer_user_id, withdrawal_id, charge_type, billable_quantity_kg, rate_per_kg_day, days_billed, amount_inr, tax_rate_pct, tax_amount_inr, total_amount_inr, period_start, period_end, status)
+            VALUES (?, ?, ?, 'finalized', ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, 'unpaid')
+            """,
+            (
+                lot_id,
+                int(wd_row["farmer_user_id"]),
+                withdrawal_id,
+                released_kg,
+                agreed_rate,
+                bill_days,
+                base_amt,
+                tax_rate,
+                tax_amt,
+                tot_amt,
+                lot_row.get("intake_at"),
+            ),
+        )
+        charge_row = dict(
+            conn.execute("SELECT * FROM storage_charges WHERE withdrawal_id = ? ORDER BY id DESC LIMIT 1", (withdrawal_id,)).fetchone()
+        )
+
+        conn.execute(
+            """
+            UPDATE storage_withdrawals
+            SET status = 'completed', released_kg = ?, withdrawal_type = ?, reviewed_by = ?,
+                reviewed_at = CURRENT_TIMESTAMP, released_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+            """,
+            (released_kg, actual_wd_type, actor_id, withdrawal_id),
+        )
+
+        receipt_row = _issue_receipt(
+            conn,
+            lot_id,
+            receipt_type,
+            actor_id,
+            withdrawal_id=withdrawal_id,
+            charge_id=charge_row["id"],
+            extra={"this_release_kg": released_kg, "this_charge_inr": tot_amt},
+        )
+        conn.commit()
+        updated_wd = dict(conn.execute("SELECT * FROM storage_withdrawals WHERE id = ?", (withdrawal_id,)).fetchone())
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+    _log_access(actor_id, "approve_withdrawal", warehouse_id=warehouse_id, details=f"{updated_wd['withdrawal_code']}:{released_kg}kg")
+    return _ok({
+        "withdrawal": updated_wd,
+        "lot_status": new_lot_status,
+        "remaining_quantity_kg": new_remaining,
+        "charge": charge_row,
+        "receipt": receipt_row,
+    })
+
+
+@warehouse_bp.route("/api/agristore/withdrawals/<int:withdrawal_id>/reject", methods=["POST"])
+def api_agristore_withdrawal_reject(withdrawal_id):
+    """Reject a pending withdrawal request with a mandatory reason."""
+    init_warehouse_db()
+    conn = get_connection(USER_DB_PATH, timeout=30.0)
+    try:
+        wd = conn.execute("SELECT * FROM storage_withdrawals WHERE id = ?", (withdrawal_id,)).fetchone()
+        if not wd:
+            return _err("Withdrawal request not found", 404)
+        warehouse_id = int(wd["warehouse_id"])
+    finally:
+        conn.close()
+
+    actor_id, err = _require_operator(warehouse_id)
+    if err:
+        return err
+
+    data = request.get_json(silent=True) or {}
+    reason = (data.get("reason") or data.get("rejection_reason") or "").strip()
+    if not reason or len(reason) < 3:
+        return _err("Rejection reason is required (at least 3 characters)", 400)
+
+    conn = get_connection(USER_DB_PATH, timeout=30.0)
+    try:
+        _begin_tx(conn)
+        wd = conn.execute("SELECT * FROM storage_withdrawals WHERE id = ?", (withdrawal_id,)).fetchone()
+        if wd["status"] != "pending":
+            conn.rollback()
+            return _err(f"Invalid status transition from '{wd['status']}' to 'rejected'", 409)
+        conn.execute(
+            """
+            UPDATE storage_withdrawals
+            SET status = 'rejected', rejection_reason = ?, reviewed_by = ?, reviewed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+            """,
+            (reason, actor_id, withdrawal_id),
+        )
+        conn.commit()
+        updated = dict(conn.execute("SELECT * FROM storage_withdrawals WHERE id = ?", (withdrawal_id,)).fetchone())
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+    _log_access(actor_id, "reject_withdrawal", warehouse_id=warehouse_id, details=f"{updated['withdrawal_code']}:{reason}")
+    return _ok({"withdrawal": updated})
+
+
+# ------------------------------------------------------------------
+# DAY 3 TASK 2 & 3: Billing & Payments
+# ------------------------------------------------------------------
+
+@warehouse_bp.route("/api/agristore/lots/<int:lot_id>/billing", methods=["GET"])
+def api_agristore_lot_billing(lot_id):
+    """Return itemized finalized + accrued charges, payments, and outstanding balance for a lot."""
+    user_id, err = _require_farmer()
+    if err:
+        return err
+
+    init_warehouse_db()
+    conn = get_connection(USER_DB_PATH, timeout=30.0)
+    try:
+        summary = _get_lot_billing_summary(conn, lot_id)
+        if not summary:
+            return _err("Storage lot not found", 404)
+        if summary["farmer_user_id"] != user_id and not _is_warehouse_operator(user_id, summary["warehouse_id"]):
+            return _err("Access denied to this lot's billing", 403)
+        return _ok({"billing": summary})
+    finally:
+        conn.close()
+
+
+@warehouse_bp.route("/api/agristore/payments", methods=["GET", "POST"])
+def api_agristore_payments():
+    """List payments (farmer/operator) or record a verified manual payment (operator/admin only)."""
+    init_warehouse_db()
+
+    if request.method == "GET":
+        user_id, err = _require_farmer()
+        if err:
+            return err
+        scope = (request.args.get("scope") or "farmer").strip().lower()
+        conn = get_connection(USER_DB_PATH, timeout=30.0)
+        try:
+            if scope == "operator":
+                if session.get("is_admin"):
+                    rows = conn.execute(
+                        """
+                        SELECT p.*, l.lot_code, w.name AS warehouse_name, u.username AS farmer_username
+                        FROM storage_payments p
+                        LEFT JOIN storage_lots l ON l.id = p.lot_id
+                        LEFT JOIN warehouses w ON w.id = l.warehouse_id
+                        JOIN users u ON u.id = p.farmer_user_id
+                        ORDER BY p.id DESC
+                        """
+                    ).fetchall()
+                else:
+                    if not _is_warehouse_operator(user_id):
+                        return _err("Warehouse operator authorization required", 403)
+                    rows = conn.execute(
+                        """
+                        SELECT p.*, l.lot_code, w.name AS warehouse_name, u.username AS farmer_username
+                        FROM storage_payments p
+                        JOIN storage_lots l ON l.id = p.lot_id
+                        JOIN warehouses w ON w.id = l.warehouse_id
+                        JOIN users u ON u.id = p.farmer_user_id
+                        JOIN warehouse_staff s ON s.warehouse_id = l.warehouse_id
+                        WHERE s.user_id = ? AND s.status = 'active'
+                        ORDER BY p.id DESC
+                        """,
+                        (user_id,),
+                    ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT p.*, l.lot_code, w.name AS warehouse_name
+                    FROM storage_payments p
+                    LEFT JOIN storage_lots l ON l.id = p.lot_id
+                    LEFT JOIN warehouses w ON w.id = l.warehouse_id
+                    WHERE p.farmer_user_id = ?
+                    ORDER BY p.id DESC
+                    """,
+                    (user_id,),
+                ).fetchall()
+            return _ok({"payments": [dict(r) for r in rows]})
+        finally:
+            conn.close()
+
+    # POST: Operator / Admin records a verified payment
+    data = request.get_json(silent=True) or {}
+    try:
+        lot_id = int(data.get("lot_id"))
+        amount_inr = float(data.get("amount_inr") or 0)
+    except (TypeError, ValueError):
+        return _err("Valid lot_id and positive amount_inr are required", 400)
+    if amount_inr <= 0:
+        return _err("amount_inr must be positive", 400)
+
+    payment_mode = (data.get("payment_mode") or "upi").strip().lower()
+    if payment_mode not in VALID_PAYMENT_MODES:
+        return _err(f"Invalid payment_mode. Allowed: {', '.join(VALID_PAYMENT_MODES)}", 400)
+    status = (data.get("status") or "successful").strip().lower()
+    if status not in VALID_PAYMENT_STATUSES:
+        return _err(f"Invalid status. Allowed: {', '.join(VALID_PAYMENT_STATUSES)}", 400)
+    payment_ref = (data.get("payment_ref") or "").strip()
+    if not payment_ref or len(payment_ref) < 3:
+        return _err("Unique payment_ref transaction reference is required", 400)
+    notes = (data.get("notes") or "").strip()
+    charge_id = data.get("charge_id")
+
+    conn = get_connection(USER_DB_PATH, timeout=30.0)
+    try:
+        lot_row = conn.execute("SELECT * FROM storage_lots WHERE id = ?", (lot_id,)).fetchone()
+        if not lot_row:
+            return _err("Storage lot not found", 404)
+        warehouse_id = int(lot_row["warehouse_id"])
+    finally:
+        conn.close()
+
+    actor_id, err = _require_operator(warehouse_id)
+    if err:
+        return err
+
+    conn = get_connection(USER_DB_PATH, timeout=30.0)
+    try:
+        _begin_tx(conn)
+        dup = conn.execute("SELECT id FROM storage_payments WHERE payment_ref = ?", (payment_ref,)).fetchone()
+        if dup:
+            conn.rollback()
+            return _err("Duplicate payment_ref detected", 409)
+
+        summary = _get_lot_billing_summary(conn, lot_id)
+        if status == "successful" and amount_inr > (summary["outstanding_inr"] + 0.01):
+            conn.rollback()
+            return _err(f"Payment amount (INR {amount_inr}) exceeds outstanding balance (INR {summary['outstanding_inr']})", 409)
+
+        if charge_id is None:
+            unpaid_c = conn.execute(
+                "SELECT id FROM storage_charges WHERE lot_id = ? AND status != 'paid' ORDER BY id ASC LIMIT 1",
+                (lot_id,),
+            ).fetchone()
+            if unpaid_c:
+                charge_id = int(unpaid_c["id"])
+            else:
+                # Create an accrued-settlement charge snapshot if paying before release
+                conn.execute(
+                    """
+                    INSERT INTO storage_charges
+                    (lot_id, farmer_user_id, charge_type, billable_quantity_kg, rate_per_kg_day, days_billed, amount_inr, total_amount_inr, period_start, period_end, status)
+                    VALUES (?, ?, 'billing_snapshot', ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, 'unpaid')
+                    """,
+                    (
+                        lot_id,
+                        summary["farmer_user_id"],
+                        summary["remaining_quantity_kg"],
+                        summary["agreed_rate_per_kg_day"],
+                        summary["elapsed_days"],
+                        summary["accrued_remaining_inr"],
+                        summary["accrued_remaining_inr"],
+                        lot_row["intake_at"],
+                    ),
+                )
+                charge_id = int(
+                    conn.execute("SELECT id FROM storage_charges WHERE lot_id = ? ORDER BY id DESC LIMIT 1", (lot_id,)).fetchone()["id"]
+                )
+
+        conn.execute(
+            """
+            INSERT INTO storage_payments
+            (charge_id, lot_id, farmer_user_id, amount_inr, payment_ref, payment_mode, status, recorded_by, notes)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (int(charge_id), lot_id, summary["farmer_user_id"], round(amount_inr, 2), payment_ref, payment_mode, status, actor_id, notes),
+        )
+        pay_row = dict(conn.execute("SELECT * FROM storage_payments WHERE payment_ref = ?", (payment_ref,)).fetchone())
+
+        receipt_row = None
+        if status == "successful":
+            updated_summary = _get_lot_billing_summary(conn, lot_id)
+            if updated_summary["outstanding_inr"] <= 0.009:
+                conn.execute("UPDATE storage_charges SET status = 'paid' WHERE lot_id = ?", (lot_id,))
+            receipt_row = _issue_receipt(
+                conn,
+                lot_id,
+                "payment",
+                actor_id,
+                payment_id=pay_row["id"],
+                charge_id=int(charge_id),
+                extra={"payment_ref": payment_ref, "payment_amount_inr": round(amount_inr, 2), "payment_mode": payment_mode},
+            )
+        conn.commit()
+        updated_summary = _get_lot_billing_summary(conn, lot_id)
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+    _log_access(actor_id, "record_payment", warehouse_id=warehouse_id, details=f"{payment_ref}:INR{amount_inr}")
+    return _ok({"payment": pay_row, "billing": updated_summary, "receipt": receipt_row}, 201)
+
+
+@warehouse_bp.route("/api/agristore/payments/<int:payment_id>", methods=["GET"])
+def api_agristore_payment_detail(payment_id):
+    """Retrieve a single payment record with RBAC."""
+    user_id, err = _require_farmer()
+    if err:
+        return err
+
+    init_warehouse_db()
+    conn = get_connection(USER_DB_PATH, timeout=30.0)
+    try:
+        row = conn.execute(
+            """
+            SELECT p.*, l.warehouse_id, l.lot_code
+            FROM storage_payments p
+            JOIN storage_lots l ON l.id = p.lot_id
+            WHERE p.id = ?
+            """,
+            (payment_id,),
+        ).fetchone()
+        if not row:
+            return _err("Payment not found", 404)
+        if int(row["farmer_user_id"]) != user_id and not _is_warehouse_operator(user_id, int(row["warehouse_id"])):
+            return _err("Access denied to this payment record", 403)
+        return _ok({"payment": dict(row)})
+    finally:
+        conn.close()
+
+
+# ------------------------------------------------------------------
+# DAY 3 TASK 4: Digital PDF Receipts
+# ------------------------------------------------------------------
+
+@warehouse_bp.route("/api/agristore/receipts", methods=["GET"])
+def api_agristore_receipts_list():
+    """List immutable receipts for the authenticated farmer or authorized operator."""
+    user_id, err = _require_farmer()
+    if err:
+        return err
+
+    init_warehouse_db()
+    scope = (request.args.get("scope") or "farmer").strip().lower()
+    conn = get_connection(USER_DB_PATH, timeout=30.0)
+    try:
+        if scope == "operator":
+            if session.get("is_admin"):
+                rows = conn.execute(
+                    """
+                    SELECT r.*, l.lot_code, w.name AS warehouse_name
+                    FROM storage_receipts r
+                    JOIN storage_lots l ON l.id = r.lot_id
+                    JOIN warehouses w ON w.id = l.warehouse_id
+                    ORDER BY r.id DESC
+                    """
+                ).fetchall()
+            else:
+                if not _is_warehouse_operator(user_id):
+                    return _err("Warehouse operator authorization required", 403)
+                rows = conn.execute(
+                    """
+                    SELECT r.*, l.lot_code, w.name AS warehouse_name
+                    FROM storage_receipts r
+                    JOIN storage_lots l ON l.id = r.lot_id
+                    JOIN warehouses w ON w.id = l.warehouse_id
+                    JOIN warehouse_staff s ON s.warehouse_id = l.warehouse_id
+                    WHERE s.user_id = ? AND s.status = 'active'
+                    ORDER BY r.id DESC
+                    """,
+                    (user_id,),
+                ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT r.*, l.lot_code, w.name AS warehouse_name
+                FROM storage_receipts r
+                JOIN storage_lots l ON l.id = r.lot_id
+                JOIN warehouses w ON w.id = l.warehouse_id
+                WHERE r.farmer_user_id = ?
+                ORDER BY r.id DESC
+                """,
+                (user_id,),
+            ).fetchall()
+        return _ok({"receipts": [dict(r) for r in rows]})
+    finally:
+        conn.close()
+
+
+@warehouse_bp.route("/api/agristore/receipts/<int:receipt_id>/download", methods=["GET"])
+def api_agristore_receipt_download(receipt_id):
+    """Download an immutable PDF receipt with strict farmer/operator RBAC."""
+    user_id, err = _require_farmer()
+    if err:
+        return err
+
+    init_warehouse_db()
+    conn = get_connection(USER_DB_PATH, timeout=30.0)
+    try:
+        row = conn.execute(
+            """
+            SELECT r.*, l.warehouse_id
+            FROM storage_receipts r
+            JOIN storage_lots l ON l.id = r.lot_id
+            WHERE r.id = ?
+            """,
+            (receipt_id,),
+        ).fetchone()
+        if not row:
+            return _err("Receipt not found", 404)
+        if int(row["farmer_user_id"]) != user_id and not _is_warehouse_operator(user_id, int(row["warehouse_id"])):
+            return _err("Access denied to this receipt", 403)
+        pdf_buf = _build_receipt_pdf_bytes(dict(row))
+        filename = f"agristore_receipt_{row['receipt_no']}.pdf"
+        return send_file(
+            pdf_buf,
+            mimetype="application/pdf",
+            as_attachment=True,
+            download_name=filename,
+        )
     finally:
         conn.close()
