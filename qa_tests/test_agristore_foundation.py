@@ -49,6 +49,12 @@ class TestAgriStoreFoundation(unittest.TestCase):
         self.app_mod.create_user("agristore_farmer_1", "Pass1234!")
         self.client.post("/login", data={"username": "agristore_farmer_1", "password": "Pass1234!"})
 
+        # User dashboard links to AgriStore
+        r_dash = self.client.get("/client-dashboard")
+        self.assertEqual(r_dash.status_code, 200)
+        self.assertIn(b'href="/agristore"', r_dash.data)
+        self.assertIn(b"AgriStore", r_dash.data)
+
         # Farmer page & health
         r_page = self.client.get("/agristore")
         self.assertEqual(r_page.status_code, 200)

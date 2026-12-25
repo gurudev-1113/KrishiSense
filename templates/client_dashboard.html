@@ -895,6 +895,9 @@
             <a href="{{ url_for('telemetry_bp.telemetry_dashboard') }}" class="btn-nav" data-i18n="nav.sensornode">
                 <i class="fas fa-satellite-dish"></i> Sensor Node
             </a>
+            <a href="{{ url_for('warehouse_bp.agristore_landing') }}" class="btn-nav" data-i18n="nav.agristore">
+                <i class="fas fa-warehouse"></i> AgriStore
+            </a>
 
             {% if session.get('is_admin') %}
             <a href="{{ url_for('model_insights') }}" class="btn-nav" data-i18n="nav.insights">
@@ -945,6 +948,7 @@
                     <a href="{{ url_for('crop_bp.crop_form') }}" class="quick-pill"><i class="fa-solid fa-seedling" style="color:#10b981;"></i> Crop Advisor</a>
                     <a href="{{ url_for('disease_bp.disease_index') }}" class="quick-pill"><i class="fa-solid fa-leaf" style="color:#14b8a6;"></i> Leaf Scan</a>
                     <a href="{{ url_for('telemetry_bp.telemetry_dashboard') }}" class="quick-pill"><i class="fa-solid fa-satellite-dish" style="color:#38bdf8;"></i> IoT Sensors</a>
+                    <a href="{{ url_for('warehouse_bp.agristore_landing') }}" class="quick-pill"><i class="fa-solid fa-warehouse" style="color:#a855f7;"></i> AgriStore</a>
                 </div>
             </div>
         </div>
