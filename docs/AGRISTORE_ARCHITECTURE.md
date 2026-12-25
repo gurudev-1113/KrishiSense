@@ -1,79 +1,59 @@
-# KrishiSense — Existing Architecture & AgriStore Database Design
+# KrishiSense AgriStore — Day 1 Architecture & Database Design
 
-## 1. Existing Flask Blueprint Registration (`app.py`)
-All modules are registered on the central Flask `app` instance (`app.py`):
-- `crop_bp` (`blueprints/crop_module.py`) — Scientific & Regional Crop Advisor
-- `disease_bp` (`blueprints/disease_module.py`) — Parallel Gemini Vision + Local CNN Leaf Scan & CIBRC lookup
-- `telemetry_bp` (`blueprints/telemetry_module.py`) — IoT sensor ingestion (`/api/telemetry`), alerts, plant health
-- `assistant_bp` (`blueprints/assistant_module.py`) — `Krishi Mitra` bilingual chatbot & activity logging
-- `qr_bp` (`blueprints/qr_module.py`) — Individual User QR Code generation, PNG download & verification
-- `admin_dashboard_bp` (`admin_dashboard.py`) — Admin MLOps & Registered Users (`QR Code` column)
-- `client_dashboard_bp` (`client_dashboard.py`) — Farmer Performance, 12-Month History & Karnataka Map
-- `warehouse_bp` (`blueprints/warehouse_module.py`) — **New AgriStore Foundation Blueprint**
-
-## 2. Existing Farmer Authentication & QR Verification
-- **Authentication (`app.py`):**
-  - Session-cookie based (`session["user_id"]`, `session["username"]`, `session["profile_image"]`, `session["is_admin"]`).
-  - Passwords hashed with `werkzeug.security.generate_password_hash` (salted PBKDF2/scrypt) with transparent legacy SHA-256 upgrade in `verify_user()`.
-  - Protected routes redirect to `/login` (`302`) for HTML pages or return `401 Unauthorized` for JSON APIs.
-- **QR Verification (`blueprints/qr_module.py`):**
-  - Each user receives a unique 256-bit URL-safe token (`secrets.token_urlsafe(32)`) stored in `user_qr_codes` and encoded as `<base_url>/qr/verify/<token>` into `static/qr_codes/user_<id>_<hash>.png`.
-  - Verification (`POST /api/qr/verify` & `GET /qr/verify/<token>`) is rate-limited (30 req/min/IP) and returns `active`, `revoked`, `invalid`, or `unknown` without exposing passwords or emails.
-
-## 3. Existing Database Tables & Relationships
-
-### `users.db` (or PostgreSQL via `db.py` `DATABASE_URL`)
-- **`users`**: `id (PK)`, `username (UNIQUE)`, `password`, `email`, `profile_image`, `created_at`, `last_login`
-- **`user_activities`**: `id (PK)`, `username` *(links logically to `users.username`)*, `action_type`, `description`, `details`, `page`, `profile_image`, `meta_json`, `created_at`
-- **`user_qr_codes`**: `id (PK)`, `user_id (FK -> users.id)`, `qr_token (UNIQUE)`, `qr_status` (`active`/`revoked`), `qr_image_path`, `created_at`, `updated_at`
-
-### `telemetry.db` (or PostgreSQL via `db.py`)
-- **`devices`**: `id (PK)`, `name (UNIQUE, e.g. 'pot-node-1')`, `token_hash`, `last_seen`
-- **`readings`**: `id (PK)`, `device_id` *(links to `devices.name`)*, `ts`, `moisture_pct`, `air_temp_c`, `humidity_pct`, `soil_temp_c`, `ph`, `quarantined`
-- **`alerts`**: `id (PK)`, `ts_raised`, `ts_cleared`, `rule_key`, `severity`, `message`, `acknowledged`
-- **`disease_scans`**: `id (PK)`, `ts`, `image_path`, `predicted_class`, `confidence`
-
-### `prices.db` (or PostgreSQL via `db.py`)
-- **`prices`**: `Date`, `State`, `District`, `Market`, `Commodity`, `Variety`, `Arrival_Qty`, `Rainfall_mm`, `Month`, `Festival_Flag`, `Min_Price`, `Max_Price`, `Modal_Price`, `Source`, `Month_Name`
+## 1. Existing KrishiSense Architecture Findings
+- **Framework:** Flask (`app.py`) with modular Blueprints (`crop_bp`, `disease_bp`, `telemetry_bp`, `assistant_bp`, `qr_bp`, `admin_dashboard_bp`, `client_dashboard_bp`).
+- **Database Layer (`db.py`):** Unified SQLite3 / PostgreSQL (Supabase) connection pool (`get_connection`, `is_postgres_enabled`, `_translate_sql`), translating `INTEGER PRIMARY KEY AUTOINCREMENT` -> `SERIAL PRIMARY KEY`, `?` -> `%s`, and `PRAGMA table_info` -> `information_schema.columns`.
+- **Auth & RBAC:** Session-based (`session["user_id"]`, `session["username"]`, `session["is_admin"]`), salted `werkzeug.security` hashing, CSRF guard (`@app.before_request`), OWASP response headers (`@app.after_request`).
+- **QR Separation:** `blueprints/qr_module.py` manages **Farmer Identity QR Codes** (`user_qr_codes` table, token-based `/qr/verify/<token>`). AgriStore keeps **Warehouse Storage Lot QR Codes** (`storage_lots.lot_qr_token`) completely separate so farmer identity and produce lot traceability never collide.
 
 ---
 
-## 4. AgriStore Database Entities & Relationships (Foundation Design)
+## 2. AgriStore Target Architecture (14 Core Capabilities)
+Supports:
+1. Multiple warehouses (`warehouses`)
+2. Multiple farmers (`users` FK)
+3. Multiple storage zones per warehouse (`warehouse_zones`)
+4. Multiple storage lots per farmer (`storage_lots`)
+5. Multiple agricultural commodities (`storage_items`)
+6. Warehouse booking & reservations (`warehouse_bookings`)
+7. Product intake, weighing & inspection (`storage_inspections`)
+8. Unique storage lot IDs & separate lot QR tokens (`storage_lots.lot_code`, `lot_qr_token`)
+9. Inventory management (`storage_items`, `storage_movements`)
+10. Daily storage billing (`storage_charges`, `storage_payments`)
+11. Product withdrawal & release (`storage_movements`, `storage_receipts`)
+12. Warehouse staff management (`warehouse_staff`)
+13. Warehouse IoT monitoring (`warehouse_devices`, `warehouse_readings`)
+14. Incident & complaint management (`warehouse_incidents`, `warehouse_access_logs`)
 
-All AgriStore tables use safe `CREATE TABLE IF NOT EXISTS` migrations in `users.db` (compatible with SQLite3 and Supabase PostgreSQL via `db.py`) so existing tables and records remain untouched.
-
+```mermaid
+flowchart TB
+    UI["Farmer / Operator / Admin UI (agristore.html)"] --> GW["Flask Security & CSRF Gateway (app.py)"]
+    GW --> BP["AgriStore Blueprint (blueprints/warehouse_module.py)"]
+    BP --> RBAC["RBAC: Farmer | Warehouse Operator | Admin"]
+    BP --> QR["Storage Lot QR (Separate from Farmer Identity QR)"]
+    BP --> DB["Unified db.py Pool (SQLite3 <-> Supabase PostgreSQL)"]
+    IOT["Warehouse IoT Nodes"] --> DB
 ```
-users (1) ────────< (N) agristore_warehouses (1) ────────< (N) agristore_lots (1) ────────< (N) agristore_stock_movements
-  │                                                                 │
-  └────────< (N) user_qr_codes (active farmer identity) ────────────┘ (lot_code / qr_verified_by)
-```
 
-1. **`agristore_warehouses`**
-   - `id (INTEGER PK)`
-   - `owner_user_id (INTEGER NOT NULL, FK -> users.id)`
-   - `name (TEXT NOT NULL)` — Warehouse / storage facility name
-   - `district (TEXT NOT NULL)` — Karnataka district (links to farmer profile/map)
-   - `capacity_kg (REAL DEFAULT 0)` — Total storage capacity in kg
-   - `storage_type (TEXT DEFAULT 'ambient')` — `ambient` / `cold_storage` / `hermetic`
-   - `status (TEXT DEFAULT 'active')`
-   - `created_at (TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`
-2. **`agristore_lots`**
-   - `id (INTEGER PK)`
-   - `warehouse_id (INTEGER NOT NULL, FK -> agristore_warehouses.id)`
-   - `owner_user_id (INTEGER NOT NULL, FK -> users.id)`
-   - `commodity (TEXT NOT NULL)` — e.g., Arecanut, Coconut, Black Pepper, Cashew, Banana
-   - `variety (TEXT)`
-   - `lot_code (TEXT UNIQUE NOT NULL)` — Unique batch/lot identifier
-   - `quantity_kg (REAL NOT NULL DEFAULT 0)`
-   - `quality_grade (TEXT DEFAULT 'Standard')`
-   - `qr_token_ref (TEXT)` — Optional link to verified `user_qr_codes.qr_token`
-   - `status (TEXT DEFAULT 'stored')` — `stored` / `listed` / `dispatched`
-   - `stored_at (TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`
-3. **`agristore_stock_movements`**
-   - `id (INTEGER PK)`
-   - `lot_id (INTEGER NOT NULL, FK -> agristore_lots.id)`
-   - `actor_user_id (INTEGER NOT NULL, FK -> users.id)`
-   - `movement_type (TEXT NOT NULL)` — `IN` / `OUT` / `TRANSFER` / `ADJUST`
-   - `quantity_kg (REAL NOT NULL)`
-   - `notes (TEXT)`
-   - `created_at (TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`
+---
+
+## 3. Normalized 16-Table Database Design
+
+| # | Table | Primary Key | Foreign Keys / Relationships | Purpose |
+|---|---|---|---|---|
+| 1 | `warehouses` | `id` | `owner_user_id -> users(id)` | Warehouse master & location |
+| 2 | `warehouse_zones` | `id` | `warehouse_id -> warehouses(id)` | Cold/ambient/hermetic zones |
+| 3 | `warehouse_staff` | `id` | `warehouse_id -> warehouses(id)`, `user_id -> users(id)` | Operator/manager/inspector roles |
+| 4 | `warehouse_capacity` | `id` | `warehouse_id -> warehouses(id)`, `zone_id -> warehouse_zones(id)` | Total & available kg capacity |
+| 5 | `warehouse_bookings` | `id` | `warehouse_id -> warehouses(id)`, `zone_id -> warehouse_zones(id)`, `farmer_user_id -> users(id)` | Space reservations |
+| 6 | `storage_lots` | `id` | `warehouse_id -> warehouses(id)`, `zone_id -> warehouse_zones(id)`, `farmer_user_id -> users(id)`, `booking_id -> warehouse_bookings(id)` | Unique `lot_code` & `lot_qr_token` |
+| 7 | `storage_items` | `id` | `lot_id -> storage_lots(id)` | Commodity, variety, weight, grade |
+| 8 | `storage_movements` | `id` | `lot_id -> storage_lots(id)`, `actor_user_id -> users(id)` | `IN` / `OUT` / `TRANSFER` / `RELEASE` |
+| 9 | `storage_inspections` | `id` | `lot_id -> storage_lots(id)`, `inspector_user_id -> users(id)` | Moisture, quality & weighing checks |
+| 10 | `warehouse_devices` | `id` | `warehouse_id -> warehouses(id)`, `zone_id -> warehouse_zones(id)` | Warehouse IoT node registry |
+| 11 | `warehouse_readings` | `id` | `device_id -> warehouse_devices(id)` | Temp, humidity, CO2/spoilage telemetry |
+| 12 | `storage_charges` | `id` | `lot_id -> storage_lots(id)`, `farmer_user_id -> users(id)` | Daily storage fee accrual |
+| 13 | `storage_payments` | `id` | `charge_id -> storage_charges(id)`, `farmer_user_id -> users(id)` | Payment ledger |
+| 14 | `storage_receipts` | `id` | `lot_id -> storage_lots(id)`, `farmer_user_id -> users(id)` | Warehouse intake/release receipts |
+| 15 | `warehouse_incidents` | `id` | `warehouse_id -> warehouses(id)`, `lot_id -> storage_lots(id)`, `reported_by_user_id -> users(id)` | Spoilage, damage & complaints |
+| 16 | `warehouse_access_logs` | `id` | `warehouse_id -> warehouses(id)`, `user_id -> users(id)` | Security & audit trail |
