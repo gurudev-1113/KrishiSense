@@ -345,19 +345,29 @@ def _resolve_user_id(raw_uid):
     s = str(raw_uid).strip()
     if s.isdigit():
         return int(s)
-    # Handle built-in string session IDs such as 'admin'
-    uname = (session.get("username") or s).strip()
+    # Handle built-in string session IDs such as 'admin' with real users.id for FK integrity
+    uname = (session.get("username") or s).strip() or "admin"
     conn = get_connection(USER_DB_PATH, timeout=30.0)
     try:
         row = conn.execute("SELECT id FROM users WHERE username = ? LIMIT 1", (uname,)).fetchone()
         if row:
             return int(row["id"])
+        if session.get("is_admin"):
+            try:
+                conn.execute(
+                    "INSERT INTO users (username, password) VALUES (?, ?)",
+                    (uname, f"LOCKED_{secrets.token_hex(32)}"),
+                )
+                conn.commit()
+            except Exception:
+                conn.rollback()
+            row = conn.execute("SELECT id FROM users WHERE username = ? LIMIT 1", (uname,)).fetchone()
+            if row:
+                return int(row["id"])
     except Exception:
         pass
     finally:
         conn.close()
-    if session.get("is_admin"):
-        return 0
     return None
 
 
