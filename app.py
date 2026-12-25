@@ -1262,17 +1262,18 @@ def login():
         username = request.form.get('username')
         password = request.form.get('password')
 
-        # --- Hardcoded admin shortcut: no registration needed ---
-        if username == 'admin123' and password == 'admin123':
+        # --- Environment-backed platform admin authentication (no hardcoded credentials) ---
+        env_admin_user = (os.environ.get('KRISHISENSE_ADMIN_USERNAME') or '').strip()
+        env_admin_pass = os.environ.get('KRISHISENSE_ADMIN_PASSWORD') or ''
+        if env_admin_user and env_admin_pass and username == env_admin_user and secrets.compare_digest(str(password or ''), env_admin_pass):
             session['user_id'] = 'admin'
-            session['username'] = 'admin'
+            session['username'] = env_admin_user
             session['is_admin'] = True
             session['profile_image'] = '/static/img/avatars/tech.png'
             from blueprints.assistant_module import log_activity
-            log_activity("admin", "login", "Admin logged in", page="/admin", profile_image='/static/img/avatars/tech.png')
+            log_activity(env_admin_user, "login", "Admin logged in", page="/admin", profile_image='/static/img/avatars/tech.png')
             flash('Welcome back, Admin!', 'success')
             return redirect(url_for('admin_dashboard'))
-        # --- end admin shortcut ---
 
         user = verify_user(username, password)
         if user:
@@ -1281,7 +1282,41 @@ def login():
             user_avatar = user[2] if len(user) > 2 and user[2] else get_user_profile_image(user[1])
             session['profile_image'] = user_avatar
             update_last_login(username)
+
+            # Determine server-side role (admin -> active warehouse operator -> farmer)
+            is_db_admin = False
+            is_active_operator = False
+            try:
+                rconn = get_connection(USER_DB_PATH, timeout=30.0)
+                try:
+                    cols = [c[1] for c in rconn.execute("PRAGMA table_info(users)").fetchall()]
+                    if 'role' in cols:
+                        urow = rconn.execute("SELECT role FROM users WHERE id = ?", (int(user[0]),)).fetchone()
+                        if urow and str(urow[0] or '').strip().lower() == 'admin':
+                            is_db_admin = True
+                    st_row = rconn.execute(
+                        "SELECT id FROM warehouse_staff WHERE user_id = ? AND status = 'active' LIMIT 1",
+                        (int(user[0]),),
+                    ).fetchone()
+                    is_active_operator = st_row is not None
+                finally:
+                    rconn.close()
+            except Exception:
+                pass
+
+            session['is_admin'] = is_db_admin
+            session['is_agristore_operator'] = is_active_operator
+
             from blueprints.assistant_module import log_activity
+            if is_db_admin:
+                log_activity(user[1], "login", "Admin logged in", page="/admin", profile_image=user_avatar)
+                flash('Welcome back, Admin!', 'success')
+                return redirect(url_for('admin_dashboard'))
+            if is_active_operator:
+                log_activity(user[1], "login", f"Operator {user[1]} logged in", page="/agristore/operator", profile_image=user_avatar)
+                flash('Login successful! Redirected to Warehouse Operator Console.', 'success')
+                return redirect(url_for('warehouse_bp.agristore_operator_console'))
+
             log_activity(user[1], "login", f"User {user[1]} logged in", page="/dashboard", profile_image=user_avatar)
             flash('Login successful!', 'success')
             return redirect(url_for('client_dashboard.client_dashboard'))

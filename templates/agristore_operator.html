@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KrishiSense AgriStore — Warehouse Operator Console</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary: #14532d; --gold: #f59e0b; --bg: #f8fafc; --border: #e2e8f0; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+        body { background: var(--bg); color: #0f172a; }
+        .topbar { background: linear-gradient(135deg, #0a2e1d 0%, #14532d 100%); color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+        .brand { font-size: 1.2rem; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+        .gold { color: var(--gold); }
+        .nav-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+        .btn-nav { color: #fff; text-decoration: none; background: rgba(255,255,255,0.12); padding: 8px 14px; border-radius: 10px; font-size: 0.84rem; font-weight: 700; }
+        .btn-nav:hover { background: rgba(255,255,255,0.22); }
+        .container { max-width: 1320px; margin: 24px auto; padding: 0 20px; display: flex; flex-direction: column; gap: 20px; }
+        .panel { background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 20px; box-shadow: 0 4px 12px rgba(15,23,42,0.04); }
+        .panel h2 { font-size: 1.05rem; font-weight: 800; color: #0f3d28; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #f1f5f9; font-size: 0.86rem; }
+        th { font-size: 0.74rem; text-transform: uppercase; color: #64748b; background: #f8fafc; }
+        .btn { border: none; border-radius: 8px; padding: 6px 11px; font-size: 0.78rem; font-weight: 700; cursor: pointer; color: #fff; }
+        .btn-green { background: #16a34a; }
+        .btn-dark { background: #0f3d28; }
+        .btn-red { background: #dc2626; }
+        .empty { color: #64748b; font-size: 0.88rem; padding: 10px 0; }
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <div class="brand"><i class="fa-solid fa-warehouse gold"></i> <span>Agri<span class="gold">Store</span> Operator Console</span></div>
+        <nav class="nav-actions">
+            {% if is_admin %}
+            <a href="{{ url_for('admin_dashboard.admin_dashboard') }}" class="btn-nav"><i class="fa-solid fa-shield-halved"></i> Admin Dashboard</a>
+            {% endif %}
+            <a href="{{ url_for('client_dashboard.client_dashboard') }}" class="btn-nav"><i class="fa-solid fa-table-columns"></i> Farmer Dashboard</a>
+            <a href="{{ url_for('warehouse_bp.agristore_landing') }}" class="btn-nav"><i class="fa-solid fa-store"></i> Farmer AgriStore</a>
+            <a href="{{ url_for('logout') }}" class="btn-nav"><i class="fa-solid fa-arrow-right-from-bracket"></i> Logout ({{ username }})</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <div id="opStatusMsg" style="font-size:0.9rem;font-weight:700;"></div>
+
+        <section class="panel">
+            <h2><i class="fa-solid fa-building-wheat" style="color:#16a34a;"></i> Assigned Warehouses ({{ assigned_warehouses|length }})</h2>
+            {% if assigned_warehouses %}
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead><tr><th>Code</th><th>Name</th><th>District</th><th>Total (kg)</th><th>Used (kg)</th><th>Reserved (kg)</th><th>Status</th></tr></thead>
+                    <tbody>
+                        {% for w in assigned_warehouses %}
+                        <tr>
+                            <td><code>{{ w.code }}</code></td>
+                            <td><strong>{{ w.name }}</strong></td>
+                            <td>{{ w.district }}</td>
+                            <td>{{ w.total_capacity_kg }}</td>
+                            <td>{{ w.used_capacity_kg }}</td>
+                            <td>{{ w.reserved_capacity_kg }}</td>
+                            <td>{{ w.status|upper }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="empty">No warehouses assigned to your operator account.</p>
+            {% endif %}
+        </section>
+
+        <section class="panel" style="border-left:4px solid #16a34a;">
+            <h2><i class="fa-solid fa-truck-ramp-box" style="color:#16a34a;"></i> Admin-Approved Bookings Ready for Physical Intake</h2>
+            {% if approved_bookings %}
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead><tr><th>Booking Ref</th><th>Farmer</th><th>Warehouse</th><th>Commodity</th><th>Approved (kg)</th><th>Date</th><th>Status</th><th>Action</th></tr></thead>
+                    <tbody>
+                        {% for b in approved_bookings %}
+                        <tr>
+                            <td><code>{{ b.booking_code }}</code></td>
+                            <td>{{ b.farmer_username }}</td>
+                            <td>{{ b.warehouse_name }}</td>
+                            <td><strong>{{ b.commodity }}</strong></td>
+                            <td>{{ b.requested_kg }}</td>
+                            <td>{{ b.start_date }}</td>
+                            <td><strong>{{ b.status|upper }}</strong></td>
+                            <td>
+                                {% if b.status == 'approved' %}
+                                <button type="button" class="btn btn-dark" onclick="opIntake({{ b.id }}, {{ b.requested_kg }})">Record Intake</button>
+                                {% else %}
+                                <span style="color:#16a34a;font-weight:700;">Intake Completed</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="empty">No Admin-approved bookings awaiting intake yet.</p>
+            {% endif %}
+        </section>
+
+        <section class="panel" style="border-left:4px solid var(--gold);">
+            <h2><i class="fa-solid fa-dolly" style="color:var(--gold);"></i> Withdrawal Requests (Verify &amp; Release)</h2>
+            {% if withdrawals %}
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead><tr><th>Withdrawal Ref</th><th>Farmer</th><th>Lot / Warehouse</th><th>Requested / Rem (kg)</th><th>Type</th><th>Status</th><th>Actions</th></tr></thead>
+                    <tbody>
+                        {% for w in withdrawals %}
+                        <tr>
+                            <td><code>{{ w.withdrawal_code }}</code></td>
+                            <td>{{ w.farmer_username }}</td>
+                            <td><code>{{ w.lot_code }}</code><br><span style="font-size:0.76rem;color:#64748b;">{{ w.warehouse_name }}</span></td>
+                            <td>{{ w.requested_kg }} / <b>{{ w.remaining_quantity_kg if w.remaining_quantity_kg is not none else '--' }}</b></td>
+                            <td>{{ w.withdrawal_type|upper }}</td>
+                            <td><strong>{{ w.status|upper }}</strong></td>
+                            <td>
+                                {% if w.status == 'pending' %}
+                                <button type="button" class="btn btn-green" onclick="opApproveWithdrawal({{ w.id }}, {{ w.requested_kg }})">Approve &amp; Release</button>
+                                <button type="button" class="btn btn-red" onclick="opRejectWithdrawal({{ w.id }})">Reject</button>
+                                {% else %}
+                                <span style="font-size:0.8rem;color:#475569;">{{ w.rejection_reason or (w.released_kg ~ ' kg released') }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="empty">No withdrawal requests yet.</p>
+            {% endif %}
+        </section>
+
+        <section class="panel" style="border-left:4px solid #0369a1;">
+            <h2><i class="fa-solid fa-indian-rupee-sign" style="color:#0369a1;"></i> Confirm Payments &amp; Digital Receipts</h2>
+            {% if lots_billing %}
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead><tr><th>Lot / Commodity</th><th>Warehouse</th><th>Orig / Rem (kg)</th><th>Total Charges</th><th>Paid / Outstanding</th><th>Status</th><th>Confirm Payment &amp; PDF</th></tr></thead>
+                    <tbody>
+                        {% for l in lots_billing %}
+                        {% set lot_rcps = receipts_by_lot.get(l.lot_id, []) %}
+                        <tr>
+                            <td><code>{{ l.lot_code }}</code><br><strong>{{ l.commodity }}</strong></td>
+                            <td>{{ l.warehouse_name }}</td>
+                            <td>{{ l.original_quantity_kg }} / <b>{{ l.remaining_quantity_kg }}</b></td>
+                            <td><strong>₹{{ l.total_charges_inr }}</strong></td>
+                            <td>₹{{ l.paid_total_inr }} / <b>₹{{ l.outstanding_inr }}</b></td>
+                            <td><strong>{{ l.payment_status|upper }}</strong></td>
+                            <td>
+                                {% if l.outstanding_inr > 0 %}
+                                <button type="button" class="btn btn-green" onclick="opConfirmPayment({{ l.lot_id }}, {{ l.outstanding_inr }})">Confirm Payment</button>
+                                {% endif %}
+                                {% if lot_rcps %}
+                                <a href="/api/agristore/receipts/{{ lot_rcps[0].id }}/download" style="color:#dc2626;font-weight:700;text-decoration:none;margin-left:6px;"><i class="fa-solid fa-file-pdf"></i> PDF</a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="empty">No stored lots for billing yet.</p>
+            {% endif %}
+        </section>
+    </main>
+
+    <script>
+        const opMsg = document.getElementById("opStatusMsg");
+        async function opIntake(id, defaultKg) {
+            const netStr = prompt("Enter actual net weight (kg) received:", String(defaultKg || 100));
+            if (!netStr) return;
+            const moistureStr = prompt("Enter measured moisture % (optional):", "");
+            const grade = prompt("Enter quality grade (e.g. Grade A):", "Grade A") || "Standard";
+            const body = { quantity_kg: parseFloat(netStr), quality_grade: grade };
+            if (moistureStr && moistureStr.trim() !== "") body.moisture_pct = parseFloat(moistureStr);
+            const res = await fetch(`/api/agristore/bookings/${id}/intake`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body)
+            });
+            const p = await res.json();
+            if (p.success) window.location.reload();
+            else { opMsg.textContent = p.error || "Intake failed"; opMsg.style.color = "#dc2626"; }
+        }
+
+        async function opApproveWithdrawal(wdId, defaultKg) {
+            const qtyStr = prompt("Enter actual quantity (kg) to release:", String(defaultKg));
+            if (!qtyStr) return;
+            const qty = parseFloat(qtyStr);
+            if (!confirm(`Confirm release of ${qty} kg?`)) return;
+            const res = await fetch(`/api/agristore/withdrawals/${wdId}/approve`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ released_kg: qty })
+            });
+            const p = await res.json();
+            if (p.success) window.location.reload();
+            else { opMsg.textContent = p.error || "Release failed"; opMsg.style.color = "#dc2626"; }
+        }
+
+        async function opRejectWithdrawal(wdId) {
+            const reason = prompt("Enter rejection reason:");
+            if (!reason) return;
+            const res = await fetch(`/api/agristore/withdrawals/${wdId}/reject`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ reason })
+            });
+            const p = await res.json();
+            if (p.success) window.location.reload();
+            else { opMsg.textContent = p.error || "Rejection failed"; opMsg.style.color = "#dc2626"; }
+        }
+
+        async function opConfirmPayment(lotId, defaultAmt) {
+            const amtStr = prompt("Enter confirmed payment amount (INR):", String(defaultAmt));
+            if (!amtStr) return;
+            const ref = prompt("Enter transaction reference (e.g. UPI-12345):", "TXN-" + Date.now());
+            if (!ref) return;
+            const mode = prompt("Payment mode (upi, cash, bank_transfer, card, cheque):", "upi") || "upi";
+            const res = await fetch("/api/agristore/payments", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ lot_id: lotId, amount_inr: parseFloat(amtStr), payment_ref: ref, payment_mode: mode, status: "successful" })
+            });
+            const p = await res.json();
+            if (p.success) window.location.reload();
+            else { opMsg.textContent = p.error || "Payment failed"; opMsg.style.color = "#dc2626"; }
+        }
+    </script>
+</body>
+</html>

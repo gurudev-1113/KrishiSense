@@ -216,6 +216,17 @@ class TestAgriStoreDay3(unittest.TestCase):
         self.assertEqual(r_lot_png.status_code, 200)
         self.assertTrue(r_lot_png.data.startswith(b"\x89PNG"))
 
+        # Operator Console is strictly separate from Client Dashboard (/agristore)
+        r_client = self.client.get("/agristore")
+        self.assertEqual(r_client.status_code, 200)
+        self.assertNotIn(b"Operator Console", r_client.data)
+        self.assertEqual(self.client.get("/agristore/operator").status_code, 403)
+
+        self.login("day3_operator")
+        r_op = self.client.get("/agristore/operator")
+        self.assertEqual(r_op.status_code, 200)
+        self.assertIn(b"Operator Console", r_op.data)
+
 
 if __name__ == "__main__":
     unittest.main()

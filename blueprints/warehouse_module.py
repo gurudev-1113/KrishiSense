@@ -1103,6 +1103,145 @@ def agristore_landing():
     )
 
 
+@warehouse_bp.route("/agristore/operator", methods=["GET"])
+def agristore_operator_console():
+    """Dedicated Warehouse Operator Console (separate from Client/Farmer dashboard)."""
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    init_warehouse_db()
+    user_id = _resolve_user_id(session.get("user_id"))
+    if user_id is None:
+        return redirect(url_for("login"))
+    if not _is_warehouse_operator(user_id):
+        return _err("Warehouse operator authorization required", 403)
+
+    username = session.get("username", "Operator")
+    is_admin = bool(session.get("is_admin"))
+    conn = get_connection(USER_DB_PATH, timeout=30.0)
+    try:
+        if is_admin:
+            wh_rows = conn.execute(
+                """
+                SELECT w.*, COALESCE(c.total_capacity_kg, 0) AS total_capacity_kg,
+                       COALESCE(c.used_capacity_kg, 0) AS used_capacity_kg,
+                       COALESCE(c.reserved_capacity_kg, 0) AS reserved_capacity_kg
+                FROM warehouses w
+                LEFT JOIN warehouse_capacity c ON c.warehouse_id = w.id AND c.zone_id IS NULL
+                ORDER BY w.id DESC
+                """
+            ).fetchall()
+            bk_rows = conn.execute(
+                """
+                SELECT b.*, w.name AS warehouse_name, u.username AS farmer_username
+                FROM warehouse_bookings b
+                JOIN warehouses w ON w.id = b.warehouse_id
+                JOIN users u ON u.id = b.farmer_user_id
+                WHERE b.status IN ('approved', 'completed')
+                ORDER BY b.id DESC
+                """
+            ).fetchall()
+            wd_rows = conn.execute(
+                """
+                SELECT wd.*, l.lot_code, l.remaining_quantity_kg, w.name AS warehouse_name,
+                       u.username AS farmer_username, i.commodity
+                FROM storage_withdrawals wd
+                JOIN storage_lots l ON l.id = wd.lot_id
+                JOIN warehouses w ON w.id = wd.warehouse_id
+                JOIN users u ON u.id = wd.farmer_user_id
+                LEFT JOIN storage_items i ON i.lot_id = l.id
+                ORDER BY wd.id DESC
+                """
+            ).fetchall()
+            lot_rows = conn.execute("SELECT id FROM storage_lots ORDER BY id DESC").fetchall()
+            rcp_rows = conn.execute(
+                "SELECT r.*, l.lot_code FROM storage_receipts r JOIN storage_lots l ON l.id = r.lot_id ORDER BY r.id DESC"
+            ).fetchall()
+        else:
+            wh_rows = conn.execute(
+                """
+                SELECT w.*, COALESCE(c.total_capacity_kg, 0) AS total_capacity_kg,
+                       COALESCE(c.used_capacity_kg, 0) AS used_capacity_kg,
+                       COALESCE(c.reserved_capacity_kg, 0) AS reserved_capacity_kg
+                FROM warehouses w
+                JOIN warehouse_staff s ON s.warehouse_id = w.id
+                LEFT JOIN warehouse_capacity c ON c.warehouse_id = w.id AND c.zone_id IS NULL
+                WHERE s.user_id = ? AND s.status = 'active'
+                ORDER BY w.id DESC
+                """,
+                (user_id,),
+            ).fetchall()
+            bk_rows = conn.execute(
+                """
+                SELECT b.*, w.name AS warehouse_name, u.username AS farmer_username
+                FROM warehouse_bookings b
+                JOIN warehouses w ON w.id = b.warehouse_id
+                JOIN users u ON u.id = b.farmer_user_id
+                JOIN warehouse_staff s ON s.warehouse_id = b.warehouse_id
+                WHERE s.user_id = ? AND s.status = 'active' AND b.status IN ('approved', 'completed')
+                ORDER BY b.id DESC
+                """,
+                (user_id,),
+            ).fetchall()
+            wd_rows = conn.execute(
+                """
+                SELECT wd.*, l.lot_code, l.remaining_quantity_kg, w.name AS warehouse_name,
+                       u.username AS farmer_username, i.commodity
+                FROM storage_withdrawals wd
+                JOIN storage_lots l ON l.id = wd.lot_id
+                JOIN warehouses w ON w.id = wd.warehouse_id
+                JOIN users u ON u.id = wd.farmer_user_id
+                LEFT JOIN storage_items i ON i.lot_id = l.id
+                JOIN warehouse_staff s ON s.warehouse_id = wd.warehouse_id
+                WHERE s.user_id = ? AND s.status = 'active'
+                ORDER BY wd.id DESC
+                """,
+                (user_id,),
+            ).fetchall()
+            lot_rows = conn.execute(
+                """
+                SELECT l.id FROM storage_lots l
+                JOIN warehouse_staff s ON s.warehouse_id = l.warehouse_id
+                WHERE s.user_id = ? AND s.status = 'active'
+                ORDER BY l.id DESC
+                """,
+                (user_id,),
+            ).fetchall()
+            rcp_rows = conn.execute(
+                """
+                SELECT r.*, l.lot_code FROM storage_receipts r
+                JOIN storage_lots l ON l.id = r.lot_id
+                JOIN warehouse_staff s ON s.warehouse_id = l.warehouse_id
+                WHERE s.user_id = ? AND s.status = 'active'
+                ORDER BY r.id DESC
+                """,
+                (user_id,),
+            ).fetchall()
+
+        lots_billing = []
+        for lr in lot_rows:
+            s = _get_lot_billing_summary(conn, lr["id"])
+            if s:
+                lots_billing.append(s)
+        receipts_by_lot = {}
+        for r in rcp_rows:
+            rd = dict(r)
+            receipts_by_lot.setdefault(rd["lot_id"], []).append(rd)
+    finally:
+        conn.close()
+
+    return render_template(
+        "agristore_operator.html",
+        username=username,
+        is_admin=is_admin,
+        assigned_warehouses=[dict(r) for r in wh_rows],
+        approved_bookings=[dict(r) for r in bk_rows],
+        withdrawals=[dict(r) for r in wd_rows],
+        lots_billing=lots_billing,
+        receipts_by_lot=receipts_by_lot,
+    )
+
+
 @warehouse_bp.route("/api/agristore/health", methods=["GET"])
 def api_agristore_health():
     """Authenticated AgriStore health and user summary endpoint."""
@@ -1274,54 +1413,87 @@ def api_agristore_lots():
     if not commodity or quantity_kg <= 0:
         return _err("Commodity and positive quantity_kg are required", 400)
 
+    # Enforce warehouse operator / admin authorization (never allow regular farmers to self-intake)
+    actor_id, op_err = _require_operator(warehouse_id)
+    if op_err:
+        return op_err
+
     conn = get_connection(USER_DB_PATH, timeout=30.0)
     try:
+        _begin_tx(conn)
         wh = conn.execute(
-            "SELECT id FROM warehouses WHERE id = ? AND owner_user_id = ?",
-            (warehouse_id, user_id),
+            "SELECT id, COALESCE(rate_per_kg_day, 0.05) AS rate_per_kg_day FROM warehouses WHERE id = ? AND status = 'active'",
+            (warehouse_id,),
         ).fetchone()
         if not wh:
-            return _err("Warehouse not found", 404)
+            conn.rollback()
+            return _err("Active warehouse not found", 404)
 
-        lot_code = f"LOT-{user_id}-{secrets.token_hex(4).upper()}"
+        farmer_id = user_id
+        if data.get("farmer_user_id") is not None:
+            try:
+                req_fid = int(data.get("farmer_user_id"))
+            except (TypeError, ValueError):
+                conn.rollback()
+                return _err("Invalid farmer_user_id", 400)
+            f_row = conn.execute("SELECT id FROM users WHERE id = ?", (req_fid,)).fetchone()
+            if not f_row:
+                conn.rollback()
+                return _err("Target farmer not found", 404)
+            farmer_id = int(f_row["id"])
+
+        cap = _get_capacity_row(conn, warehouse_id, None)
+        if cap:
+            cap_info = _compute_capacity_dict(cap)
+            new_used = cap_info["used_capacity_kg"] + quantity_kg
+            if cap_info["total_capacity_kg"] > 0 and (new_used + cap_info["reserved_capacity_kg"]) > cap_info["total_capacity_kg"]:
+                conn.rollback()
+                return _err("Intake exceeds available warehouse capacity", 409)
+            conn.execute(
+                "UPDATE warehouse_capacity SET used_capacity_kg = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                (new_used, cap["id"]),
+            )
+
+        agreed_rate = float(wh["rate_per_kg_day"] or 0.05)
+        lot_code = f"LOT-{farmer_id}-{secrets.token_hex(4).upper()}"
         lot_qr_token = f"AGLOT-{secrets.token_urlsafe(24)}"
         conn.execute(
             """
-            INSERT INTO storage_lots (lot_code, lot_qr_token, warehouse_id, farmer_user_id, status)
-            VALUES (?, ?, ?, ?, 'stored')
+            INSERT INTO storage_lots
+            (lot_code, lot_qr_token, warehouse_id, farmer_user_id, created_by, agreed_rate_per_kg_day, original_quantity_kg, remaining_quantity_kg, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'stored')
             """,
-            (lot_code, lot_qr_token, warehouse_id, user_id),
+            (lot_code, lot_qr_token, warehouse_id, farmer_id, actor_id, agreed_rate, quantity_kg, quantity_kg),
         )
-        conn.commit()
         lot_row = dict(
             conn.execute("SELECT * FROM storage_lots WHERE lot_code = ?", (lot_code,)).fetchone()
         )
         conn.execute(
             """
-            INSERT INTO storage_items (lot_id, commodity, variety, quantity_kg, quality_grade)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO storage_items (lot_id, commodity, variety, quantity_kg, original_quantity_kg, quality_grade)
+            VALUES (?, ?, ?, ?, ?, ?)
             """,
-            (lot_row["id"], commodity, variety, quantity_kg, quality_grade),
+            (lot_row["id"], commodity, variety, quantity_kg, quantity_kg, quality_grade),
         )
         conn.execute(
             """
             INSERT INTO storage_movements (lot_id, actor_user_id, movement_type, quantity_kg, notes)
-            VALUES (?, ?, 'IN', ?, 'Initial lot intake')
+            VALUES (?, ?, 'IN', ?, 'Direct operator lot intake')
             """,
-            (lot_row["id"], user_id, quantity_kg),
+            (lot_row["id"], actor_id, quantity_kg),
         )
-        conn.execute(
-            "UPDATE warehouse_capacity SET used_capacity_kg = used_capacity_kg + ? WHERE warehouse_id = ? AND zone_id IS NULL",
-            (quantity_kg, warehouse_id),
-        )
+        intake_receipt = _issue_receipt(conn, lot_row["id"], "intake", actor_id)
         conn.commit()
         lot_row["commodity"] = commodity
         lot_row["quantity_kg"] = quantity_kg
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()
 
-    _log_access(user_id, "intake_lot", warehouse_id=warehouse_id, details=lot_code)
-    return _ok({"lot": lot_row}, 201)
+    _log_access(actor_id, "intake_lot", warehouse_id=warehouse_id, details=lot_code)
+    return _ok({"lot": lot_row, "receipt": intake_receipt}, 201)
 
 
 @warehouse_bp.route("/api/agristore/operator/overview", methods=["GET"])

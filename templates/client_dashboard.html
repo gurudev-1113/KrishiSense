@@ -898,6 +898,11 @@
             <a href="{{ url_for('warehouse_bp.agristore_landing') }}" class="btn-nav" data-i18n="nav.agristore">
                 <i class="fas fa-warehouse"></i> AgriStore
             </a>
+            {% if is_agristore_operator or session.get('is_admin') %}
+            <a href="{{ url_for('warehouse_bp.agristore_operator_console') }}" class="btn-nav">
+                <i class="fas fa-user-shield"></i> Operator Console
+            </a>
+            {% endif %}
 
             {% if session.get('is_admin') %}
             <a href="{{ url_for('model_insights') }}" class="btn-nav" data-i18n="nav.insights">

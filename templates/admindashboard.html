@@ -1006,6 +1006,7 @@
                 <span style="font-weight:700; font-size:0.86rem; color:#ffffff;">Admin</span>
                 <span class="badge-change-photo-btn" style="display:inline-flex; align-items:center; gap:4px; font-size:0.72rem; font-weight:700; background:rgba(245,158,11,0.25); color:#fef08a; border:1px solid rgba(245,158,11,0.6); padding:2px 8px; border-radius:12px; margin-left:2px;" title="Upload or Change Photo"><i class="fa-solid fa-camera"></i> Change</span>
             </div>
+            <a href="{{ url_for('warehouse_bp.agristore_operator_console') }}" class="btn-back"><i class="fas fa-user-shield"></i> Operator Console</a>
             <a href="{{ url_for('client_dashboard.client_dashboard') }}" class="btn-back"><i class="fa-solid fa-table-columns"></i> Farmer Dashboard</a>
             <a href="/admin/dashboard" class="btn-back"><i class="fas fa-chart-pie"></i> Analytics</a>
             <a href="{{ url_for('model_comparison') }}" class="btn-back"><i class="fas fa-table"></i> Compare</a>
@@ -1336,6 +1337,21 @@
                 </tbody>
             </table>
         </div>
+
+        <h3 style="margin:18px 0 8px; font-size:0.95rem; font-weight:800; color:#334155;">Assign Warehouse Operator (Second Person Next to Admin)</h3>
+        <form id="adminAssignOperatorForm" style="display:flex; flex-wrap:wrap; gap:10px; background:#f8fafc; padding:12px; border-radius:12px; border:1px solid #e2e8f0;">
+            <select id="asOpWhId" required style="flex:1; min-width:180px; padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; background:#fff;">
+                <option value="">Select Warehouse...</option>
+            </select>
+            <input type="text" id="asOpUsername" placeholder="Registered Username (e.g. operator1)" required style="flex:1; min-width:180px; padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;">
+            <select id="asOpRole" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; background:#fff;">
+                <option value="operator">Operator</option>
+                <option value="inspector">Inspector</option>
+                <option value="manager">Manager</option>
+            </select>
+            <button type="submit" style="background:#0f3d28; color:#fff; border:none; border-radius:8px; padding:8px 16px; font-weight:700; cursor:pointer; font-size:0.86rem;">Assign Operator</button>
+        </form>
+        <div id="asOpAssignMsg" style="margin-top:8px; font-size:0.84rem; font-weight:700;"></div>
     </div>
 </div>
 </div>
@@ -2169,6 +2185,11 @@
             if (kPend) kPend.textContent = (d.bookings || []).filter(x => x.status === 'pending').length;
 
             const whBody = document.getElementById('asAdminWarehousesBody');
+            const opWhSel = document.getElementById('asOpWhId');
+            if (opWhSel) {
+                opWhSel.innerHTML = '<option value="">Select Warehouse...</option>' +
+                    (d.warehouses || []).map(w => `<option value="${w.id}">${w.name} (${w.district})</option>`).join('');
+            }
             if (d.warehouses && d.warehouses.length > 0) {
                 whBody.innerHTML = d.warehouses.map(w => `
                     <tr style="border-bottom:1px solid #f1f5f9;">
@@ -2468,6 +2489,29 @@
         if (p.success) { msg.textContent = 'Payment recorded & receipt issued.'; msg.style.color = '#16a34a'; loadAgriStoreAdmin(); }
         else { msg.textContent = p.error || 'Payment failed.'; msg.style.color = '#dc2626'; }
     }
+
+    document.getElementById('adminAssignOperatorForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const whId = document.getElementById('asOpWhId').value;
+        const username = document.getElementById('asOpUsername').value.trim();
+        const staff_role = document.getElementById('asOpRole').value;
+        const msg = document.getElementById('asOpAssignMsg');
+        if (!whId || !username) return;
+        const res = await fetch(`/api/agristore/warehouses/${whId}/staff`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, staff_role })
+        });
+        const p = await res.json();
+        if (p.success) {
+            msg.textContent = `Assigned '${username}' as ${staff_role}. They can now log in and open /agristore/operator.`;
+            msg.style.color = '#16a34a';
+            document.getElementById('adminAssignOperatorForm').reset();
+        } else {
+            msg.textContent = p.error || 'Assignment failed.';
+            msg.style.color = '#dc2626';
+        }
+    });
 
     function switchAdminPanel(panelId) {
         document.querySelectorAll('.admin-tab-panel').forEach(p => p.classList.remove('active'));

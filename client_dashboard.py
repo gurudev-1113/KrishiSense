@@ -748,13 +748,22 @@ def client_dashboard():
     profile_image = session.get("profile_image") or get_user_avatar(username)
     user_info = get_user_info(username)
     user_district = get_user_district(username)
+    is_agristore_operator = False
+    try:
+        from blueprints.warehouse_module import _is_warehouse_operator, _resolve_user_id
+        uid = _resolve_user_id(session.get("user_id"))
+        if uid is not None:
+            is_agristore_operator = _is_warehouse_operator(uid)
+    except Exception:
+        is_agristore_operator = False
 
     return render_template(
         "client_dashboard.html",
         username=username,
         profile_image=profile_image,
         user_info=user_info,
-        user_district=user_district
+        user_district=user_district,
+        is_agristore_operator=is_agristore_operator,
     )
 
 @client_dashboard_bp.route("/api/client/stats")
