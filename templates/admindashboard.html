@@ -2219,34 +2219,44 @@
         const val = prompt('Enter new total capacity (kg):', String(currentCap));
         if (val === null) return;
         const msg = document.getElementById('asAdminMsg');
-        const res = await fetch(`/api/agristore/warehouses/${whId}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ capacity_kg: parseFloat(val) })
-        });
-        const p = await res.json();
-        if (p.success) {
-            msg.textContent = 'Capacity updated.';
-            msg.style.color = '#16a34a';
-            loadAgriStoreAdmin();
-        } else {
-            msg.textContent = p.error || 'Update failed.';
+        try {
+            const res = await fetch(`/api/agristore/warehouses/${whId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ capacity_kg: parseFloat(val) })
+            });
+            const p = await res.json();
+            if (p.success) {
+                msg.textContent = 'Capacity updated.';
+                msg.style.color = '#16a34a';
+                loadAgriStoreAdmin();
+            } else {
+                msg.textContent = p.error || 'Update failed.';
+                msg.style.color = '#dc2626';
+            }
+        } catch (err) {
+            msg.textContent = 'Server unreachable. Please ensure Flask is running and refresh.';
             msg.style.color = '#dc2626';
         }
     }
 
     async function adminToggleWhStatus(whId, newStatus) {
         const msg = document.getElementById('asAdminMsg');
-        const res = await fetch(`/api/agristore/warehouses/${whId}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: newStatus })
-        });
-        const p = await res.json();
-        if (p.success) {
-            loadAgriStoreAdmin();
-        } else {
-            msg.textContent = p.error || 'Status update failed.';
+        try {
+            const res = await fetch(`/api/agristore/warehouses/${whId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: newStatus })
+            });
+            const p = await res.json();
+            if (p.success) {
+                loadAgriStoreAdmin();
+            } else {
+                msg.textContent = p.error || 'Status update failed.';
+                msg.style.color = '#dc2626';
+            }
+        } catch (err) {
+            msg.textContent = 'Server unreachable. Please ensure Flask is running and refresh.';
             msg.style.color = '#dc2626';
         }
     }
