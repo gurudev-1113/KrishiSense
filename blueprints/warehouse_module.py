@@ -554,6 +554,36 @@ def agristore_landing():
             (user_id,),
         ).fetchall()
         bookings = [dict(r) for r in bk_rows]
+
+        is_operator = _is_warehouse_operator(user_id)
+        operator_bookings = []
+        if is_operator:
+            if session.get("is_admin"):
+                op_rows = conn.execute(
+                    """
+                    SELECT b.*, w.name AS warehouse_name, z.name AS zone_name, u.username AS farmer_username
+                    FROM warehouse_bookings b
+                    JOIN warehouses w ON w.id = b.warehouse_id
+                    LEFT JOIN warehouse_zones z ON z.id = b.zone_id
+                    JOIN users u ON u.id = b.farmer_user_id
+                    ORDER BY b.id DESC
+                    """
+                ).fetchall()
+            else:
+                op_rows = conn.execute(
+                    """
+                    SELECT b.*, w.name AS warehouse_name, z.name AS zone_name, u.username AS farmer_username
+                    FROM warehouse_bookings b
+                    JOIN warehouses w ON w.id = b.warehouse_id
+                    LEFT JOIN warehouse_zones z ON z.id = b.zone_id
+                    JOIN users u ON u.id = b.farmer_user_id
+                    JOIN warehouse_staff s ON s.warehouse_id = b.warehouse_id
+                    WHERE s.user_id = ? AND s.status = 'active'
+                    ORDER BY b.id DESC
+                    """,
+                    (user_id,),
+                ).fetchall()
+            operator_bookings = [dict(r) for r in op_rows]
     finally:
         conn.close()
 
@@ -566,6 +596,8 @@ def agristore_landing():
         warehouses=warehouses,
         directory_warehouses=directory_warehouses,
         bookings=bookings,
+        is_operator=is_operator,
+        operator_bookings=operator_bookings,
         lots=lots,
         total_stock_kg=total_stock_kg,
     )

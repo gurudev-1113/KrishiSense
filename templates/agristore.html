@@ -191,6 +191,47 @@
             {% endif %}
         </section>
 
+        {% if is_operator %}
+        <section class="panel" style="border-left:4px solid var(--gold);">
+            <h2><i class="fa-solid fa-clipboard-check" style="color:var(--gold);"></i> Operator Console — Incoming Requests &amp; Intake</h2>
+            <div id="opMsg" style="margin-bottom:10px;font-size:0.85rem;font-weight:700;"></div>
+            {% if operator_bookings %}
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead><tr><th>Booking Ref</th><th>Farmer</th><th>Warehouse</th><th>Commodity</th><th>Requested (kg)</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead>
+                    <tbody>
+                        {% for ob in operator_bookings %}
+                        <tr>
+                            <td><code>{{ ob.booking_code }}</code></td>
+                            <td>{{ ob.farmer_username }}</td>
+                            <td>{{ ob.warehouse_name }}</td>
+                            <td><strong>{{ ob.commodity }}</strong></td>
+                            <td>{{ ob.requested_kg }}</td>
+                            <td>{{ ob.start_date }}</td>
+                            <td>{{ ob.status|upper }}</td>
+                            <td>
+                                {% if ob.status == 'pending' %}
+                                <button type="button" onclick="approveBooking({{ ob.id }})" style="background:#16a34a;color:#fff;border:none;padding:6px 10px;border-radius:8px;font-weight:700;cursor:pointer;margin-right:4px;">Approve</button>
+                                <button type="button" onclick="rejectBooking({{ ob.id }})" style="background:#dc2626;color:#fff;border:none;padding:6px 10px;border-radius:8px;font-weight:700;cursor:pointer;">Reject</button>
+                                {% elif ob.status == 'approved' %}
+                                <button type="button" onclick="intakeBooking({{ ob.id }}, {{ ob.requested_kg }})" style="background:#0f3d28;color:#fff;border:none;padding:6px 10px;border-radius:8px;font-weight:700;cursor:pointer;">Record Intake</button>
+                                {% elif ob.status == 'rejected' %}
+                                <span style="color:#dc2626;font-size:0.8rem;">{{ ob.rejection_reason or 'Rejected' }}</span>
+                                {% else %}
+                                <span style="color:#16a34a;font-size:0.8rem;font-weight:700;">Completed</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="empty-note">No incoming booking requests for your warehouses yet.</p>
+            {% endif %}
+        </section>
+        {% endif %}
+
         <section class="panel">
             <h2><i class="fa-solid fa-boxes-stacked" style="color:var(--gold);"></i> Stored Commodity Lots</h2>
             {% if lots %}
@@ -277,6 +318,49 @@
                 msg.style.color = "#dc2626";
             }
         });
+
+        async function approveBooking(id) {
+            const msg = document.getElementById("opMsg");
+            msg.textContent = "Approving booking...";
+            const res = await fetch(`/api/agristore/bookings/${id}/approve`, { method: "POST" });
+            const payload = await res.json();
+            if (payload.success) window.location.reload();
+            else { msg.textContent = payload.error || "Approval failed"; msg.style.color = "#dc2626"; }
+        }
+
+        async function rejectBooking(id) {
+            const reason = prompt("Enter rejection reason (min 3 characters):");
+            if (!reason) return;
+            const msg = document.getElementById("opMsg");
+            msg.textContent = "Rejecting booking...";
+            const res = await fetch(`/api/agristore/bookings/${id}/reject`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ reason })
+            });
+            const payload = await res.json();
+            if (payload.success) window.location.reload();
+            else { msg.textContent = payload.error || "Rejection failed"; msg.style.color = "#dc2626"; }
+        }
+
+        async function intakeBooking(id, defaultKg) {
+            const netStr = prompt("Enter actual net weight (kg) received:", String(defaultKg || 100));
+            if (!netStr) return;
+            const moistureStr = prompt("Enter measured moisture % (optional, leave blank if not measured):", "");
+            const grade = prompt("Enter quality grade (e.g. Grade A, Standard):", "Grade A") || "Standard";
+            const msg = document.getElementById("opMsg");
+            msg.textContent = "Recording intake & generating Lot QR...";
+            const body = { quantity_kg: parseFloat(netStr), quality_grade: grade };
+            if (moistureStr && moistureStr.trim() !== "") body.moisture_pct = parseFloat(moistureStr);
+            const res = await fetch(`/api/agristore/bookings/${id}/intake`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body)
+            });
+            const payload = await res.json();
+            if (payload.success) window.location.reload();
+            else { msg.textContent = payload.error || "Intake failed"; msg.style.color = "#dc2626"; }
+        }
     </script>
 </body>
 </html>
