@@ -975,6 +975,16 @@
                 padding: 6px 10px;
             }
         }
+        .admin-kpi-nav-grid { max-width: 1440px; margin: 22px auto 0; padding: 0 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+        .admin-kpi-nav-card { background: #ffffff; border: 2px solid #e2e8f0; border-radius: 16px; padding: 18px 20px; cursor: pointer; transition: all 0.2s ease; box-shadow: 0 4px 12px rgba(15,23,42,0.05); display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; }
+        .admin-kpi-nav-card:hover { transform: translateY(-2px); border-color: #16a34a; box-shadow: 0 8px 20px rgba(22,163,74,0.12); }
+        .admin-kpi-nav-card.active { border-color: #0f3d28; background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%); box-shadow: 0 8px 22px rgba(15,61,40,0.14); }
+        .admin-kpi-nav-card .kpi-icon { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; flex-shrink: 0; }
+        .admin-kpi-nav-card .kpi-meta-label { font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; }
+        .admin-kpi-nav-card .kpi-meta-val { font-size: 1.35rem; font-weight: 900; color: #0f3d28; margin: 2px 0; }
+        .admin-kpi-nav-card .kpi-meta-sub { font-size: 0.76rem; font-weight: 600; color: #475569; }
+        .admin-tab-panel { display: none; }
+        .admin-tab-panel.active { display: block; }
     </style>
 </head>
 <body>
@@ -1008,7 +1018,44 @@
     </div>
 </header>
 
-<!-- ========== MAIN CONTAINER ========== -->
+<!-- ========== CLICKABLE ADMIN KPI CARDS ========== -->
+<div class="admin-kpi-nav-grid" id="adminKpiNavGrid">
+    <button type="button" class="admin-kpi-nav-card active" data-panel="panel-warehouses" onclick="switchAdminPanel('panel-warehouses')">
+        <div>
+            <div class="kpi-meta-label">AgriStore Warehouses</div>
+            <div class="kpi-meta-val" id="kpiCardWh">--</div>
+            <div class="kpi-meta-sub">Avail: <b id="kpiCardAvail">--</b> kg</div>
+        </div>
+        <div class="kpi-icon" style="background:#dcfce7; color:#15803d;"><i class="fas fa-warehouse"></i></div>
+    </button>
+    <button type="button" class="admin-kpi-nav-card" data-panel="panel-bookings" onclick="switchAdminPanel('panel-bookings')">
+        <div>
+            <div class="kpi-meta-label">Bookings &amp; Intakes</div>
+            <div class="kpi-meta-val" id="kpiCardBookings">--</div>
+            <div class="kpi-meta-sub">Pending: <b id="kpiCardPending">--</b></div>
+        </div>
+        <div class="kpi-icon" style="background:#fef3c7; color:#b45309;"><i class="fas fa-clipboard-check"></i></div>
+    </button>
+    <button type="button" class="admin-kpi-nav-card" data-panel="panel-users" onclick="switchAdminPanel('panel-users')">
+        <div>
+            <div class="kpi-meta-label">Registered Users &amp; QR</div>
+            <div class="kpi-meta-val" id="kpiCardUsers">--</div>
+            <div class="kpi-meta-sub">Click to view accounts &amp; QR</div>
+        </div>
+        <div class="kpi-icon" style="background:#e0f2fe; color:#0369a1;"><i class="fas fa-users"></i></div>
+    </button>
+    <button type="button" class="admin-kpi-nav-card" data-panel="panel-training" onclick="switchAdminPanel('panel-training')">
+        <div>
+            <div class="kpi-meta-label">ML Model Training</div>
+            <div class="kpi-meta-val">5 Models</div>
+            <div class="kpi-meta-sub">Upload CSV, train &amp; metrics</div>
+        </div>
+        <div class="kpi-icon" style="background:#f3e8ff; color:#7e22ce;"><i class="fas fa-gears"></i></div>
+    </button>
+</div>
+
+<!-- ========== MAIN CONTAINER (ML TRAINING PANEL) ========== -->
+<div id="panel-training" class="admin-tab-panel">
 <div class="admin-container">
 
     <!-- PAGE HEADER -->
@@ -1190,6 +1237,7 @@
         </div>
     </div>
 </div>
+</div>
 
 <!-- ========== TOAST NOTIFICATION ========== -->
 <div class="toast" id="toast">
@@ -1198,7 +1246,8 @@
 </div>
 
 <!-- ========== REGISTERED USERS SECTION ========== -->
-<div style="max-width:1200px; margin:60px auto 40px; padding:0 24px;">
+<div id="panel-users" class="admin-tab-panel">
+<div style="max-width:1200px; margin:28px auto 40px; padding:0 24px;">
     <div style="background:#ffffff; border-radius:20px; padding:32px; box-shadow:0 10px 25px -5px rgba(10, 61, 36, 0.07), 0 8px 10px -6px rgba(10, 61, 36, 0.04); border-left:4px solid #f59e0b;">
         <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:24px;">
             <h2 style="font-size:1.4rem; font-weight:700; color:#0a3d24; margin:0; display:flex; align-items:center; gap:12px;">
@@ -1232,8 +1281,10 @@
         </div>
     </div>
 </div>
+</div>
 
 <!-- ========== AGRISTORE WAREHOUSE MANAGEMENT SECTION ========== -->
+<div id="panel-warehouses" class="admin-tab-panel active">
 <div style="max-width:1440px; margin:28px auto 40px; padding:0 24px;">
     <div style="background:#fff; border-radius:16px; border:1px solid #e2e8f0; box-shadow:0 4px 16px rgba(15,23,42,0.06); padding:24px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
@@ -1286,8 +1337,18 @@
                 </tbody>
             </table>
         </div>
+    </div>
+</div>
+</div>
 
-        <h3 style="margin:14px 0 8px; font-size:0.95rem; font-weight:800; color:#334155;">Farmer Storage Booking Requests (All Warehouses)</h3>
+<!-- ========== AGRISTORE BOOKINGS & INTAKES PANEL ========== -->
+<div id="panel-bookings" class="admin-tab-panel">
+<div style="max-width:1440px; margin:28px auto 40px; padding:0 24px;">
+    <div style="background:#fff; border-radius:16px; border:1px solid #e2e8f0; box-shadow:0 4px 16px rgba(15,23,42,0.06); padding:24px;">
+        <h2 style="margin:0 0 12px; font-size:1.25rem; font-weight:800; color:#0f3d28; display:flex; align-items:center; gap:10px;">
+            <i class="fas fa-clipboard-check" style="color:#f59e0b;"></i>
+            Farmer Storage Booking Requests &amp; Live Intakes
+        </h2>
         <div id="asBookingMsg" style="margin-bottom:8px; font-size:0.85rem; font-weight:700;"></div>
         <div style="overflow-x:auto;">
             <table style="width:100%; border-collapse:collapse;">
@@ -1310,6 +1371,7 @@
             </table>
         </div>
     </div>
+</div>
 </div>
 
 <!-- ============================================================
@@ -1982,6 +2044,8 @@
 
             if (data.users && data.users.length > 0) {
                 userCount.textContent = data.users.length;
+                const kpiUsers = document.getElementById('kpiCardUsers');
+                if (kpiUsers) kpiUsers.textContent = data.users.length;
                 usersTable.innerHTML = data.users.map((user, idx) => `
                     <tr style="border-bottom:1px solid #e2e8f0; transition:background-color 0.2s ease;">
                         <td style="padding:12px 14px;">
@@ -2057,6 +2121,14 @@
             document.getElementById('asKpiTotal').textContent = d.total_capacity_kg;
             document.getElementById('asKpiUsed').textContent = (Number(d.total_used_kg || 0) + Number(d.total_reserved_kg || 0)).toFixed(2);
             document.getElementById('asKpiAvail').textContent = d.total_available_kg;
+            const kWh = document.getElementById('kpiCardWh');
+            const kAvail = document.getElementById('kpiCardAvail');
+            const kBk = document.getElementById('kpiCardBookings');
+            const kPend = document.getElementById('kpiCardPending');
+            if (kWh) kWh.textContent = d.total_warehouses;
+            if (kAvail) kAvail.textContent = d.total_available_kg;
+            if (kBk) kBk.textContent = (d.bookings || []).length;
+            if (kPend) kPend.textContent = (d.bookings || []).filter(x => x.status === 'pending').length;
 
             const whBody = document.getElementById('asAdminWarehousesBody');
             if (d.warehouses && d.warehouses.length > 0) {
@@ -2255,6 +2327,23 @@
             el.textContent = `₹${(qty * rate * days).toFixed(2)}`;
         });
     }
+    function switchAdminPanel(panelId) {
+        document.querySelectorAll('.admin-tab-panel').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.admin-kpi-nav-card').forEach(c => c.classList.remove('active'));
+        const target = document.getElementById(panelId);
+        if (target) target.classList.add('active');
+        const btn = document.querySelector(`.admin-kpi-nav-card[data-panel="${panelId}"]`);
+        if (btn) btn.classList.add('active');
+        try { localStorage.setItem('krishi_admin_active_panel', panelId); } catch (e) {}
+    }
+
+    (function initAdminPanel() {
+        let saved = 'panel-warehouses';
+        try { saved = localStorage.getItem('krishi_admin_active_panel') || 'panel-warehouses'; } catch (e) {}
+        if (!document.getElementById(saved)) saved = 'panel-warehouses';
+        switchAdminPanel(saved);
+    })();
+
     setInterval(updateAdminStorageTimers, 1000);
 </script>
 
