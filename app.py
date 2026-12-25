@@ -78,6 +78,7 @@ from blueprints.disease_module import disease_bp
 from blueprints.telemetry_module import telemetry_bp, init_telemetry_db, start_simulator_if_enabled
 from blueprints.assistant_module import assistant_bp, init_activity_table
 from blueprints.qr_module import qr_bp, init_qr_db, ensure_user_qr_code
+from blueprints.warehouse_module import warehouse_bp, init_warehouse_db
 from admin_dashboard import admin_dashboard_bp
 from client_dashboard import client_dashboard_bp
 
@@ -105,12 +106,14 @@ app.register_blueprint(disease_bp)
 app.register_blueprint(telemetry_bp)
 app.register_blueprint(assistant_bp)
 app.register_blueprint(qr_bp)
+app.register_blueprint(warehouse_bp)
 app.register_blueprint(admin_dashboard_bp)
 app.register_blueprint(client_dashboard_bp)
 
 init_telemetry_db()
 init_activity_table()
 init_qr_db()
+init_warehouse_db()
 
 # ============================================================
 # JSON SERIALIZATION HELPER
