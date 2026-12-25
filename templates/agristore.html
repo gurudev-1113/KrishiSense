@@ -131,11 +131,72 @@
         </section>
 
         <section class="panel">
+            <h2><i class="fa-solid fa-calendar-check" style="color:var(--primary);"></i> Storage Bookings &amp; Reservations</h2>
+            <form id="bookingForm" class="form-grid" style="margin-bottom:14px;">
+                <div>
+                    <label for="bkWarehouse">Warehouse</label>
+                    <select id="bkWarehouse" required>
+                        <option value="">Select Warehouse...</option>
+                        {% for dw in directory_warehouses %}
+                        <option value="{{ dw.id }}">{{ dw.name }} ({{ dw.district }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="bkCommodity">Commodity</label>
+                    <input id="bkCommodity" type="text" placeholder="e.g. Arecanut" required />
+                </div>
+                <div>
+                    <label for="bkQty">Estimated Quantity</label>
+                    <input id="bkQty" type="number" min="1" step="0.1" value="100" required />
+                </div>
+                <div>
+                    <label for="bkUnit">Unit</label>
+                    <select id="bkUnit">
+                        <option value="kg">kg</option>
+                        <option value="quintal">quintal</option>
+                        <option value="ton">ton</option>
+                        <option value="bags">bags</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="bkDate">Expected Deposit Date</label>
+                    <input id="bkDate" type="date" required />
+                </div>
+                <div style="display:flex;align-items:flex-end;">
+                    <button class="btn-primary" type="submit"><i class="fa-solid fa-paper-plane"></i> Request Booking</button>
+                </div>
+            </form>
+            <div id="bkMsg" style="margin-bottom:10px;font-size:0.85rem;font-weight:700;"></div>
+            {% if bookings %}
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead><tr><th>Booking Ref</th><th>Warehouse</th><th>Commodity</th><th>Requested (kg)</th><th>Deposit Date</th><th>Status</th></tr></thead>
+                    <tbody>
+                        {% for b in bookings %}
+                        <tr>
+                            <td><code>{{ b.booking_code }}</code></td>
+                            <td>{{ b.warehouse_name }}</td>
+                            <td><strong>{{ b.commodity }}</strong></td>
+                            <td>{{ b.requested_kg }}</td>
+                            <td>{{ b.start_date }}</td>
+                            <td>{{ b.status|upper }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="empty-note">No bookings submitted yet. Submit a storage reservation request above.</p>
+            {% endif %}
+        </section>
+
+        <section class="panel">
             <h2><i class="fa-solid fa-boxes-stacked" style="color:var(--gold);"></i> Stored Commodity Lots</h2>
             {% if lots %}
             <div style="overflow-x:auto;">
                 <table>
-                    <thead><tr><th>Lot Code</th><th>Warehouse</th><th>Commodity</th><th>Quantity (kg)</th><th>Grade</th><th>Status</th></tr></thead>
+                    <thead><tr><th>Lot Code</th><th>Warehouse</th><th>Commodity</th><th>Quantity (kg)</th><th>Grade</th><th>Status</th><th>Lot QR</th></tr></thead>
                     <tbody>
                         {% for l in lots %}
                         <tr>
@@ -145,6 +206,7 @@
                             <td>{{ l.quantity_kg or 0 }}</td>
                             <td>{{ l.quality_grade or 'Standard' }}</td>
                             <td>{{ l.status|upper }}</td>
+                            <td><a href="/api/agristore/lots/{{ l.id }}/qr/download" style="color:var(--primary);font-weight:700;text-decoration:none;"><i class="fa-solid fa-qrcode"></i> PNG</a></td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -178,6 +240,36 @@
                     window.location.reload();
                 } else {
                     msg.textContent = payload.error || "Failed to add warehouse.";
+                    msg.style.color = "#dc2626";
+                }
+            } catch (err) {
+                msg.textContent = "Network error.";
+                msg.style.color = "#dc2626";
+            }
+        });
+
+        document.getElementById("bookingForm")?.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const msg = document.getElementById("bkMsg");
+            msg.textContent = "Submitting booking...";
+            msg.style.color = "#475569";
+            try {
+                const res = await fetch("/api/agristore/bookings", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        warehouse_id: document.getElementById("bkWarehouse").value,
+                        commodity: document.getElementById("bkCommodity").value,
+                        requested_kg: document.getElementById("bkQty").value,
+                        unit: document.getElementById("bkUnit").value,
+                        start_date: document.getElementById("bkDate").value
+                    })
+                });
+                const payload = await res.json();
+                if (payload.success) {
+                    window.location.reload();
+                } else {
+                    msg.textContent = payload.error || "Failed to submit booking.";
                     msg.style.color = "#dc2626";
                 }
             } catch (err) {
