@@ -417,23 +417,28 @@ Respond strictly in valid JSON matching this schema:
             "generationConfig": {"response_mime_type": "application/json", "temperature": 0.1}
         }
 
-        # Multi-model cascade: prioritize accurate vision models first
+        # Multi-model cascade: prioritize fast, accurate vision models first
         candidate_models = []
-        preferred = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
-        for m in [preferred, "gemini-2.5-flash", "gemini-flash-latest", "gemini-flash-lite-latest"]:
+        preferred = os.environ.get("GEMINI_MODEL", "gemini-flash-lite-latest")
+        for m in [preferred, "gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash"]:
             if m and m not in candidate_models:
                 candidate_models.append(m)
 
         for model_name in candidate_models:
             try:
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={gemini_key}"
-                r = requests.post(url, json=payload, timeout=(5, 14))
+                r = requests.post(url, json=payload, timeout=(4, 12))
                 if r.status_code == 200:
                     raw_text = r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
                     if raw_text.startswith("```"):
                         import re
                         raw_text = re.sub(r"^```(?:json)?\s*", "", raw_text)
                         raw_text = re.sub(r"\s*```$", "", raw_text)
+                    if not raw_text.startswith("{"):
+                        import re
+                        m_json = re.search(r"\{.*\}", raw_text, re.DOTALL)
+                        if m_json:
+                            raw_text = m_json.group(0)
                     parsed = json.loads(raw_text)
                     parsed["_model_used"] = model_name
                     return parsed

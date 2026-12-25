@@ -535,18 +535,31 @@
         const formData = new FormData();
         formData.append('image', fileInput.files[0]);
         formData.append('crop_type', 'auto');
+        formData.append('_csrf_token', '{{ csrf_token }}');
 
         try {
             const response = await fetch('{{ url_for("disease_bp.disease_predict") }}', {
                 method: 'POST',
+                headers: { 'X-CSRFToken': '{{ csrf_token }}' },
                 body: formData
             });
-            const data = await response.json();
+            if (response.status === 401) {
+                window.location.href = '/login';
+                return;
+            }
+            const rawText = await response.text();
+            let data = null;
+            try {
+                data = JSON.parse(rawText);
+            } catch (parseErr) {
+                showError(`Server returned status ${response.status}. Please refresh and try again.`);
+                return;
+            }
 
-            if (data.success) {
+            if (data && data.success) {
                 showResult(data);
             } else {
-                showError(data.error || 'This image is not suitable for diagnosis. Please try another image.');
+                showError((data && data.error) || 'This image is not suitable for diagnosis. Please try another image.');
             }
         } catch (err) {
             showError('Could not reach the server. Please check your connection and try again.');
