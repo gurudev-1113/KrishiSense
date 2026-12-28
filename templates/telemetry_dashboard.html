@@ -965,6 +965,9 @@ function updateCardVisuals(data) {
         }
     } else {
         gT.textContent = 'ERR';
+        fT.style.width = '0%';
+        bT.textContent = 'SENSOR ERR';
+        bT.style.background = '#fef3c7'; bT.style.color = '#b45309';
     }
 
     // 3. Humidity visuals
@@ -987,6 +990,9 @@ function updateCardVisuals(data) {
         }
     } else {
         gH.textContent = 'ERR';
+        fH.style.width = '0%';
+        bH.textContent = 'SENSOR ERR';
+        bH.style.background = '#fef3c7'; bH.style.color = '#b45309';
     }
 
     // 4. pH Spectrum visuals

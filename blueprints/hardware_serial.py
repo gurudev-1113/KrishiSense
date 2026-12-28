@@ -132,9 +132,15 @@ def _score_plant_health(avg):
     if _plant_health_model is None:
         return {"status": "unavailable", "message": "Plant health model not loaded."}
 
-    water_needed = 1 if avg.get("water_needed", 0) >= 0.5 else 0
-    row = [avg.get("ph", 7.0), avg.get("temperature", 25.0),
-           avg.get("humidity", 60.0), water_needed]
+    ph_val = avg.get("ph", 7.0)
+    temp_val = avg.get("temperature")
+    hum_val = avg.get("humidity")
+    moist_val = avg.get("moisture")
+    water_needed = 1 if (avg.get("water_needed", 0) >= 0.5 or (moist_val is not None and moist_val < 30.0)) else 0
+
+    model_temp = temp_val if temp_val is not None else 25.0
+    model_hum = hum_val if hum_val is not None else 60.0
+    row = [ph_val, model_temp, model_hum, water_needed]
     try:
         try:
             import pandas as pd
@@ -148,16 +154,36 @@ def _score_plant_health(avg):
     except Exception as e:
         return {"status": "error", "message": f"Prediction failed: {e}"}
 
-    healthy = int(pred) == 1
+    issues = []
+    if moist_val is not None and moist_val < 20.0:
+        issues.append("very low soil moisture")
+    elif moist_val is not None and moist_val > 85.0:
+        issues.append("waterlogging")
+    if ph_val is not None and (ph_val < 5.0 or ph_val > 8.5):
+        issues.append(f"extreme pH ({round(ph_val, 2)})")
+    if temp_val is not None and temp_val > 38.0:
+        issues.append("heat stress")
+    if temp_val is None or hum_val is None:
+        issues.append("Temp/Humidity sensor ERR")
+
+    healthy = (int(pred) == 1) and len(issues) == 0
+    if healthy:
+        msg = "Plant healthy"
+    elif issues:
+        msg = "Attention needed: " + ", ".join(issues)
+    else:
+        msg = "Plant not healthy -- check the alert feed"
+
     return {
         "status": "healthy" if healthy else "attention",
-        "message": "Plant healthy" if healthy else "Plant not healthy -- check the alert feed",
+        "message": msg,
         "confidence": proba,
         "averaged_over": len(_last_raw_readings),
         "inputs": {
-            "ph": round(avg.get("ph", 7.0), 2),
-            "temperature": round(avg.get("temperature", 25.0), 1),
-            "humidity": round(avg.get("humidity", 60.0), 1),
+            "ph": round(ph_val, 2) if ph_val is not None else None,
+            "temperature": round(temp_val, 1) if temp_val is not None else None,
+            "humidity": round(hum_val, 1) if hum_val is not None else None,
+            "moisture": round(moist_val, 1) if moist_val is not None else None,
             "water_needed": water_needed,
         },
     }
@@ -369,10 +395,15 @@ def handle_incoming_reading(reading):
         _health_state["last_error"] = None
 
     if n >= WINDOW_SIZE:
+        t_vals = [r["temperature"] for r in _last_raw_readings if r.get("temperature") is not None]
+        h_vals = [r["humidity"] for r in _last_raw_readings if r.get("humidity") is not None]
+        m_vals = [r["moisture_pct"] for r in _last_raw_readings if r.get("moisture_pct") is not None]
+        p_vals = [r["ph"] for r in _last_raw_readings if r.get("ph") is not None]
         avg = {
-            "ph": float(np.mean([r.get("ph", 7.0) for r in _last_raw_readings if r.get("ph") is not None] or [7.0])),
-            "temperature": float(np.mean([r["temperature"] for r in _last_raw_readings if r.get("temperature") is not None] or [25.0])),
-            "humidity": float(np.mean([r["humidity"] for r in _last_raw_readings if r.get("humidity") is not None] or [60.0])),
+            "ph": float(np.mean(p_vals)) if p_vals else 7.0,
+            "temperature": float(np.mean(t_vals)) if t_vals else None,
+            "humidity": float(np.mean(h_vals)) if h_vals else None,
+            "moisture": float(np.mean(m_vals)) if m_vals else None,
             "water_needed": float(np.mean([r.get("water_needed", 0) for r in _last_raw_readings])),
         }
         res = _score_plant_health(avg)

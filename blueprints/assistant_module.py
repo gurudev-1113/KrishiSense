@@ -54,6 +54,8 @@ def init_activity_table():
             cursor.execute("ALTER TABLE user_activities ADD COLUMN profile_image TEXT")
         if "meta_json" not in cols:
             cursor.execute("ALTER TABLE user_activities ADD COLUMN meta_json TEXT")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_user_act_user_ts ON user_activities(username, created_at)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_user_act_type ON user_activities(action_type)")
         conn.commit()
         conn.close()
     except Exception as e:
