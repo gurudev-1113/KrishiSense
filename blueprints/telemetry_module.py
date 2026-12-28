@@ -274,6 +274,12 @@ def record_reading(payload):
 
     quarantined = any(not _in_range(f, reading[f]) for f in RANGES)
 
+    if not quarantined:
+        with _CACHE_LOCK:
+            _LATEST_CACHE["row"] = dict(reading)
+            _LATEST_CACHE["last_seen"] = reading["ts"]
+            _LATEST_CACHE["fetched_at"] = time.time()
+
     conn = get_db()
     try:
         conn.execute(
@@ -307,10 +313,6 @@ def record_reading(payload):
         pass
 
     if not quarantined:
-        with _CACHE_LOCK:
-            _LATEST_CACHE["row"] = dict(reading)
-            _LATEST_CACHE["last_seen"] = reading["ts"]
-            _LATEST_CACHE["fetched_at"] = time.time()
         evaluate_rules(reading)
 
     return {"status": "ok", "quarantined": quarantined, "ts": ts}
@@ -344,7 +346,7 @@ def api_latest():
     row_dict = None
     last_seen_ts = None
     with _CACHE_LOCK:
-        if _LATEST_CACHE["row"] is not None and (now_mono - _LATEST_CACHE["fetched_at"]) < 5.0:
+        if _LATEST_CACHE["row"] is not None and (now_mono - _LATEST_CACHE["fetched_at"]) < 30.0:
             row_dict = dict(_LATEST_CACHE["row"])
             last_seen_ts = _LATEST_CACHE["last_seen"]
 
