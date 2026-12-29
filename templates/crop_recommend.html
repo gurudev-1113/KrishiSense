@@ -723,9 +723,10 @@ if (regionalForm) {
 
 
 
-<script src="{{ url_for('static', filename='js/lang-toggle.js') }}"></script>
-<script src="{{ url_for('static', filename='js/pwa-install.js') }}"></script>
-<script src="{{ url_for('static', filename='js/voice-assistant.js', v='20261028_1') }}"></script>
+<script src="{{ url_for('static', filename='js/offline-sync.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/lang-toggle.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/pwa-install.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/voice-assistant.js', v='20261028_1') }}" defer></script>
 
 {% include 'profile_modal.html' %}
 </body>

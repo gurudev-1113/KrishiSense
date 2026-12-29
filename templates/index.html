@@ -12,9 +12,14 @@
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}?v=3">
     <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}?v=3">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/voice-assistant.css', v='20261028_1') }}">
+    <script src="{{ url_for('static', filename='js/offline-sync.js') }}"></script>
     <style>
         /* ============================================================
            DASHBOARD - PREMIUM DESIGN
@@ -1552,8 +1557,12 @@ commoditySelect.addEventListener('change', function() {
         return;
     }
 
-    fetch('/api/markets/' + encodeURIComponent(commodity))
-        .then(function(res) { return res.json(); })
+    var marketsUrl = '/api/markets/' + encodeURIComponent(commodity);
+    var marketsReq = window.KrishiNet
+        ? window.KrishiNet.fetchJSON(marketsUrl, { dedupeKey: 'dash_markets', cacheKey: marketsUrl })
+        : fetch(marketsUrl).then(function(res) { return res.json(); });
+
+    marketsReq
         .then(function(data) {
             marketSelect.innerHTML = '<option value="">— Select —</option>';
             if (Array.isArray(data) && data.length) {
@@ -1568,7 +1577,8 @@ commoditySelect.addEventListener('change', function() {
                 marketSelect.innerHTML = '<option value="">' + t.noMarkets + '</option>';
             }
         })
-        .catch(function() {
+        .catch(function(err) {
+            if (err && err.name === 'AbortError') return;
             marketSelect.innerHTML = '<option value="">Error loading markets</option>';
         });
 });
@@ -1612,23 +1622,22 @@ function loadMonthlyOnly() {
     statsEl.innerHTML = '⏳ ' + t.loadingYearlyData;
     statsEl.style.color = 'var(--text-muted)';
 
-    var cacheBuster = new Date().getTime();
-    fetch('/api/historical-price?commodity=' + encodeURIComponent(commodity) + 
-          '&market=' + encodeURIComponent(market) + 
-          '&month=' + encodeURIComponent(month) + 
-          '&_=' + cacheBuster)
-        .then(function(res) {
-            if (!res.ok) {
-                return res.json().then(function(data) {
-                    throw new Error(data.error || 'Failed to fetch data');
-                });
-            }
+    var histUrl = '/api/historical-price?commodity=' + encodeURIComponent(commodity) +
+                  '&market=' + encodeURIComponent(market) +
+                  '&month=' + encodeURIComponent(month);
+    var histReq = window.KrishiNet
+        ? window.KrishiNet.fetchJSON(histUrl, { dedupeKey: 'dash_hist', cacheKey: histUrl })
+        : fetch(histUrl).then(function(res) {
+            if (!res.ok) return res.json().then(function(d) { throw new Error(d.error || 'Failed to fetch data'); });
             return res.json();
-        })
+          });
+
+    histReq
         .then(function(monthlyData) {
             renderMonthlyChart(monthlyData, month);
         })
         .catch(function(err) {
+            if (err && err.name === 'AbortError') return;
             var statsEl = document.getElementById('monthlyStats');
             statsEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation" style="margin-right:6px;"></i>' + err.message;
             statsEl.style.color = '#c0392b';
@@ -1653,28 +1662,27 @@ function loadFullPrediction() {
     errorMsg.classList.remove('visible');
     if (statusMsg) statusMsg.textContent = '';
 
-    var cacheBuster = new Date().getTime();
+    var qParams = 'commodity=' + encodeURIComponent(commodity) +
+                  '&market=' + encodeURIComponent(market) +
+                  '&month=' + encodeURIComponent(month);
+    var predUrl = '/api/predict?' + qParams;
+    var histUrl = '/api/historical-price?' + qParams;
+    var monthsUrl = '/api/predict-months?' + qParams;
+
+    var fetchJson = function(url, key) {
+        if (window.KrishiNet) {
+            return window.KrishiNet.fetchJSON(url, { dedupeKey: key, cacheKey: url });
+        }
+        return fetch(url).then(function(r) {
+            if (!r.ok) return r.json().then(function(d) { throw new Error(d.error || 'Request failed'); });
+            return r.json();
+        });
+    };
 
     Promise.all([
-        fetch('/api/predict?commodity=' + encodeURIComponent(commodity) + 
-              '&market=' + encodeURIComponent(market) + 
-              '&month=' + encodeURIComponent(month)).then(function(r) { 
-                if (!r.ok) return r.json().then(function(d) { throw new Error(d.error || 'Prediction failed'); });
-                return r.json(); 
-              }),
-        fetch('/api/historical-price?commodity=' + encodeURIComponent(commodity) + 
-              '&market=' + encodeURIComponent(market) + 
-              '&month=' + encodeURIComponent(month) + 
-              '&_=' + cacheBuster).then(function(r) { 
-                if (!r.ok) return r.json().then(function(d) { throw new Error(d.error || 'Monthly data failed'); });
-                return r.json(); 
-              }),
-        fetch('/api/predict-months?commodity=' + encodeURIComponent(commodity) + 
-              '&market=' + encodeURIComponent(market) + 
-              '&month=' + encodeURIComponent(month)).then(function(r) { 
-                if (!r.ok) return null;
-                return r.json(); 
-              }).catch(function() { return null; })
+        fetchJson(predUrl, 'dash_predict'),
+        fetchJson(histUrl, 'dash_hist'),
+        fetchJson(monthsUrl, 'dash_predict_months').catch(function() { return null; })
     ])
     .then(function(responses) {
         var data = responses[0];
@@ -2183,9 +2191,9 @@ console.log('[KrishiSense] Model comparison available');
 
 
 
-<script src="{{ url_for('static', filename='js/lang-toggle.js') }}"></script>
-<script src="{{ url_for('static', filename='js/pwa-install.js') }}"></script>
-<script src="{{ url_for('static', filename='js/voice-assistant.js', v='20261028_1') }}"></script>
+<script src="{{ url_for('static', filename='js/lang-toggle.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/pwa-install.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/voice-assistant.js', v='20261028_1') }}" defer></script>
 
 {% include 'profile_modal.html' %}
 

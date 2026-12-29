@@ -12,6 +12,9 @@ context per crop. See train_regional_advisor.py.
 import os
 import re
 import json
+import time
+import threading
+from concurrent.futures import ThreadPoolExecutor
 import joblib
 import requests
 import numpy as np
@@ -45,41 +48,55 @@ _features = None
 _label_encoder = None
 _metrics = None
 _loaded = False
+_load_lock = threading.Lock()
+_crop_executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="crop_ml")
+_CROP_PRED_CACHE = {}
+_CROP_CACHE_LOCK = threading.Lock()
+_CROP_CACHE_TTL = 180.0
 
 
 def _load():
     global _models, _features, _label_encoder, _metrics, _loaded
     if _loaded:
         return
-    _loaded = True
+    with _load_lock:
+        if _loaded:
+            return
+        _loaded = True
 
-    feat_path = os.path.join(CLIENT_MODEL_DIR, "crop_features.pkl")
-    if os.path.exists(feat_path):
-        _features = joblib.load(feat_path)
-        le_path = os.path.join(CLIENT_MODEL_DIR, "crop_label_encoder.pkl")
-        if os.path.exists(le_path):
-            _label_encoder = joblib.load(le_path)
+        feat_path = os.path.join(CLIENT_MODEL_DIR, "crop_features.pkl")
+        if os.path.exists(feat_path):
+            _features = joblib.load(feat_path)
+            le_path = os.path.join(CLIENT_MODEL_DIR, "crop_label_encoder.pkl")
+            if os.path.exists(le_path):
+                _label_encoder = joblib.load(le_path)
 
-        for key, fname in MODEL_FILES.items():
-            path = os.path.join(CLIENT_MODEL_DIR, fname)
-            if not os.path.exists(path):
-                continue
-            try:
-                _models[key] = joblib.load(path)
-            except ModuleNotFoundError as e:
-                print(f"[crop_module] {key} not loaded: {e}")
+            def _load_one_crop_model(item):
+                key, fname = item
+                path = os.path.join(CLIENT_MODEL_DIR, fname)
+                if not os.path.exists(path):
+                    return key, None
+                try:
+                    return key, joblib.load(path)
+                except ModuleNotFoundError as e:
+                    print(f"[crop_module] {key} not loaded: {e}")
+                    return key, None
 
-        metrics_path = os.path.join(CLIENT_MODEL_DIR, "crop_model_metrics.json")
-        if os.path.exists(metrics_path):
-            with open(metrics_path) as f:
-                _metrics = json.load(f)
+            for key, model in _crop_executor.map(_load_one_crop_model, MODEL_FILES.items()):
+                if model is not None:
+                    _models[key] = model
 
-    if not _models:
-        rf_path = os.path.join(FALLBACK_MODEL_DIR, "crop_recommender_rf.pkl")
-        feat_fallback = os.path.join(FALLBACK_MODEL_DIR, "crop_recommender_features.pkl")
-        if os.path.exists(rf_path) and os.path.exists(feat_fallback):
-            _models["random_forest"] = joblib.load(rf_path)
-            _features = joblib.load(feat_fallback)
+            metrics_path = os.path.join(CLIENT_MODEL_DIR, "crop_model_metrics.json")
+            if os.path.exists(metrics_path):
+                with open(metrics_path) as f:
+                    _metrics = json.load(f)
+
+        if not _models:
+            rf_path = os.path.join(FALLBACK_MODEL_DIR, "crop_recommender_rf.pkl")
+            feat_fallback = os.path.join(FALLBACK_MODEL_DIR, "crop_recommender_features.pkl")
+            if os.path.exists(rf_path) and os.path.exists(feat_fallback):
+                _models["random_forest"] = joblib.load(rf_path)
+                _features = joblib.load(feat_fallback)
 
 
 # ------------------------------------------------------------
@@ -308,18 +325,28 @@ def api_predict_crop():
     except (TypeError, ValueError):
         return jsonify({"error": "All seven inputs (N, P, K, temperature, humidity, ph, rainfall) must be numeric."}), 400
 
+    skip_ai = str(data.get("skip_ai", request.args.get("skip_ai", "0"))).lower() in ("1", "true", "yes")
+    cache_key = (tuple(round(v, 3) for v in row), skip_ai)
+    now = time.time()
+    with _CROP_CACHE_LOCK:
+        cached = _CROP_PRED_CACHE.get(cache_key)
+        if cached and (now - cached["ts"]) < _CROP_CACHE_TTL:
+            return jsonify(cached["data"])
+
     X = np.array([row])
 
-    model_predictions = {}
-    for key, model in _models.items():
+    def _run_model(item):
+        k, model = item
         try:
-            label, conf = _predict_one(key, model, X)
-            model_predictions[key] = {
+            label, conf = _predict_one(k, model, X)
+            return k, {
                 "crop": label,
                 "confidence": round((conf or 0) * 100, 1) if conf is not None else None,
             }
         except Exception as e:
-            model_predictions[key] = {"error": str(e)}
+            return k, {"error": str(e)}
+
+    model_predictions = dict(_crop_executor.map(_run_model, _models.items()))
 
     primary_key = PRIMARY_MODEL if PRIMARY_MODEL in _models else next(iter(_models))
     top3 = _top3_from_model(primary_key, _models[primary_key], X)
@@ -362,10 +389,10 @@ def api_predict_crop():
     except Exception as e:
         print(f"Could not log crop activity: {e}")
 
-    # Generate Gemini Agronomic Advisory using live sensor context & ML top crop
-    ai_advisory = generate_gemini_crop_advisory(dict(zip(_features, row)), top3, advisor_type="scientific")
+    # Generate Gemini Agronomic Advisory using live sensor context & ML top crop (skip if requested for low-network speed)
+    ai_advisory = None if skip_ai else generate_gemini_crop_advisory(dict(zip(_features, row)), top3, advisor_type="scientific")
 
-    return jsonify({
+    payload = {
         "top3": top3,
         "primary_model": MODEL_LABELS.get(primary_key, primary_key),
         "inputs": dict(zip(_features, row)),
@@ -376,7 +403,13 @@ def api_predict_crop():
         "model_metrics": _metrics,
         "best_model": best_model_key,
         "ai_advisory": ai_advisory,
-    })
+    }
+    with _CROP_CACHE_LOCK:
+        if len(_CROP_PRED_CACHE) > 128:
+            _CROP_PRED_CACHE.clear()
+        _CROP_PRED_CACHE[cache_key] = {"ts": now, "data": payload}
+
+    return jsonify(payload)
 
 
 @crop_bp.route("/api/crop-model-metrics")

@@ -52,7 +52,11 @@ _idx_to_class = None
 def _load():
     global _session, _input_name, _idx_to_class
     if _session is None:
-        _session = ort.InferenceSession(MODEL_PATH, providers=["CPUExecutionProvider"])
+        opts = ort.SessionOptions()
+        opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+        opts.intra_op_num_threads = min(2, os.cpu_count() or 2)
+        opts.inter_op_num_threads = 1
+        _session = ort.InferenceSession(MODEL_PATH, sess_options=opts, providers=["CPUExecutionProvider"])
         _input_name = _session.get_inputs()[0].name
         with open("class_indices.json") as f:
             class_indices = json.load(f)
