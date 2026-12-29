@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'krishisense-v6';
+const CACHE_VERSION = 'krishisense-v7';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;
 const PAGE_CACHE = `${CACHE_VERSION}-pages`;

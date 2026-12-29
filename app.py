@@ -77,6 +77,7 @@ app.register_blueprint(admin_bp)
 from blueprints.crop_module import crop_bp
 from blueprints.disease_module import disease_bp
 from blueprints.telemetry_module import telemetry_bp, init_telemetry_db, start_simulator_if_enabled
+from blueprints.sensor_reports import sensor_reports_bp, init_sensor_reports_db, start_daily_summary_scheduler
 from blueprints.assistant_module import assistant_bp, init_activity_table
 from blueprints.qr_module import qr_bp, init_qr_db, ensure_user_qr_code
 from admin_dashboard import admin_dashboard_bp
@@ -104,12 +105,14 @@ class _BoosterPredictAdapter:
 app.register_blueprint(crop_bp)
 app.register_blueprint(disease_bp)
 app.register_blueprint(telemetry_bp)
+app.register_blueprint(sensor_reports_bp)
 app.register_blueprint(assistant_bp)
 app.register_blueprint(qr_bp)
 app.register_blueprint(admin_dashboard_bp)
 app.register_blueprint(client_dashboard_bp)
 
 init_telemetry_db()
+init_sensor_reports_db()
 init_activity_table()
 init_qr_db()
 
@@ -2785,6 +2788,7 @@ if __name__ == "__main__":
     threading.Thread(target=background_live_price_sync, daemon=True).start()
 
     start_simulator_if_enabled()
+    start_daily_summary_scheduler()
 
     host = os.environ.get('HOST', '0.0.0.0')
     port = int(os.environ.get('PORT', 5000))

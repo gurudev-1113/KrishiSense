@@ -481,6 +481,15 @@ def extract_date_str(dt_str):
     if not dt_str:
         return ""
     s = str(dt_str).strip()
+    try:
+        from datetime import timezone
+        clean = s[:-1] + "+00:00" if s.endswith("Z") else s
+        if len(clean) >= 19:
+            dt = datetime.fromisoformat(clean[:19])
+            dt_ist = dt.replace(tzinfo=timezone.utc).astimezone(timezone(timedelta(hours=5, minutes=30)))
+            return dt_ist.strftime("%Y-%m-%d")
+    except Exception:
+        pass
     if " " in s:
         return s.split(" ")[0]
     if "T" in s:

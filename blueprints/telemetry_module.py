@@ -314,6 +314,11 @@ def record_reading(payload):
 
     if not quarantined:
         evaluate_rules(reading)
+        try:
+            from blueprints.sensor_reports import notify_new_reading
+            notify_new_reading(reading["device_id"], reading["ts"])
+        except Exception:
+            pass
 
     return {"status": "ok", "quarantined": quarantined, "ts": ts}
 
