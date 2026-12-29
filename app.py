@@ -1434,7 +1434,7 @@ def login():
             from blueprints.assistant_module import log_activity
             log_activity(user[1], "login", f"User {user[1]} logged in", page="/dashboard", profile_image=user_avatar)
             flash('Login successful!', 'success')
-            return redirect(url_for('client_dashboard.client_dashboard'))
+            return redirect(url_for('solutions_hub'))
         else:
             flash('Invalid username or password!', 'danger')
     
@@ -1672,6 +1672,63 @@ def landing():
     stats = get_stats()
     return render_template("landing.html", stats=stats)
 
+@app.route("/solutions")
+def solutions_hub():
+    """Post-login Agricultural Solutions hub with 4 animated module cards."""
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    return render_template("solutions_hub.html")
+
+
+@app.route("/api/user/profile", methods=["GET", "POST"])
+def api_user_profile():
+    """Get or update the logged-in user's username and email."""
+    if 'user_id' not in session:
+        return jsonify({"success": False, "error": "Unauthorized"}), 401
+
+    uid = session.get('user_id')
+    if uid == 'admin':
+        if request.method == 'GET':
+            return jsonify({"username": session.get('username', 'admin'), "email": "", "is_admin": True})
+        return jsonify({"success": False, "error": "Built-in admin account cannot be renamed."}), 400
+
+    conn = get_connection(USER_DB_PATH, timeout=30.0)
+    try:
+        if request.method == 'GET':
+            row = conn.execute("SELECT username, email, profile_image FROM users WHERE id = ?", (uid,)).fetchone()
+            if not row:
+                return jsonify({"success": False, "error": "User not found"}), 404
+            return jsonify({
+                "success": True,
+                "username": row["username"],
+                "email": row["email"] or "",
+                "profile_image": row["profile_image"] or "/static/img/default-avatar.png",
+            })
+
+        data = request.get_json(silent=True) or request.form
+        new_username = (data.get("username") or "").strip()
+        new_email = (data.get("email") or "").strip()
+        if not new_username or len(new_username) < 2:
+            return jsonify({"success": False, "error": "Username must be at least 2 characters."}), 400
+
+        dup = conn.execute(
+            "SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND id != ?",
+            (new_username, uid),
+        ).fetchone()
+        if dup:
+            return jsonify({"success": False, "error": "That username is already taken."}), 409
+
+        conn.execute(
+            "UPDATE users SET username = ?, email = ? WHERE id = ?",
+            (new_username, new_email or None, uid),
+        )
+        conn.commit()
+        session['username'] = new_username
+        return jsonify({"success": True, "username": new_username, "email": new_email})
+    finally:
+        conn.close()
+
+
 @app.route("/dashboard")
 def dashboard():
     """Dashboard - shown to authenticated users"""
@@ -1866,8 +1923,13 @@ def api_predict():
         conn = get_db()
         try:
             fallback_rows = conn.execute(
-                """SELECT Date, Modal_Price, Variety, Arrival_Qty FROM prices
+                """SELECT Date,
+                          AVG(Modal_Price) AS Modal_Price,
+                          MAX(Variety) AS Variety,
+                          AVG(Arrival_Qty) AS Arrival_Qty
+                   FROM prices
                    WHERE Commodity = ?
+                   GROUP BY Date
                    ORDER BY Date DESC LIMIT ?""",
                 (commodity, HISTORY_DAYS)
             ).fetchall()
@@ -1965,15 +2027,25 @@ def api_predict():
     pred_lstm = f_lstm.result()
     pred_arima = f_arima.result()
 
-    # Collect all valid predictions
-    valid_preds = [p for p in [pred_lr, pred_rf, pred_xgb, pred_lstm, pred_arima] if p is not None]
-    
+    # Sanity-filter predictions against the commodity's own observed price scale
+    # to prevent global cross-commodity models from skewing low-priced crops (e.g. Coconut)
+    pos_prices = [float(p) for p in prices if p is not None and p > 0]
+    recent_med = float(np.median(pos_prices[-30:])) if pos_prices else 1000.0
+    low_bound = max(1.0, recent_med * 0.35)
+    high_bound = max(recent_med * 2.5, 10.0)
+
+    raw_preds = [pred_lr, pred_rf, pred_xgb, pred_lstm, pred_arima]
+    valid_preds = [p for p in raw_preds if p is not None and p > 0]
+    sane_preds = [p for p in valid_preds if low_bound <= p <= high_bound]
+    if not sane_preds:
+        sane_preds = valid_preds
+
     # Calculate total models
     total_models = 5
     models_working = len(valid_preds)
     
-    if valid_preds:
-        predicted_price = float(np.mean(valid_preds))
+    if sane_preds:
+        predicted_price = float(np.mean(sane_preds))
         predicted_price = max(predicted_price, 0.1)
     else:
         pred_prices = prices[-7:] if len(prices) >= 7 else prices
@@ -2234,8 +2306,13 @@ def api_predict_months():
         conn = get_db()
         try:
             fallback_rows = conn.execute(
-                """SELECT Date, Modal_Price, Variety, Arrival_Qty FROM prices
+                """SELECT Date,
+                          AVG(Modal_Price) AS Modal_Price,
+                          MAX(Variety) AS Variety,
+                          AVG(Arrival_Qty) AS Arrival_Qty
+                   FROM prices
                    WHERE Commodity = ?
+                   GROUP BY Date
                    ORDER BY Date DESC LIMIT ?""",
                 (commodity, HISTORY_DAYS)
             ).fetchall()
@@ -2381,8 +2458,13 @@ def api_predict_months():
 
         # Get monthly stats for this month
         monthly_stats = get_monthly_stats(commodity, market, f"{mo:02d}")
+        pos_prices = [float(p) for p in prices if p is not None and p > 0]
+        recent_med = float(np.median(pos_prices[-30:])) if pos_prices else 1000.0
+        low_b = max(1.0, recent_med * 0.35)
+        high_b = max(recent_med * 2.5, 10.0)
         valid_preds = [v for v in preds.values() if v is not None and v > 0]
-        model_avg = float(np.mean(valid_preds)) if valid_preds else None
+        sane_preds = [v for v in valid_preds if low_b <= v <= high_b] or valid_preds
+        model_avg = float(np.mean(sane_preds)) if sane_preds else None
 
         # Combine with historical average if available
         if monthly_stats and monthly_stats.get("avg"):
@@ -2491,28 +2573,25 @@ def api_historical_price():
             
             if rows_all:
                 print(f"✅ Found {len(rows_all)} total records for {commodity} @ {market}")
-                # Group by year and month
+                # Group strictly by calendar year so Yearly Comparison never duplicates a year
                 yearly_data = {}
                 for row in rows_all:
                     year = row["Year"]
-                    month_from_data = row["Month"]
                     price = row["Modal_Price"]
-                    key = f"{year}_{month_from_data}"
-                    if key not in yearly_data:
-                        yearly_data[key] = {"year": year, "month": month_from_data, "prices": [], "dates": []}
-                    yearly_data[key]["prices"].append(price)
-                    yearly_data[key]["dates"].append(row["Date"])
+                    if year not in yearly_data:
+                        yearly_data[year] = {"year": year, "prices": [], "dates": []}
+                    yearly_data[year]["prices"].append(price)
+                    yearly_data[year]["dates"].append(row["Date"])
                 
-                # Calculate averages per year-month
+                # Calculate averages per year
                 result_data = []
                 all_prices = []
-                for key, data in sorted(yearly_data.items()):
+                for year_key, data in sorted(yearly_data.items()):
                     year_prices = data["prices"]
                     avg_price = np.mean(year_prices)
                     all_prices.extend(year_prices)
                     result_data.append({
                         "year": int(data["year"]),
-                        "month": data["month"],
                         "price": float(round(avg_price, 2)),
                         "record_count": int(len(year_prices)),
                         "min": float(round(min(year_prices), 2)),

@@ -4,7 +4,7 @@
     <div class="krishi-profile-header">
       <div style="display:flex; align-items:center; gap:8px;">
         <i class="fa-solid fa-user-pen" style="color:#f59e0b; font-size:1.1rem;"></i>
-        <span style="font-weight:800; font-size:1.05rem; color:#ffffff;">Update Profile Photo</span>
+        <span style="font-weight:800; font-size:1.05rem; color:#ffffff;">Edit Profile &amp; Photo</span>
       </div>
       <button type="button" class="krishi-profile-close" onclick="closeKrishiProfileModal()" title="Close">&times;</button>
     </div>
@@ -18,6 +18,18 @@
         </div>
         <div class="krishi-profile-username" id="pmUsernameDisplay">{{ username or 'User' }}</div>
         <span class="krishi-profile-role-badge"><i class="fa-solid fa-seedling"></i> KrishiSense Member</span>
+      </div>
+
+      <!-- User Details -->
+      <div style="display:grid; grid-template-columns:1fr; gap:10px; margin-bottom:14px;">
+        <div>
+          <label for="pmUsernameInput" style="display:block; font-size:0.75rem; font-weight:700; color:#475569; margin-bottom:4px;">Username</label>
+          <input type="text" id="pmUsernameInput" value="{{ username or '' }}" style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:10px; font-size:0.86rem; font-weight:600; color:#0f172a;">
+        </div>
+        <div>
+          <label for="pmEmailInput" style="display:block; font-size:0.75rem; font-weight:700; color:#475569; margin-bottom:4px;">Email Address</label>
+          <input type="email" id="pmEmailInput" placeholder="farmer@example.com" style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:10px; font-size:0.86rem; font-weight:600; color:#0f172a;">
+        </div>
       </div>
 
       <!-- Upload from Device -->
@@ -381,8 +393,21 @@
     const saveBtn = document.getElementById('pmSaveBtn');
     if (saveBtn) {
       saveBtn.disabled = false;
-      saveBtn.innerHTML = '<i class="fa-solid fa-check"></i> <span>Save Photo</span>';
+      saveBtn.innerHTML = '<i class="fa-solid fa-check"></i> <span>Save Changes</span>';
     }
+
+    // Load current user details
+    fetch('/api/user/profile')
+      .then(r => r.json())
+      .then(d => {
+        const uIn = document.getElementById('pmUsernameInput');
+        const eIn = document.getElementById('pmEmailInput');
+        const uDisp = document.getElementById('pmUsernameDisplay');
+        if (uIn && d.username) uIn.value = d.username;
+        if (eIn) eIn.value = d.email || '';
+        if (uDisp && d.username) uDisp.textContent = d.username;
+      })
+      .catch(() => {});
 
     modal.style.display = 'flex';
     // Trigger transition
@@ -435,16 +460,20 @@
     }
   };
 
-  window.saveProfilePhoto = function() {
+  window.saveProfilePhoto = async function() {
     const statusMsg = document.getElementById('pmStatusMsg');
     const saveBtn = document.getElementById('pmSaveBtn');
+    const uIn = document.getElementById('pmUsernameInput');
+    const eIn = document.getElementById('pmEmailInput');
+    const newUsername = uIn ? uIn.value.trim() : '';
+    const newEmail = eIn ? eIn.value.trim() : '';
 
-    if (!chosenFile && !chosenPreset) {
+    if (!newUsername && !chosenFile && !chosenPreset) {
       if (statusMsg) {
         statusMsg.style.display = 'block';
         statusMsg.style.background = '#fef3c7';
         statusMsg.style.color = '#b45309';
-        statusMsg.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> Please select a preset avatar or browse a new photo.';
+        statusMsg.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> Please enter your details or select a photo.';
       }
       return;
     }
@@ -454,64 +483,64 @@
       saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
     }
 
-    const formData = new FormData();
-    if (chosenFile) {
-      formData.append('profile_image', chosenFile);
-    } else if (chosenPreset) {
-      formData.append('preset', chosenPreset);
-    }
-
-    fetch('/api/user/profile-image', {
-      method: 'POST',
-      body: formData
-    })
-    .then(r => r.json())
-    .then(data => {
-      if (data.success && data.profile_image) {
-        window.__KRISHI_USER_AVATAR__ = data.profile_image;
-        document.querySelectorAll('.topbar-user-avatar, .farmer-avatar-lg, #pmLargePreview').forEach(img => {
-          img.src = data.profile_image;
+    try {
+      if (newUsername) {
+        const profRes = await fetch('/api/user/profile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: newUsername, email: newEmail })
         });
-
-        if (statusMsg) {
-          statusMsg.style.display = 'block';
-          statusMsg.style.background = '#dcfce7';
-          statusMsg.style.color = '#15803d';
-          statusMsg.innerHTML = '✅ Profile photo updated successfully!';
+        const profData = await profRes.json();
+        if (!profRes.ok || !profData.success) {
+          throw new Error(profData.error || 'Failed to update user details.');
         }
+        document.querySelectorAll('#topbarUsername, .topbar-username-text, #pmUsernameDisplay').forEach(el => {
+          el.textContent = profData.username;
+        });
+      }
 
-        if (saveBtn) {
-          saveBtn.innerHTML = '<i class="fa-solid fa-check-double"></i> Saved!';
+      if (chosenFile || chosenPreset) {
+        const formData = new FormData();
+        if (chosenFile) {
+          formData.append('profile_image', chosenFile);
+        } else if (chosenPreset) {
+          formData.append('preset', chosenPreset);
         }
-
-        setTimeout(() => {
-          window.closeKrishiProfileModal();
-        }, 850);
-      } else {
-        if (saveBtn) {
-          saveBtn.disabled = false;
-          saveBtn.innerHTML = '<i class="fa-solid fa-check"></i> Save Photo';
+        const imgRes = await fetch('/api/user/profile-image', { method: 'POST', body: formData });
+        const imgData = await imgRes.json();
+        if (!imgRes.ok || !imgData.success) {
+          throw new Error(imgData.error || 'Failed to update profile photo.');
         }
-        if (statusMsg) {
-          statusMsg.style.display = 'block';
-          statusMsg.style.background = '#fee2e2';
-          statusMsg.style.color = '#b91c1c';
-          statusMsg.textContent = data.error || 'Failed to update profile photo.';
+        if (imgData.profile_image) {
+          window.__KRISHI_USER_AVATAR__ = imgData.profile_image;
+          document.querySelectorAll('.topbar-user-avatar, .farmer-avatar-lg, #pmLargePreview').forEach(img => {
+            img.src = imgData.profile_image;
+          });
         }
       }
-    })
-    .catch(err => {
+
+      if (statusMsg) {
+        statusMsg.style.display = 'block';
+        statusMsg.style.background = '#dcfce7';
+        statusMsg.style.color = '#15803d';
+        statusMsg.innerHTML = '✅ Profile updated successfully!';
+      }
+      if (saveBtn) {
+        saveBtn.innerHTML = '<i class="fa-solid fa-check-double"></i> Saved!';
+      }
+      setTimeout(() => { window.closeKrishiProfileModal(); }, 800);
+    } catch (err) {
       if (saveBtn) {
         saveBtn.disabled = false;
-        saveBtn.innerHTML = '<i class="fa-solid fa-check"></i> Save Photo';
+        saveBtn.innerHTML = '<i class="fa-solid fa-check"></i> Save Changes';
       }
       if (statusMsg) {
         statusMsg.style.display = 'block';
         statusMsg.style.background = '#fee2e2';
         statusMsg.style.color = '#b91c1c';
-        statusMsg.textContent = 'Network error while updating photo. Please try again.';
+        statusMsg.textContent = err.message || 'Network error while updating profile.';
       }
-    });
+    }
   };
 
   // Click outside to close
