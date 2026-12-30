@@ -69,7 +69,9 @@ class TestSecurityPerfAndML(unittest.TestCase):
         cm._load()
         self.assertGreater(len(cm._models), 0)
         dm._load()
-        self.assertIsNotNone(dm._session)
+        self.assertTrue(os.path.exists(dm.MODEL_PATH))
+        if dm.ort is not None:
+            self.assertIsNotNone(dm._session)
 
         # Inference consistency & latency
         self.client.post("/register", data={"username": "ml_u", "password": "Password1!", "confirm_password": "Password1!"})

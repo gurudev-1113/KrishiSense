@@ -15,7 +15,10 @@ import numpy as np
 from flask import Blueprint, request, render_template, jsonify, session, redirect, url_for
 from PIL import Image
 from scipy import ndimage
-import onnxruntime as ort
+try:
+    import onnxruntime as ort
+except ImportError:
+    ort = None
 from werkzeug.utils import secure_filename
 try:
     from dotenv import load_dotenv
@@ -51,6 +54,8 @@ _idx_to_class = None
 
 def _load():
     global _session, _input_name, _idx_to_class
+    if ort is None:
+        return None, None, None
     if _session is None:
         opts = ort.SessionOptions()
         opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
@@ -542,6 +547,8 @@ def verify_leaf_and_crop_suitability(img_path):
 def predict_image(img_path):
     """Local ONNX model inference with aspect-ratio preserving square center-crop."""
     sess, input_name, idx_to_class = _load()
+    if sess is None:
+        return None, 0.0, 0.0
     img = Image.open(img_path).convert("RGB")
     
     # Center-crop square to prevent aspect-ratio squashing distortion
@@ -807,39 +814,30 @@ def disease_predict():
         }
         engine_used = "local_cnn"
     else:
-        # Universal offline assessment for any crop leaf
-        is_healthy = plant_ratio > 0.35
-        display_name = "Plant Leaf (Healthy Foliage)" if is_healthy else "Plant Leaf (Foliage Spot Detected)"
-        cure_prod = {
-            "name": "NPK 19:19:19 Foliar Plant Food" if is_healthy else "Copper Oxychloride 50% WP (Blitox)",
-            "type_en": "MAINTENANCE TONIC" if is_healthy else "TO CURE DISEASE",
-            "type_kn": "ಪೋಷಕಾಂಶ ಟಾನಿಕ್" if is_healthy else "ರೋಗ ಗುಣಪಡಿಸಲು",
-            "dosage_en": "3 grams per 1 liter water",
-            "dosage_kn": "1 ಲೀಟರ್ ನೀರಿಗೆ 3 ಗ್ರಾಂ ಬೆರೆಸಿ",
-            "when_en": "Spray early morning on both sides of leaves",
-            "when_kn": "ಮುಂಜಾನೆ ಎಲೆಗಳ ಎರಡೂ ಬದಿಗೆ ಸಿಂಪಡಿಸಿ",
-            "image": get_product_image("NPK" if is_healthy else "Copper Oxychloride", "cure")
-        }
-        avoid_prod = {
-            "name": "Cold-Pressed Neem Oil (10,000 PPM)",
-            "type_en": "TO AVOID & PREVENT DISEASE",
-            "type_kn": "ರೋಗ ತಡೆಗಟ್ಟಲು (ಮುಖ್ಯ ಉತ್ಪನ್ನ)",
-            "dosage_en": "3 ml per 1 liter water",
-            "dosage_kn": "1 ಲೀಟರ್ ನೀರಿಗೆ 3 ಮಿ.ಲಿ ಬೆರೆಸಿ",
-            "when_en": "Spray every 15 days as an organic shield against disease recurrence",
-            "when_kn": "ರೋಗ ಬಾರದಂತೆ ತಡೆಯಲು ಪ್ರತಿ 15 ದಿನಕ್ಕೊಮ್ಮೆ ಮುನ್ನೆಚ್ಚರಿಕೆಯಾಗಿ ಸಿಂಪಡಿಸಿ",
-            "image": get_product_image("Neem Oil", "avoid")
-        }
+        # Neither Gemini Vision nor high-confidence local CNN could reliably classify this image.
+        # Do NOT invent a disease label, fake confidence percentage, or chemical treatment.
+        is_healthy = None
+        display_name = "Unidentified Plant Leaf (Uncertain)"
         remedy = {
-            "summary_en": "Plant foliage inspected via computer-vision colorimetry." if is_healthy else "Discoloration or spotting detected on leaf surface.",
-            "summary_kn": "ಸಸ್ಯದ ಎಲೆಯು ಆರೋಗ್ಯಕರ ಹಸಿರು ಬಣ್ಣದಲ್ಲಿ ಕಂಡುಬಂದಿದೆ." if is_healthy else "ಎಲೆಯ ಮೇಲೆ ಕಲೆಗಳು ಅಥವಾ ಬಣ್ಣ ಬದಲಾವಣೆ ಕಂಡುಬಂದಿದೆ.",
-            "steps_en": ["Ensure proper spacing and balanced irrigation.", "Spray organic bio-shield to prevent fungal spores."] if is_healthy else ["Prune heavily spotted leaves and safely destroy them.", "Spray broad-spectrum bio-fungicide during early morning."],
-            "steps_kn": ["ಸೂಕ್ತ ಅಂತರ ಮತ್ತು ಸಮತೋಲಿತ ನೀರಾವರಿ ನಿರ್ವಹಿಸಿ.", "ರೋಗ ಬಾರದಂತೆ ಮುನ್ನೆಚ್ಚರಿಕಾ ಸಿಂಪಡಣೆ ಮಾಡಿ."] if is_healthy else ["ರೋಗಪೀಡಿತ ಎಲೆಗಳನ್ನು ಕಿತ್ತು ನಾಶಮಾಡಿ.", "ಶಿಫಾರಸು ಮಾಡಿದ ಔಷಧಿ ಸಿಂಪಡಿಸಿ."],
-            "cure_product": cure_prod,
-            "avoid_product": avoid_prod
+            "summary_en": "Unable to identify the disease reliably. Please upload a clearer image of the affected plant.",
+            "summary_kn": "ರೋಗವನ್ನು ನಿಖರವಾಗಿ ಗುರುತಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಬಾಧಿತ ಎಲೆಯ ಸ್ಪಷ್ಟವಾದ ಚಿತ್ರವನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.",
+            "steps_en": [
+                "Capture a well-lit, sharp close-up of the affected leaf against a plain background.",
+                "Consult a local agricultural extension officer before applying any chemical treatment."
+            ],
+            "steps_kn": [
+                "ಬೆಳಕಿರುವ ಸ್ಥಳದಲ್ಲಿ ಬಾಧಿತ ಎಲೆಯ ಸ್ಪಷ್ಟವಾದ ಸಮೀಪದ ಫೋಟೋ ತೆಗೆಯಿರಿ.",
+                "ಯಾವುದೇ ರಾಸಾಯನಿಕ ಔಷಧಿ ಸಿಂಪಡಿಸುವ ಮೊದಲು ಕೃಷಿ ತಜ್ಞರ ಸಲಹೆ ಪಡೆಯಿರಿ."
+            ],
+            "cure_product": None,
+            "avoid_product": None,
+            "simple_summary": "Unable to identify the disease reliably. Please upload a clearer image of the affected plant.",
+            "symptoms": "Automated visual diagnosis was inconclusive.",
+            "prevention": "Ensure clear leaf photography or consult an agronomist.",
+            "treatment": "No treatment recommended without confirmed diagnosis."
         }
-        confidence = 0.88 if is_healthy else 0.84
-        engine_used = "offline_vision"
+        confidence = 0.0
+        engine_used = "inconclusive"
 
     try:
         from blueprints.telemetry_module import log_disease_scan
@@ -860,11 +858,12 @@ def disease_predict():
             "remedy": remedy,
             "engine": engine_used
         }
+        status_label = "Uncertain" if is_healthy is None else ("Healthy" if is_healthy else "Infected")
         log_activity(
             username=username,
             action_type="leaf_scan",
             description=f"Leaf Scan Diagnosis: {display_name}",
-            details=f"Confidence: {confidence * 100:.1f}%, Status: {'Healthy' if is_healthy else 'Infected'}",
+            details=f"Confidence: {confidence * 100:.1f}%, Status: {status_label}",
             page="/disease",
             profile_image=session.get("profile_image"),
             meta_json=meta_payload
@@ -877,7 +876,9 @@ def disease_predict():
         "image_path": image_url,
         "predicted_class": display_name,
         "is_healthy": is_healthy,
-        "confidence": f"{confidence * 100:.2f}%",
+        "uncertain": is_healthy is None,
+        "reliable": is_healthy is not None,
+        "confidence": f"{confidence * 100:.2f}%" if is_healthy is not None else "N/A",
         "green_ratio": f"{plant_ratio * 100:.1f}%",
         "remedy": remedy,
         "engine": engine_used

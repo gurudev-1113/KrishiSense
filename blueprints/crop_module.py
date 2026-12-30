@@ -308,6 +308,17 @@ Return STRICTLY a JSON object matching this schema:
     return None
 
 
+CROP_INPUT_RANGES = {
+    "N": (0.0, 300.0),
+    "P": (0.0, 300.0),
+    "K": (0.0, 300.0),
+    "temperature": (-5.0, 55.0),
+    "humidity": (0.0, 100.0),
+    "ph": (2.5, 10.0),
+    "rainfall": (0.0, 5000.0),
+}
+
+
 @crop_bp.route("/api/predict-crop", methods=["POST"])
 def api_predict_crop():
     if "user_id" not in session:
@@ -320,10 +331,28 @@ def api_predict_crop():
         }), 503
 
     data = request.get_json(silent=True) or request.form
+    missing = [f for f in _features if data.get(f) in (None, "")]
+    if missing:
+        return jsonify({
+            "error": f"Missing required input(s): {', '.join(missing)}.",
+            "missing_fields": missing,
+        }), 400
+
     try:
-        row = [float(data.get(f, 0)) for f in _features]
+        row = [float(data.get(f)) for f in _features]
     except (TypeError, ValueError):
         return jsonify({"error": "All seven inputs (N, P, K, temperature, humidity, ph, rainfall) must be numeric."}), 400
+
+    out_of_range = []
+    for fname, val in zip(_features, row):
+        lo, hi = CROP_INPUT_RANGES.get(fname, (-1e9, 1e9))
+        if not np.isfinite(val) or val < lo or val > hi:
+            out_of_range.append(f"{fname} ({val} not in [{lo}, {hi}])")
+    if out_of_range:
+        return jsonify({
+            "error": f"Input value(s) outside validated agronomic range: {', '.join(out_of_range)}.",
+            "invalid_fields": out_of_range,
+        }), 400
 
     skip_ai = str(data.get("skip_ai", request.args.get("skip_ai", "0"))).lower() in ("1", "true", "yes")
     cache_key = (tuple(round(v, 3) for v in row), skip_ai)
@@ -333,7 +362,7 @@ def api_predict_crop():
         if cached and (now - cached["ts"]) < _CROP_CACHE_TTL:
             return jsonify(cached["data"])
 
-    X = np.array([row])
+    X = pd.DataFrame([row], columns=_features)
 
     def _run_model(item):
         k, model = item
@@ -392,12 +421,22 @@ def api_predict_crop():
     # Generate Gemini Agronomic Advisory using live sensor context & ML top crop (skip if requested for low-network speed)
     ai_advisory = None if skip_ai else generate_gemini_crop_advisory(dict(zip(_features, row)), top3, advisor_type="scientific")
 
+    top_conf = top3[0].get("confidence") if top3 else 0.0
+    is_reliable = bool(top_conf is not None and top_conf >= 50.0)
     payload = {
         "top3": top3,
         "primary_model": MODEL_LABELS.get(primary_key, primary_key),
         "inputs": dict(zip(_features, row)),
         "limiting_parameter": limiting,
         "note": f"'{limiting}' most strongly separated this recommendation from the alternatives." if limiting else None,
+        "reliable": is_reliable,
+        "reliability_note": None if is_reliable else "Model confidence is below 50%; verify soil test values and local conditions.",
+        "provenance": {
+            "model_name": MODEL_LABELS.get(primary_key, primary_key),
+            "dataset": "Crop_recommendation.csv (22 crops, 440-sample holdout test)",
+            "input_features": list(_features),
+            "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        },
         "model_predictions": model_predictions,
         "model_labels": MODEL_LABELS,
         "model_metrics": _metrics,
@@ -454,6 +493,9 @@ def api_predict_regional_crop():
         humidity = float(data.get("humidity"))
     except (TypeError, ValueError):
         return jsonify({"error": "Rainfall, temperature, and humidity must be numeric."}), 400
+
+    if not (0.0 <= rainfall <= 5000.0 and -5.0 <= temperature <= 55.0 and 0.0 <= humidity <= 100.0):
+        return jsonify({"error": "Rainfall (0-5000 mm), temperature (-5 to 55 °C), and humidity (0-100%) must be within realistic ranges."}), 400
 
     location = str(data.get("location"))
     soil_type = str(data.get("soil_type"))

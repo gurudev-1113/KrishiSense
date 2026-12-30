@@ -905,11 +905,8 @@ def get_arima_prediction(commodity, market, prices, steps=1):
         except Exception as e:
             print(f"⚠️ ARIMA model prediction failed: {e}")
     
-    # Fallback: use weighted average
-    fallback = get_fallback_prediction(prices)
-    if fallback:
-        print(f"🔄 Using fallback ARIMA prediction: {fallback:.2f}")
-    return fallback
+    # Do NOT fall back to a moving average and label it as ARIMA.
+    return None
 
 # ------------------------------------------------------------
 # Feature builders (same logic as the training pipeline)
@@ -1915,40 +1912,128 @@ def api_predict():
         }
         month_name = month_names.get(month, month)
 
-    # Get history for prediction
+    # Get history for the exact commodity & market (optional variety filter)
+    variety_filter = request.args.get("variety")
     history_rows = get_price_history(commodity, market, n=HISTORY_DAYS)
-    
-    # If no data for this market, try to get data from any market for this commodity
-    if len(history_rows) < MAX_LAG:
-        conn = get_db()
-        try:
-            fallback_rows = conn.execute(
-                """SELECT Date,
-                          AVG(Modal_Price) AS Modal_Price,
-                          MAX(Variety) AS Variety,
-                          AVG(Arrival_Qty) AS Arrival_Qty
+    if variety_filter:
+        history_rows = [r for r in history_rows if (r["Variety"] or "").lower() == variety_filter.strip().lower()]
+
+    try:
+        from live_price_sync import sync_live_prices, get_last_sync_status
+        sync_status = get_last_sync_status()
+        last_synced_at = sync_status.get("synced_at")
+    except Exception:
+        last_synced_at = None
+
+    # Query latest verified (non-synthetic, non-benchmark) market record for provenance
+    actual_market_record = None
+    try:
+        conn_act = get_db()
+        base_market = market.strip()
+        if variety_filter:
+            row_act = conn_act.execute(
+                """SELECT Date, Market, District, Variety, Min_Price, Max_Price, Modal_Price, Source
                    FROM prices
-                   WHERE Commodity = ?
-                   GROUP BY Date
-                   ORDER BY Date DESC LIMIT ?""",
-                (commodity, HISTORY_DAYS)
-            ).fetchall()
-            fallback_rows = list(reversed(fallback_rows))
-            if len(fallback_rows) >= MAX_LAG:
-                history_rows = fallback_rows
-                market = market + " (Fallback)"
-                print(f"⚠️ Using fallback data for {commodity}")
-        except Exception as e:
-            print(f"Fallback query failed: {e}")
-        finally:
-            conn.close()
-    
+                   WHERE Commodity = ? AND Market = ? AND LOWER(Variety) = LOWER(?)
+                     AND COALESCE(Source, '') NOT LIKE 'synthetic%'
+                     AND COALESCE(Source, '') != 'Agmarknet Live Benchmark'
+                   ORDER BY Date DESC LIMIT 1""",
+                (commodity, base_market, variety_filter.strip()),
+            ).fetchone()
+        else:
+            row_act = conn_act.execute(
+                """SELECT Date, Market, District, Variety, Min_Price, Max_Price, Modal_Price, Source
+                   FROM prices
+                   WHERE Commodity = ? AND Market = ?
+                     AND COALESCE(Source, '') NOT LIKE 'synthetic%'
+                     AND COALESCE(Source, '') != 'Agmarknet Live Benchmark'
+                   ORDER BY Date DESC LIMIT 1""",
+                (commodity, base_market),
+            ).fetchone()
+        conn_act.close()
+        if row_act:
+            today_iso = datetime.now().strftime("%Y-%m-%d")
+            rec_date = row_act["Date"]
+            avail_today = (rec_date == today_iso)
+            actual_market_record = {
+                "available": True,
+                "available_today": avail_today,
+                "date": rec_date,
+                "market": row_act["Market"],
+                "district": row_act["District"],
+                "variety": row_act["Variety"],
+                "min_price": float(row_act["Min_Price"]) if row_act["Min_Price"] is not None else None,
+                "max_price": float(row_act["Max_Price"]) if row_act["Max_Price"] is not None else None,
+                "modal_price": float(row_act["Modal_Price"]) if row_act["Modal_Price"] is not None else None,
+                "unit": "INR/quintal",
+                "source": row_act["Source"],
+                "last_synced_at": last_synced_at,
+                "message": None if avail_today else f"Today's market price is not currently available. Latest verified record is from {rec_date}.",
+            }
+        else:
+            actual_market_record = {
+                "available": False,
+                "available_today": False,
+                "date": None,
+                "market": base_market,
+                "district": None,
+                "variety": variety_filter,
+                "min_price": None,
+                "max_price": None,
+                "modal_price": None,
+                "unit": "INR/quintal",
+                "source": None,
+                "message": "Verified market price is currently unavailable for this market and date.",
+            }
+    except Exception:
+        actual_market_record = None
+
+    # Never fabricate a statewide average ("Fallback") as this market's price!
     if len(history_rows) < MAX_LAG:
+        if len(history_rows) == 0 and (not actual_market_record or not actual_market_record.get("available")):
+            return jsonify({
+                "error": f"No verified market records found for {commodity} at {market}.",
+                "record_count": 0,
+                "required": MAX_LAG
+            }), 400
+        hist_dates = [r["Date"] for r in history_rows]
+        hist_prices = [float(r["Modal_Price"]) for r in history_rows if r["Modal_Price"] is not None]
         return jsonify({
-            "error": f"Not enough history for {commodity} at {market}. Only {len(history_rows)} records found. Need at least {MAX_LAG} records.",
-            "record_count": len(history_rows),
-            "required": MAX_LAG
-        }), 400
+            "commodity": commodity,
+            "market": market,
+            "variety": (actual_market_record or {}).get("variety") or variety_filter or "—",
+            "market_date": (actual_market_record or {}).get("date"),
+            "last_price": (actual_market_record or {}).get("modal_price"),
+            "last_date": (actual_market_record or {}).get("date") or "Unavailable",
+            "actual_market_price": actual_market_record,
+            "actual_market_data": actual_market_record,
+            "prediction": {
+                "available": False,
+                "predicted_price": None,
+                "prediction_date": None,
+                "model_version": "KrishiSense-Price-v2",
+                "reason": f"Insufficient historical records for {commodity} @ {market} ({len(history_rows)} found; need at least {MAX_LAG})."
+            },
+            "predicted_price": None,
+            "change_percent": None,
+            "recommendation": "INSUFFICIENT DATA",
+            "reason": f"Only {len(history_rows)} verified historical records exist for {commodity} @ {market} (need at least {MAX_LAG} for ML forecasting). Showing only verified market records without statewide fallback.",
+            "history": {"dates": hist_dates, "prices": hist_prices},
+            "data_points": int(len(history_rows)),
+            "models_working": 0,
+            "total_models": 5,
+            "confidence": "N/A",
+            "models_loaded": True,
+            "provenance": {
+                "model_version": "KrishiSense-Price-v2",
+                "forecast_horizon": "Next Market Day (1-step)",
+                "prediction_generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                "evaluation_metrics": MODEL_METRICS,
+                "lstm_available": _get_lstm() is not None,
+                "arima_available": bool(ARIMA_MODELS),
+                "uses_fallback_market": False,
+            }
+        }), 200
 
     variety = history_rows[-1]["Variety"] if history_rows else "Local"
     prices = [r["Modal_Price"] for r in history_rows]
@@ -1999,10 +2084,10 @@ def api_predict():
                     val = float(sy.inverse_transform(lstm_pred_scaled)[0][0])
                     print(f"✅ LSTM prediction: {val:.2f}")
                     return val
-            return get_fallback_prediction(prices)
+            return None
         except Exception as e:
             print(f"LSTM prediction failed: {e}")
-            return get_fallback_prediction(prices)
+            return None
 
     def _run_arima():
         try:
@@ -2010,10 +2095,10 @@ def api_predict():
             if val is not None and val > 0:
                 print(f"✅ ARIMA prediction: {val:.2f}")
                 return val
-            return get_fallback_prediction(prices)
+            return None
         except Exception as e:
             print(f"ARIMA prediction failed: {e}")
-            return get_fallback_prediction(prices)
+            return None
 
     f_lr = _MODEL_EXECUTOR.submit(_run_lr)
     f_rf = _MODEL_EXECUTOR.submit(_run_rf)
@@ -2099,8 +2184,18 @@ def api_predict():
         "commodity": commodity,
         "market": market,
         "variety": variety,
+        "market_date": (actual_market_record or {}).get("date") or (dates[-1] if dates else None),
         "last_price": float(display_price) if display_price else 0,
         "last_date": display_date,
+        "actual_market_price": actual_market_record,
+        "actual_market_data": actual_market_record,
+        "prediction": {
+            "available": predicted_price is not None and predicted_price > 0,
+            "predicted_price": float(predicted_price) if predicted_price else None,
+            "prediction_date": target_date.strftime("%Y-%m-%d"),
+            "model_version": "KrishiSense-Price-v2",
+            "label": "ML Forecast — Not an actual mandi price",
+        },
         "target_date": target_date.strftime("%Y-%m-%d"),
         "target_date_formatted": target_date.strftime("%b %d, %Y"),
         "change_percent": float(pct_change) if pct_change else 0,
@@ -2131,7 +2226,16 @@ def api_predict():
         "model_metrics": dynamic_metrics,
         "best_model": best_model_key,
         "best_model_rmse": best_model_rmse,
-        "best_model_mae": best_model_mae
+        "best_model_mae": best_model_mae,
+        "provenance": {
+            "model_version": "KrishiSense-Price-v2",
+            "forecast_horizon": "Next Market Day (1-step)",
+            "prediction_generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "evaluation_metrics": MODEL_METRICS,
+            "lstm_available": _get_lstm() is not None,
+            "arima_available": bool(ARIMA_MODELS),
+            "uses_fallback_market": "(Fallback)" in market,
+        }
     }
     
     # Log feature entry into user activities with profile image
@@ -2720,6 +2824,130 @@ def api_historical_price():
         conn.close()
         return jsonify({"error": str(e), "data": [], "stats": None}), 500
 
+@app.route("/api/varieties/<commodity>")
+def api_varieties(commodity):
+    """List verified varieties available for a commodity (optionally filtered by market)."""
+    if "user_id" not in session:
+        return jsonify({"error": "Unauthorized"}), 401
+    market = request.args.get("market")
+    conn = get_db()
+    try:
+        if market:
+            rows = conn.execute(
+                """SELECT DISTINCT Variety FROM prices
+                   WHERE Commodity = ? AND Market = ?
+                     AND COALESCE(Variety, '') != ''
+                     AND COALESCE(Source, '') NOT LIKE 'synthetic%'
+                     AND COALESCE(Source, '') != 'Agmarknet Live Benchmark'
+                   ORDER BY Variety""",
+                (commodity, market),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """SELECT DISTINCT Variety FROM prices
+                   WHERE Commodity = ?
+                     AND COALESCE(Variety, '') != ''
+                     AND COALESCE(Source, '') NOT LIKE 'synthetic%'
+                     AND COALESCE(Source, '') != 'Agmarknet Live Benchmark'
+                   ORDER BY Variety""",
+                (commodity,),
+            ).fetchall()
+        return jsonify([r["Variety"] for r in rows])
+    finally:
+        conn.close()
+
+
+@app.route("/api/market-price/verify")
+def api_market_price_verify():
+    """
+    Exact historical market lookup (excludes synthetic & cross-variety benchmark rows).
+    Returns exact match for (commodity, market, variety, date) and separately
+    returns nearest_available if the exact date is missing.
+    """
+    if "user_id" not in session:
+        return jsonify({"error": "Unauthorized"}), 401
+
+    commodity = (request.args.get("commodity") or "Arecanut").strip()
+    market = (request.args.get("market") or "").strip()
+    variety = (request.args.get("variety") or "").strip()
+    req_date = (request.args.get("date") or datetime.now().strftime("%Y-%m-%d")).strip()
+
+    if not market:
+        return jsonify({"error": "market is required"}), 400
+
+    conn = get_db()
+    try:
+        where_parts = [
+            "LOWER(Commodity) = LOWER(?)",
+            "LOWER(Market) = LOWER(?)",
+            "COALESCE(Source, '') NOT LIKE 'synthetic%'",
+            "COALESCE(Source, '') != 'Agmarknet Live Benchmark'",
+        ]
+        params = [commodity, market]
+        if variety:
+            where_parts.append("LOWER(Variety) = LOWER(?)")
+            params.append(variety)
+
+        exact_sql = f"""
+            SELECT Date, State, District, Market, Commodity, Variety,
+                   Min_Price, Max_Price, Modal_Price, Source
+            FROM prices
+            WHERE {' AND '.join(where_parts)} AND Date = ?
+            LIMIT 1
+        """
+        exact_row = conn.execute(exact_sql, params + [req_date]).fetchone()
+
+        nearest_sql = f"""
+            SELECT Date, State, District, Market, Commodity, Variety,
+                   Min_Price, Max_Price, Modal_Price, Source
+            FROM prices
+            WHERE {' AND '.join(where_parts)}
+            ORDER BY ABS(julianday(Date) - julianday(?)) ASC, Date DESC
+            LIMIT 1
+        """
+        nearest_row = conn.execute(nearest_sql, params + [req_date]).fetchone()
+
+        def _fmt(r):
+            if not r:
+                return None
+            return {
+                "date": r["Date"],
+                "state": r["State"],
+                "district": r["District"],
+                "market": r["Market"],
+                "commodity": r["Commodity"],
+                "variety": r["Variety"],
+                "min_price": float(r["Min_Price"]) if r["Min_Price"] is not None else None,
+                "max_price": float(r["Max_Price"]) if r["Max_Price"] is not None else None,
+                "modal_price": float(r["Modal_Price"]) if r["Modal_Price"] is not None else None,
+                "unit": "INR/quintal",
+                "source": r["Source"],
+            }
+
+        exact_data = _fmt(exact_row)
+        nearest_data = _fmt(nearest_row)
+        return jsonify({
+            "commodity": commodity,
+            "market": market,
+            "variety": variety or (exact_data or nearest_data or {}).get("variety"),
+            "requested_date": req_date,
+            "actual_market_data": {
+                "available": exact_data is not None,
+                "min_price": exact_data["min_price"] if exact_data else None,
+                "max_price": exact_data["max_price"] if exact_data else None,
+                "modal_price": exact_data["modal_price"] if exact_data else None,
+                "unit": "INR/quintal",
+                "source": exact_data["source"] if exact_data else None,
+                "district": exact_data["district"] if exact_data else None,
+                "variety": exact_data["variety"] if exact_data else None,
+                "message": None if exact_data else f"Verified {market} {commodity} price data is unavailable for {req_date}.",
+            },
+            "nearest_available": None if exact_data else nearest_data,
+        })
+    finally:
+        conn.close()
+
+
 @app.route("/api/model-check")
 def api_model_check():
     """Check if models are loaded properly"""
@@ -2762,6 +2990,43 @@ def api_sync_live_prices():
         return jsonify(result)
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
+
+@app.route("/api/agmarknet/prices")
+def api_agmarknet_prices():
+    """Query verified AGMARKNET mandi records with district, market, commodity, variety, and arrival_date filters."""
+    if "user_id" not in session:
+        return jsonify({"error": "Unauthorized"}), 401
+    try:
+        from live_price_sync import query_mandi_prices, get_last_sync_status
+        records = query_mandi_prices(
+            district=request.args.get("district"),
+            market=request.args.get("market"),
+            commodity=request.args.get("commodity"),
+            variety=request.args.get("variety"),
+            arrival_date=request.args.get("arrival_date"),
+            limit=int(request.args.get("limit", 100) or 100),
+        )
+        return jsonify({
+            "success": True,
+            "count": len(records),
+            "records": records,
+            "sync_status": get_last_sync_status(),
+        })
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
+@app.route("/api/agmarknet/sync-status")
+def api_agmarknet_sync_status():
+    """Return latest AGMARKNET synchronization timestamp and status."""
+    if "user_id" not in session:
+        return jsonify({"error": "Unauthorized"}), 401
+    try:
+        from live_price_sync import get_last_sync_status
+        return jsonify({"success": True, **get_last_sync_status()})
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
 
 # ------------------------------------------------------------
 # Main - Run the app
