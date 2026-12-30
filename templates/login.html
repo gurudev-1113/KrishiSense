@@ -438,7 +438,7 @@
                 <img src="{{ url_for('static', filename='img/logo.png') }}?v=3" alt="KrishiSense" class="auth-logo-img" onerror="this.onerror=null; this.src='/static/logo.png?v=3';">
             </div>
             <h1><span class="gold">Krishi</span>Sense</h1>
-            <p class="subtitle" id="loginSubtitle">Smart Farming | Better Tomorrow</p>
+            <p class="subtitle" id="loginSubtitle" data-i18n="auth.subtitle">Smart Farming | Better Tomorrow</p>
             <div class="divider"></div>
         </div>
 
@@ -459,31 +459,31 @@
         <form method="POST">
             <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
             <div class="form-group">
-                <label for="username"><span id="usernameLabel">Username</span> <span class="required">*</span></label>
+                <label for="username"><span id="usernameLabel" data-i18n="auth.username">Username</span> <span class="required">*</span></label>
                 <div class="input-wrapper">
                     <span class="input-icon"><i class="fa-solid fa-user"></i></span>
-                    <input type="text" id="username" name="username" placeholder="Enter your username" required autofocus>
+                    <input type="text" id="username" name="username" placeholder="Enter your username" data-i18n-placeholder="auth.enterUsername" required autofocus>
                 </div>
             </div>
 
             <div class="form-group">
-                <label for="password"><span id="passwordLabel">Password</span> <span class="required">*</span></label>
+                <label for="password"><span id="passwordLabel" data-i18n="auth.password">Password</span> <span class="required">*</span></label>
                 <div class="input-wrapper">
                     <span class="input-icon"><i class="fa-solid fa-lock"></i></span>
-                    <input type="password" id="password" name="password" placeholder="Enter your password" required>
+                    <input type="password" id="password" name="password" placeholder="Enter your password" data-i18n-placeholder="auth.enterPassword" required>
                 </div>
             </div>
 
             <button type="submit" class="btn-login">
-                <span class="btn-icon"><i class="fa-solid fa-right-to-bracket"></i></span> <span id="signInLabel">Sign In</span>
+                <span class="btn-icon"><i class="fa-solid fa-right-to-bracket"></i></span> <span id="signInLabel" data-i18n="auth.signIn">Sign In</span>
             </button>
         </form>
 
         <div class="auth-link">
-            <span id="noAccountLabel">Don't have an account?</span> <a href="{{ url_for('register') }}" id="registerLinkLabel">Register here</a>
+            <span id="noAccountLabel" data-i18n="auth.noAccount">Don't have an account?</span> <a href="{{ url_for('register') }}" id="registerLinkLabel" data-i18n="auth.registerHere">Register here</a>
         </div>
 
-        <div class="auth-footnote" id="footnoteLabel">
+        <div class="auth-footnote" id="footnoteLabel" data-i18n="auth.footnote">
             Smart Decision Support System for Agricultural Price Prediction
         </div>
 

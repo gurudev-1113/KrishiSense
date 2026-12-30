@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KrishiSense AgriStore — Admin Developer Mode</title>
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}?v=3">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg: #f4f6f9;
+            --surface: #ffffff;
+            --border: #e2e8f0;
+            --text: #0f172a;
+            --muted: #64748b;
+            --amber: #d97706;
+            --green: #15803d;
+            --blue: #2563eb;
+            --dark: #0f172a;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            line-height: 1.5;
+        }
+        .dev-banner {
+            background: var(--dark);
+            color: #f8fafc;
+            padding: 9px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            border-bottom: 3px solid var(--amber);
+            font-size: 0.8rem;
+            font-weight: 700;
+        }
+        .dev-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            background: rgba(245, 158, 11, 0.18);
+            color: #fbbf24;
+            border: 1px solid rgba(251, 191, 36, 0.45);
+            padding: 3px 10px;
+            border-radius: 999px;
+            letter-spacing: 0.04em;
+        }
+        .preview-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .preview-select, .btn-dev {
+            font-family: inherit;
+            font-size: 0.78rem;
+            font-weight: 700;
+            border-radius: 8px;
+            padding: 5px 11px;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            background: rgba(255, 255, 255, 0.1);
+            color: #ffffff;
+            cursor: pointer;
+        }
+        .preview-select option { color: #0f172a; background: #ffffff; }
+        .btn-dev.active { background: var(--amber); color: #0f172a; border-color: var(--amber); }
+
+        .topbar {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+            color: var(--text);
+            font-weight: 800;
+            font-size: 1.15rem;
+        }
+        .brand img { width: 32px; height: 32px; border-radius: 8px; }
+        .nav-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .btn-nav {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 13px;
+            border-radius: 999px;
+            text-decoration: none;
+            font-size: 0.8rem;
+            font-weight: 700;
+            border: 1px solid var(--border);
+            color: var(--text);
+            background: var(--surface);
+        }
+        .btn-nav.primary { background: var(--blue); color: #ffffff; border-color: var(--blue); }
+        .btn-nav.logout { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
+
+        .wrap { max-width: 1280px; margin: 0 auto; padding: 22px 24px 48px; }
+        .status-strip {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .kpi {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 13px 16px;
+        }
+        .kpi span { display: block; font-size: 0.74rem; color: var(--muted); font-weight: 600; }
+        .kpi strong { font-size: 1.15rem; font-weight: 800; }
+
+        .section-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .section-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+        }
+        .section-head h2 { font-size: 1.05rem; font-weight: 800; }
+        .modules-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 10px;
+        }
+        .mod-card {
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px;
+            background: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .mod-card h3 { font-size: 0.86rem; font-weight: 700; }
+        .mod-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+        .badge {
+            font-size: 0.68rem;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 999px;
+            text-transform: uppercase;
+        }
+        .badge-testing { background: #dbeafe; color: #1e40af; }
+        .badge-indev { background: #fef3c7; color: #92400e; }
+        .badge-notstarted { background: #e2e8f0; color: #475569; }
+        .mod-link {
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: var(--blue);
+            text-decoration: none;
+            background: none;
+            border: none;
+            cursor: pointer;
+        }
+
+        .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+        .tab-btn {
+            padding: 8px 14px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: #f8fafc;
+            font-family: inherit;
+            font-size: 0.82rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .tab-btn.active { background: var(--dark); color: #ffffff; border-color: var(--dark); }
+        .tab-pane { display: none; }
+        .tab-pane.active { display: block; }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+            gap: 10px;
+            margin-bottom: 14px;
+            align-items: end;
+        }
+        .field label { display: block; font-size: 0.74rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+        .field input, .field select {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 0.84rem;
+        }
+        .btn-submit {
+            padding: 9px 16px;
+            border-radius: 8px;
+            border: none;
+            background: var(--green);
+            color: #ffffff;
+            font-family: inherit;
+            font-size: 0.84rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+        th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+        th { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; }
+        pre#apiLog {
+            background: #0f172a;
+            color: #e2e8f0;
+            padding: 12px 14px;
+            border-radius: 10px;
+            font-size: 0.78rem;
+            overflow-x: auto;
+            max-height: 180px;
+        }
+        @media (max-width: 900px) {
+            .status-strip { grid-template-columns: repeat(2, 1fr); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="dev-banner">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span class="dev-tag"><i class="fa-solid fa-terminal"></i> ADMIN DEVELOPER MODE</span>
+        <span>Public Status: <strong style="color:#fde68a;">UNDER PROCESSING</strong> (Bypassed for Platform Admin)</span>
+        <span id="previewBadge" style="display:none;background:#2563eb;padding:2px 9px;border-radius:999px;"></span>
+    </div>
+    <div class="preview-controls">
+        <span>Role Preview:</span>
+        <button type="button" class="btn-dev" id="btnPrevAdmin" onclick="setPreviewRole('admin')">Admin Mode</button>
+        <button type="button" class="btn-dev" id="btnPrevFarmer" onclick="setPreviewRole('farmer')">Preview as Farmer</button>
+        <select id="previewWarehouseSelect" class="preview-select">
+            <option value="">Select warehouse for Operator preview...</option>
+        </select>
+        <button type="button" class="btn-dev" id="btnPrevOp" onclick="setPreviewRole('operator')">Preview as Operator</button>
+    </div>
+</div>
+
+<nav class="topbar">
+    <a href="{{ url_for('select_application') }}" class="brand">
+        <img src="{{ url_for('static', filename='img/logo.png') }}?v=3" alt="KrishiSense">
+        <span>KrishiSense AgriStore <small style="color:#d97706;font-size:0.75rem;">Dev Workbench</small></span>
+    </a>
+    <div class="nav-actions">
+        <a href="{{ url_for('warehouse_bp.agristore_operator_inventory') }}" class="btn-nav primary">
+            <i class="fa-solid fa-boxes-stacked"></i> Open Warehouse Inventory
+        </a>
+        <a href="{{ url_for('warehouse_bp.agristore_operator_intake') }}" class="btn-nav" style="background:#15803d;color:#fff;border-color:#15803d;">
+            <i class="fa-solid fa-truck-ramp-box"></i> Intake Portal
+        </a>
+        <a href="{{ url_for('warehouse_bp.agristore_operator_withdrawals') }}" class="btn-nav" style="background:#d97706;color:#fff;border-color:#d97706;">
+            <i class="fa-solid fa-dolly"></i> Withdrawals
+        </a>
+        <a href="{{ url_for('select_application') }}" class="btn-nav"><i class="fa-solid fa-grid-2"></i> Switch App</a>
+        <a href="{{ url_for('admin_dashboard') }}" class="btn-nav"><i class="fa-solid fa-cogs"></i> KrishiSense Admin</a>
+        <a href="{{ url_for('logout') }}" class="btn-nav logout"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+    </div>
+</nav>
+
+<main class="wrap">
+    <section class="status-strip">
+        <div class="kpi"><span>AgriStore DB</span><strong id="kpiDb">{{ 'Connected' if db_configured else 'Unconfigured' }}</strong></div>
+        <div class="kpi"><span>Warehouses</span><strong id="kpiWh">0</strong></div>
+        <div class="kpi"><span>Zones / Racks</span><strong id="kpiZr">0 / 0</strong></div>
+        <div class="kpi"><span>Active Operators</span><strong id="kpiOps">0</strong></div>
+        <div class="kpi"><span>Test Bookings</span><strong id="kpiBk">0</strong></div>
+    </section>
+
+    <section class="section-card">
+        <div class="section-head">
+            <h2><i class="fa-solid fa-cubes"></i> AgriStore Module Development Matrix (20 Modules)</h2>
+            <span style="font-size:0.78rem;color:var(--muted);">Honest development status — incomplete modules are clearly marked.</span>
+        </div>
+        <div class="modules-grid" id="modulesGrid">Loading modules...</div>
+    </section>
+
+    <section class="section-card" id="workbench">
+        <div class="section-head">
+            <h2><i class="fa-solid fa-wrench"></i> Admin Testing &amp; Setup Workbench</h2>
+            <span style="font-size:0.78rem;color:var(--muted);">Connected exclusively to isolated AgriStore Supabase DB ({{ planned_tables_count }} tables)</span>
+        </div>
+
+        <div class="tabs">
+            <button type="button" class="tab-btn active" onclick="openTab('tabWarehouses', this)">Warehouses</button>
+            <button type="button" class="tab-btn" onclick="openTab('tabZones', this)">Zones &amp; Racks</button>
+            <button type="button" class="tab-btn" onclick="openTab('tabCapacity', this)">Capacity</button>
+            <button type="button" class="tab-btn" onclick="openTab('tabOperators', this)">Operators</button>
+            <button type="button" class="tab-btn" onclick="openTab('tabBookings', this)">Bookings</button>
+            <button type="button" class="tab-btn" onclick="openTab('tabAudit', this)">Audit Logs</button>
+        </div>
+
+        <!-- Warehouses -->
+        <div id="tabWarehouses" class="tab-pane active">
+            <form class="form-grid" onsubmit="createWarehouse(event)">
+                <div class="field"><label>Code</label><input id="whCode" placeholder="WH-DK-01" required></div>
+                <div class="field"><label>Name</label><input id="whName" placeholder="Bantwal Agro Store" required></div>
+                <div class="field"><label>Location</label><input id="whLoc" placeholder="Bantwal" required></div>
+                <div class="field"><label>District</label><input id="whDist" placeholder="Dakshina Kannada" required></div>
+                <div class="field"><label>State</label><input id="whState" value="Karnataka"></div>
+                <button type="submit" class="btn-submit">Register Warehouse</button>
+            </form>
+            <div style="overflow-x:auto;"><table id="tblWarehouses"></table></div>
+        </div>
+
+        <!-- Zones & Racks -->
+        <div id="tabZones" class="tab-pane">
+            <form class="form-grid" onsubmit="createZone(event)">
+                <div class="field"><label>Warehouse</label><select id="znWh" required></select></div>
+                <div class="field"><label>Zone Code</label><input id="znCode" placeholder="Z-GRN" required></div>
+                <div class="field"><label>Zone Name</label><input id="znName" placeholder="Grain Storage" required></div>
+                <div class="field"><label>Storage Type</label><select id="znType"><option value="dry">dry</option><option value="cold">cold</option><option value="ambient">ambient</option><option value="controlled">controlled</option></select></div>
+                <div class="field"><label>Max Capacity (kg)</label><input id="znCap" type="number" step="0.01" value="5000" required></div>
+                <button type="submit" class="btn-submit">Add Zone</button>
+            </form>
+            <form class="form-grid" onsubmit="createRacks(event)">
+                <div class="field"><label>Zone</label><select id="rkZone" required></select></div>
+                <div class="field"><label>Row Label</label><input id="rkRow" value="A" required></div>
+                <div class="field"><label>Rack Count (1-24)</label><input id="rkCount" type="number" min="1" max="24" value="6" required></div>
+                <div class="field"><label>Capacity / Rack (kg)</label><input id="rkCap" type="number" step="0.01" value="500" required></div>
+                <button type="submit" class="btn-submit">Generate Racks</button>
+            </form>
+            <div style="overflow-x:auto;"><table id="tblZones"></table></div>
+        </div>
+
+        <!-- Capacity -->
+        <div id="tabCapacity" class="tab-pane">
+            <form class="form-grid" onsubmit="updateCapacity(event)">
+                <div class="field"><label>Zone</label><select id="capZone" required></select></div>
+                <div class="field"><label>Total Capacity (kg)</label><input id="capTotal" type="number" step="0.01" required></div>
+                <div class="field"><label>Reserved Bookings (kg)</label><input id="capRes" type="number" step="0.01" value="0" required></div>
+                <button type="submit" class="btn-submit">Update Capacity</button>
+            </form>
+        </div>
+
+        <!-- Operators -->
+        <div id="tabOperators" class="tab-pane">
+            <form class="form-grid" onsubmit="assignOperator(event)">
+                <div class="field"><label>Warehouse</label><select id="opWh" required></select></div>
+                <div class="field"><label>KrishiSense User ID</label><input id="opUid" type="number" min="1" required></div>
+                <div class="field"><label>Username</label><input id="opUser" placeholder="operator1" required></div>
+                <div class="field"><label>Role</label><select id="opRole"><option value="operator">operator</option><option value="supervisor">supervisor</option><option value="inspector">inspector</option></select></div>
+                <button type="submit" class="btn-submit">Assign Operator</button>
+            </form>
+            <div style="overflow-x:auto;"><table id="tblStaff"></table></div>
+        </div>
+
+        <!-- Bookings -->
+        <div id="tabBookings" class="tab-pane">
+            <form class="form-grid" onsubmit="createBooking(event)">
+                <div class="field"><label>Warehouse</label><select id="bkWh" required></select></div>
+                <div class="field"><label>Zone (Optional)</label><select id="bkZone"><option value="">Any Zone</option></select></div>
+                <div class="field"><label>Farmer User ID</label><input id="bkFarmer" type="number" min="1" value="1" required></div>
+                <div class="field"><label>Commodity</label><input id="bkComm" placeholder="Rice" required></div>
+                <div class="field"><label>Requested (kg)</label><input id="bkKg" type="number" step="0.01" value="250" required></div>
+                <div class="field"><label>Start Date</label><input id="bkDate" type="date" required></div>
+                <button type="submit" class="btn-submit">Create Test Booking</button>
+            </form>
+            <div style="overflow-x:auto;"><table id="tblBookings"></table></div>
+        </div>
+
+        <!-- Audit Logs -->
+        <div id="tabAudit" class="tab-pane">
+            <div style="overflow-x:auto;"><table id="tblAudit"></table></div>
+        </div>
+    </section>
+
+    <section class="section-card">
+        <div class="section-head">
+            <h2><i class="fa-solid fa-code"></i> API &amp; Validation Inspector</h2>
+        </div>
+        <pre id="apiLog">Ready. Run any Admin Developer action above to inspect live API status &amp; validation responses.</pre>
+    </section>
+</main>
+
+<script>
+const CSRF = "{{ csrf_token }}";
+let state = { warehouses: [], zones: [] };
+
+function logApi(label, status, data) {
+    document.getElementById("apiLog").textContent = `[HTTP ${status}] ${label}\n` + JSON.stringify(data, null, 2);
+}
+
+function openTab(id, btn) {
+    document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.getElementById(id).classList.add("active");
+    if (btn) btn.classList.add("active");
+}
+
+function jumpModule(route, name) {
+    if (!route) {
+        logApi("Module Status", 200, { module: name, status: "Not Started", message: "Planned for upcoming phase." });
+        return;
+    }
+    if (route.startsWith("#")) {
+        const map = { "#warehouses": "tabWarehouses", "#zones": "tabZones", "#capacity": "tabCapacity", "#operators": "tabOperators", "#bookings": "tabBookings", "#audit": "tabAudit" };
+        const tid = map[route];
+        if (tid) {
+            const idx = ["tabWarehouses", "tabZones", "tabCapacity", "tabOperators", "tabBookings", "tabAudit"].indexOf(tid);
+            openTab(tid, document.querySelectorAll(".tab-btn")[idx]);
+            document.getElementById("workbench").scrollIntoView({ behavior: "smooth" });
+        }
+        return;
+    }
+    window.location.href = route;
+}
+
+async function setPreviewRole(role) {
+    const whId = document.getElementById("previewWarehouseSelect").value;
+    const res = await fetch("/api/agristore/admin/preview-role", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+        body: JSON.stringify({ role, warehouse_id: whId })
+    });
+    const data = await res.json();
+    logApi("POST /api/agristore/admin/preview-role", res.status, data);
+    if (res.ok) {
+        if (role === "farmer") window.location.href = "/agristore";
+        else if (role === "operator") window.location.href = "/agristore/operator/inventory";
+        else loadOverview();
+    }
+}
+
+async function loadOverview() {
+    const res = await fetch("/api/agristore/admin/overview");
+    const data = await res.json();
+    if (!res.ok) { logApi("GET /api/agristore/admin/overview", res.status, data); return; }
+
+    state.warehouses = data.warehouses || [];
+    state.zones = data.zones || [];
+
+    const pr = data.preview_role || "admin";
+    document.getElementById("btnPrevAdmin").classList.toggle("active", pr === "admin");
+    document.getElementById("btnPrevFarmer").classList.toggle("active", pr === "farmer");
+    document.getElementById("btnPrevOp").classList.toggle("active", pr === "operator");
+    const pb = document.getElementById("previewBadge");
+    if (pr !== "admin") { pb.style.display = "inline-block"; pb.textContent = "Preview: " + pr.toUpperCase(); }
+    else pb.style.display = "none";
+
+    document.getElementById("kpiDb").textContent = (data.db_status && data.db_status.connected) ? "Connected (Isolated)" : "Not Connected";
+    document.getElementById("kpiWh").textContent = state.warehouses.length;
+    document.getElementById("kpiZr").textContent = `${state.zones.length} / ${data.racks_count || 0}`;
+    document.getElementById("kpiOps").textContent = (data.staff || []).filter(s => s.status === "active").length;
+    document.getElementById("kpiBk").textContent = (data.bookings || []).length;
+
+    // Modules
+    document.getElementById("modulesGrid").innerHTML = (data.modules || []).map(m => {
+        const cls = m.status === "Testing" ? "badge-testing" : (m.status === "In Development" ? "badge-indev" : "badge-notstarted");
+        return `
+            <div class="mod-card">
+                <h3>${m.name}</h3>
+                <div class="mod-foot">
+                    <span class="badge ${cls}">${m.status}</span>
+                    <button type="button" class="mod-link" onclick="jumpModule('${m.route || ''}', '${m.name}')">
+                        ${m.implemented ? 'Open &rarr;' : 'Status'}
+                    </button>
+                </div>
+            </div>
+        `;
+    }).join("");
+
+    // Selectors
+    const whOpts = state.warehouses.map(w => `<option value="${w.id}">${w.name} (${w.code})</option>`).join("");
+    ["znWh", "opWh", "bkWh"].forEach(id => { document.getElementById(id).innerHTML = whOpts || '<option value="">No warehouses</option>'; });
+    const prevSel = document.getElementById("previewWarehouseSelect");
+    prevSel.innerHTML = '<option value="">Select warehouse for Operator preview...</option>' + whOpts;
+    if (data.preview_warehouse_id) prevSel.value = data.preview_warehouse_id;
+
+    const zOpts = state.zones.map(z => `<option value="${z.id}" data-wh="${z.warehouse_id}">${z.name} (${z.zone_code})</option>`).join("");
+    ["rkZone", "capZone"].forEach(id => { document.getElementById(id).innerHTML = zOpts || '<option value="">No zones</option>'; });
+    document.getElementById("bkZone").innerHTML = '<option value="">Any Zone</option>' + zOpts;
+
+    // Tables
+    document.getElementById("tblWarehouses").innerHTML = "<tr><th>Code</th><th>Name</th><th>Location</th><th>District</th><th>Status</th></tr>" +
+        (state.warehouses.map(w => `<tr><td><strong>${w.code}</strong></td><td>${w.name}</td><td>${w.location}</td><td>${w.district}</td><td>${w.status}</td></tr>`).join("") || '<tr><td colspan="5">No warehouses registered yet.</td></tr>');
+
+    document.getElementById("tblZones").innerHTML = "<tr><th>Code</th><th>Name</th><th>Type</th><th>Racks</th><th>Total / Reserved / Occupied (kg)</th></tr>" +
+        (state.zones.map(z => `<tr><td><strong>${z.zone_code}</strong></td><td>${z.name}</td><td>${z.storage_type}</td><td>${z.rack_count}</td><td>${z.total_capacity_kg} / ${z.reserved_kg} / ${z.occupied_kg}</td></tr>`).join("") || '<tr><td colspan="5">No zones created yet.</td></tr>');
+
+    document.getElementById("tblStaff").innerHTML = "<tr><th>User ID</th><th>Username</th><th>Role</th><th>Status</th><th>Action</th></tr>" +
+        ((data.staff || []).map(s => `<tr><td>${s.krishisense_user_id}</td><td>${s.username}</td><td>${s.role}</td><td>${s.status}</td><td><button type="button" class="tab-btn" onclick="toggleStaff('${s.id}','${s.status === 'active' ? 'inactive' : 'active'}')">${s.status === 'active' ? 'Deactivate' : 'Activate'}</button></td></tr>`).join("") || '<tr><td colspan="5">No operators assigned yet.</td></tr>');
+
+    document.getElementById("tblBookings").innerHTML = "<tr><th>Ref</th><th>Farmer ID</th><th>Commodity</th><th>Requested (kg)</th><th>Date</th><th>Status</th><th>Action</th></tr>" +
+        ((data.bookings || []).map(b => `<tr><td><strong>${b.booking_ref}</strong></td><td>FRM-${String(b.farmer_user_id).padStart(4,'0')}</td><td>${b.commodity}</td><td>${b.requested_kg}</td><td>${b.start_date}</td><td>${b.status}</td><td>${b.status === 'pending' ? `<button type="button" class="tab-btn" style="background:#dcfce7;color:#166534;" onclick="decideBooking('${b.id}','approve')">Approve</button> <button type="button" class="tab-btn" style="background:#fee2e2;color:#991b1b;" onclick="decideBooking('${b.id}','reject')">Reject</button>` : '-'}</td></tr>`).join("") || '<tr><td colspan="7">No test bookings yet.</td></tr>');
+
+    document.getElementById("tblAudit").innerHTML = "<tr><th>Time</th><th>Role</th><th>Action</th><th>Resource</th><th>Outcome</th></tr>" +
+        ((data.audit_logs || []).map(a => `<tr><td>${String(a.created_at||'').slice(0,19)}</td><td>${a.actor_role}</td><td>${a.action}</td><td>${a.resource_type||''}</td><td>${a.outcome}</td></tr>`).join("") || '<tr><td colspan="5">No audit logs yet.</td></tr>');
+}
+
+async function postApi(url, body, btn) {
+    const targetBtn = btn || (window.event && window.event.submitter) || (window.event && window.event.target && window.event.target.closest("button"));
+    const origHtml = targetBtn ? targetBtn.innerHTML : "";
+    if (targetBtn) {
+        if (targetBtn.disabled) return;
+        targetBtn.disabled = true;
+        targetBtn.style.opacity = "0.7";
+        targetBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Processing...';
+    }
+    try {
+        const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+            body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        logApi(`POST ${url}`, res.status, data);
+        if (res.ok) await loadOverview();
+    } finally {
+        if (targetBtn) {
+            targetBtn.disabled = false;
+            targetBtn.style.opacity = "1";
+            targetBtn.innerHTML = origHtml;
+        }
+    }
+}
+
+function createWarehouse(e) {
+    e.preventDefault();
+    postApi("/api/agristore/admin/warehouses", {
+        code: document.getElementById("whCode").value,
+        name: document.getElementById("whName").value,
+        location: document.getElementById("whLoc").value,
+        district: document.getElementById("whDist").value,
+        state: document.getElementById("whState").value
+    });
+}
+function createZone(e) {
+    e.preventDefault();
+    postApi("/api/agristore/admin/zones", {
+        warehouse_id: document.getElementById("znWh").value,
+        zone_code: document.getElementById("znCode").value,
+        name: document.getElementById("znName").value,
+        storage_type: document.getElementById("znType").value,
+        max_capacity_kg: document.getElementById("znCap").value
+    });
+}
+function createRacks(e) {
+    e.preventDefault();
+    const sel = document.getElementById("rkZone");
+    const opt = sel.options[sel.selectedIndex];
+    postApi("/api/agristore/admin/racks", {
+        warehouse_id: opt ? opt.getAttribute("data-wh") : "",
+        zone_id: sel.value,
+        row_label: document.getElementById("rkRow").value,
+        count: document.getElementById("rkCount").value,
+        capacity_kg: document.getElementById("rkCap").value
+    });
+}
+function updateCapacity(e) {
+    e.preventDefault();
+    const sel = document.getElementById("capZone");
+    const opt = sel.options[sel.selectedIndex];
+    postApi("/api/agristore/admin/capacity", {
+        warehouse_id: opt ? opt.getAttribute("data-wh") : "",
+        zone_id: sel.value,
+        total_capacity_kg: document.getElementById("capTotal").value,
+        reserved_kg: document.getElementById("capRes").value
+    });
+}
+function assignOperator(e) {
+    e.preventDefault();
+    postApi("/api/agristore/admin/staff", {
+        action: "assign",
+        warehouse_id: document.getElementById("opWh").value,
+        krishisense_user_id: document.getElementById("opUid").value,
+        username: document.getElementById("opUser").value,
+        role: document.getElementById("opRole").value
+    });
+}
+function toggleStaff(staffId, status) {
+    postApi("/api/agristore/admin/staff", { action: "toggle", staff_id: staffId, status });
+}
+function createBooking(e) {
+    e.preventDefault();
+    postApi("/api/agristore/admin/bookings", {
+        warehouse_id: document.getElementById("bkWh").value,
+        zone_id: document.getElementById("bkZone").value,
+        farmer_user_id: document.getElementById("bkFarmer").value,
+        commodity: document.getElementById("bkComm").value,
+        requested_kg: document.getElementById("bkKg").value,
+        start_date: document.getElementById("bkDate").value
+    });
+}
+
+function decideBooking(bookingId, decision) {
+    postApi(`/api/agristore/bookings/${bookingId}/decision`, { decision });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("bkDate").valueAsDate = new Date();
+    const tabParam = new URLSearchParams(window.location.search).get("tab");
+    const tabMap = { warehouses: 0, zones: 1, capacity: 2, operators: 3, bookings: 4, audit: 5 };
+    if (tabParam && tabMap[tabParam] !== undefined) {
+        const btns = document.querySelectorAll(".tab-btn");
+        const ids = ["tabWarehouses", "tabZones", "tabCapacity", "tabOperators", "tabBookings", "tabAudit"];
+        openTab(ids[tabMap[tabParam]], btns[tabMap[tabParam]]);
+    }
+    loadOverview();
+});
+</script>
+</body>
+</html>

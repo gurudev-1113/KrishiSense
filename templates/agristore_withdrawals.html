@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Withdrawals &amp; Release — KrishiSense AgriStore</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}?v=3">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --bg:#f6f8fb; --surface:#fff; --border:#e2e8f0; --text:#0f172a; --muted:#64748b; --blue:#2563eb; --green:#15803d; --amber:#d97706; --red:#dc2626; }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { font-family:'Inter','Noto Sans Kannada',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+        .topbar { background:var(--surface); border-bottom:1px solid var(--border); padding:12px 24px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+        .brand { display:flex; align-items:center; gap:10px; text-decoration:none; color:var(--text); font-weight:800; font-size:1.1rem; }
+        .brand img { width:30px; height:30px; border-radius:8px; }
+        .nav-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+        .btn-nav { padding:7px 13px; border-radius:999px; text-decoration:none; font-size:0.8rem; font-weight:700; border:1px solid var(--border); color:var(--text); background:#fff; }
+        .btn-nav.primary { background:var(--blue); color:#fff; border-color:var(--blue); }
+        .lang-toggle { display:inline-flex; background:#f1f5f9; border:1px solid var(--border); border-radius:999px; padding:3px; gap:2px; }
+        .lang-toggle .lang-btn { border:none; background:transparent; color:var(--muted); font-size:0.76rem; font-weight:700; padding:4px 10px; border-radius:999px; cursor:pointer; }
+        .lang-toggle .lang-btn.active { background:var(--blue); color:#fff; }
+        .wrap { max-width:1280px; margin:0 auto; padding:22px 24px 48px; }
+        .card { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:18px; margin-bottom:18px; }
+        .card h2 { font-size:1.02rem; font-weight:800; margin-bottom:12px; }
+        .filters { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+        .filters input, .filters select { padding:8px 11px; border:1px solid var(--border); border-radius:8px; font-family:inherit; font-size:0.84rem; }
+        table { width:100%; border-collapse:collapse; font-size:0.82rem; }
+        th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+        th { font-size:0.72rem; color:var(--muted); text-transform:uppercase; }
+        .badge { padding:3px 9px; border-radius:999px; font-size:0.7rem; font-weight:800; text-transform:uppercase; display:inline-block; }
+        .b-pending { background:#fef3c7; color:#92400e; }
+        .b-approved { background:#dbeafe; color:#1e40af; }
+        .b-ready { background:#e0e7ff; color:#3730a3; }
+        .b-released { background:#dcfce7; color:#166534; }
+        .b-rejected { background:#fee2e2; color:#991b1b; }
+        .btn { padding:6px 11px; border-radius:8px; border:none; font-family:inherit; font-size:0.76rem; font-weight:700; cursor:pointer; margin:2px; }
+        .btn-green { background:var(--green); color:#fff; }
+        .btn-blue { background:var(--blue); color:#fff; }
+        .btn-amber { background:var(--amber); color:#fff; }
+        .btn-red { background:var(--red); color:#fff; }
+        .modal-bg { position:fixed; inset:0; background:rgba(15,23,42,0.5); display:none; align-items:center; justify-content:center; z-index:90; padding:16px; }
+        .modal-box { background:#fff; border-radius:16px; max-width:480px; width:100%; padding:22px; }
+        .field { margin-bottom:10px; }
+        .field label { display:block; font-size:0.75rem; font-weight:700; color:var(--muted); margin-bottom:4px; }
+        .field input { width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-family:inherit; font-size:0.86rem; }
+        .receipt-box { border:1px dashed #94a3b8; border-radius:12px; padding:14px; background:#f8fafc; font-size:0.84rem; line-height:1.7; }
+        @media print { .topbar, .no-print { display:none !important; } }
+    </style>
+</head>
+<body>
+<nav class="topbar no-print">
+    <a href="{{ url_for('warehouse_bp.agristore_landing') }}" class="brand">
+        <img src="{{ url_for('static', filename='img/logo.png') }}?v=3" alt="KrishiSense">
+        <span data-i18n="wd.title">Warehouse Withdrawals &amp; Release</span>
+    </a>
+    <div class="nav-actions">
+        <div class="lang-toggle" id="langToggle">
+            <button type="button" class="lang-btn active" data-lang="en">English</button>
+            <button type="button" class="lang-btn" data-lang="kn">ಕನ್ನಡ</button>
+        </div>
+        <a href="{{ url_for('warehouse_bp.agristore_operator_inventory') }}" class="btn-nav primary">Inventory Grid</a>
+        <a href="{{ url_for('warehouse_bp.agristore_operator_intake') }}" class="btn-nav">Intake Portal</a>
+        <a href="{{ url_for('warehouse_bp.agristore_landing') }}" class="btn-nav">Overview</a>
+        <a href="{{ url_for('logout') }}" class="btn-nav" data-i18n="nav.logout">Logout</a>
+    </div>
+</nav>
+
+<main class="wrap">
+    <div id="statusMsg" class="no-print" style="display:none;padding:10px 14px;border-radius:10px;margin-bottom:14px;font-size:0.85rem;font-weight:700;"></div>
+
+    <section class="card no-print">
+        <h2 data-i18n="wd.title">Warehouse Withdrawals &amp; Release</h2>
+        <div class="filters">
+            <input id="fSearch" placeholder="Search farmer, lot ID, commodity, request ID..." oninput="loadWithdrawals()">
+            <select id="fStatus" onchange="loadWithdrawals()">
+                <option value="">All Statuses</option>
+                <option value="pending">Pending</option>
+                <option value="approved">Approved</option>
+                <option value="ready_for_collection">Ready for Collection</option>
+                <option value="released">Released</option>
+                <option value="rejected">Rejected</option>
+                <option value="cancelled">Cancelled</option>
+            </select>
+            <input id="fDate" type="date" onchange="loadWithdrawals()">
+            <button type="button" class="btn btn-blue" onclick="loadWithdrawals()">Refresh</button>
+        </div>
+        <div style="overflow-x:auto;"><table id="tblWd"></table></div>
+    </section>
+
+    <section class="card" id="receiptCard" style="display:none;">
+        <h2 data-i18n="wd.receiptTitle">Withdrawal Release Receipt</h2>
+        <div class="receipt-box" id="receiptBody"></div>
+        <div style="margin-top:12px;" class="no-print">
+            <button type="button" class="btn btn-blue" onclick="window.print()" data-i18n="wd.printReceipt">Print / Save PDF</button>
+        </div>
+    </section>
+</main>
+
+<!-- Release Modal -->
+<div class="modal-bg" id="releaseModal" onclick="if(event.target===this) closeRelease()">
+    <div class="modal-box">
+        <h3 style="margin-bottom:10px;" data-i18n="wd.releaseBtn">Verify QR &amp; Release</h3>
+        <form onsubmit="submitRelease(event)">
+            <input type="hidden" id="relId">
+            <div class="field"><label>Storage Lot QR Token or Lot Code</label><input id="relQr" placeholder="lot_... or LOT-..." required></div>
+            <div class="field"><label>Actual Released Quantity (kg)</label><input id="relQty" type="number" step="0.01" min="0.01" required></div>
+            <div style="display:flex;gap:8px;justify-content:flex-end;">
+                <button type="button" class="btn" style="background:#e2e8f0;" onclick="closeRelease()">Cancel</button>
+                <button type="submit" class="btn btn-green" data-i18n="wd.releaseBtn">Verify QR &amp; Release</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/lang-toggle.js', v='20261231_1') }}" defer></script>
+<script>
+const CSRF = "{{ csrf_token }}";
+
+function showMsg(txt, ok = true) {
+    const el = document.getElementById("statusMsg");
+    el.style.display = "block";
+    el.style.background = ok ? "#dcfce7" : "#fee2e2";
+    el.style.color = ok ? "#166534" : "#991b1b";
+    el.textContent = txt;
+}
+
+function badgeCls(st) {
+    if (st === "released") return "b-released";
+    if (st === "approved") return "b-approved";
+    if (st === "ready_for_collection") return "b-ready";
+    if (st === "rejected" || st === "cancelled") return "b-rejected";
+    return "b-pending";
+}
+
+async function loadWithdrawals() {
+    const p = new URLSearchParams();
+    const q = document.getElementById("fSearch").value.trim();
+    const st = document.getElementById("fStatus").value;
+    const dt = document.getElementById("fDate").value;
+    if (q) p.set("q", q);
+    if (st) p.set("status", st);
+    if (dt) p.set("date", dt);
+
+    const res = await fetch("/api/agristore/withdrawals?" + p.toString());
+    const data = await res.json();
+    const rows = data.withdrawals || [];
+    document.getElementById("tblWd").innerHTML = "<tr><th>Request</th><th>Lot / Produce</th><th>Warehouse / Rack</th><th>Requested / Remaining</th><th>Preferred Date</th><th>Status</th><th>Actions</th></tr>" +
+        (rows.map(r => {
+            let btns = "";
+            if (r.status === "pending") {
+                btns += `<button class="btn btn-green" onclick="decide('${r.id}','approve',this)">Approve</button>`;
+                btns += `<button class="btn btn-red" onclick="rejectPrompt('${r.id}',this)">Reject</button>`;
+            } else if (r.status === "approved") {
+                btns += `<button class="btn btn-amber" onclick="decide('${r.id}','ready',this)">Mark Ready</button>`;
+                btns += `<button class="btn btn-blue" onclick="openRelease('${r.id}', ${r.requested_kg})">Release</button>`;
+            } else if (r.status === "ready_for_collection") {
+                btns += `<button class="btn btn-blue" onclick="openRelease('${r.id}', ${r.requested_kg})">Verify QR &amp; Release</button>`;
+            } else if (r.status === "released") {
+                btns += `<button class="btn btn-blue" onclick="viewReceipt('${r.id}')">Receipt</button>`;
+            }
+            return `<tr>
+                <td><strong>${r.withdrawal_ref}</strong><br><small>${r.farmer_ref}</small></td>
+                <td><strong>${r.lot_code}</strong><br><small>${r.commodity} ${r.variety}</small></td>
+                <td>${r.warehouse_name}<br><small>${r.zone_name} / ${r.rack_code || '-'}</small></td>
+                <td>Req: <strong>${r.requested_kg} kg</strong><br><small>Rem: ${r.remaining_quantity_kg} kg</small></td>
+                <td>${r.preferred_date}</td>
+                <td><span class="badge ${badgeCls(r.status)}">${r.status}</span></td>
+                <td>${btns || '-'}</td>
+            </tr>`;
+        }).join("") || '<tr><td colspan="7">No withdrawal requests found.</td></tr>');
+}
+
+async function decide(id, decision, btn, reason = "") {
+    if (btn) { btn.disabled = true; btn.textContent = "..."; }
+    try {
+        const res = await fetch(`/api/agristore/withdrawals/${encodeURIComponent(id)}/decision`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+            body: JSON.stringify({ decision, rejection_reason: reason })
+        });
+        const d = await res.json();
+        showMsg(res.ok ? `Updated status: ${d.status}` : (d.error || "Error"), res.ok);
+        await loadWithdrawals();
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+function rejectPrompt(id, btn) {
+    const reason = window.prompt("Enter rejection reason:");
+    if (reason && reason.trim()) decide(id, "reject", btn, reason.trim());
+}
+
+function openRelease(id, qty) {
+    document.getElementById("relId").value = id;
+    document.getElementById("relQty").value = qty;
+    document.getElementById("relQr").value = "";
+    document.getElementById("releaseModal").style.display = "flex";
+}
+function closeRelease() { document.getElementById("releaseModal").style.display = "none"; }
+
+async function submitRelease(e) {
+    e.preventDefault();
+    const id = document.getElementById("relId").value;
+    const btn = e.submitter || e.target.querySelector("button[type=submit]");
+    btn.disabled = true;
+    try {
+        const res = await fetch(`/api/agristore/withdrawals/${encodeURIComponent(id)}/release`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+            body: JSON.stringify({
+                qr_verification: document.getElementById("relQr").value,
+                released_kg: document.getElementById("relQty").value
+            })
+        });
+        const d = await res.json();
+        showMsg(res.ok ? `Released ${d.released_kg} kg! Remaining: ${d.remaining_quantity_kg} kg (${d.receipt_no})` : (d.error || "Error"), res.ok);
+        if (res.ok) { closeRelease(); await loadWithdrawals(); await viewReceipt(id); }
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function viewReceipt(id) {
+    const res = await fetch(`/api/agristore/withdrawals/${encodeURIComponent(id)}/receipt`);
+    const d = await res.json();
+    if (!res.ok) return;
+    const r = d.receipt;
+    document.getElementById("receiptCard").style.display = "block";
+    document.getElementById("receiptBody").innerHTML = `
+        <strong>Receipt ID:</strong> ${r.receipt_no || 'N/A'} • <strong>Request ID:</strong> ${r.withdrawal_ref}<br>
+        <strong>Farmer:</strong> ${r.farmer_name || r.farmer_ref} (${r.farmer_ref})<br>
+        <strong>Warehouse:</strong> ${r.warehouse_name} (${r.warehouse_code}) • <strong>Zone / Rack:</strong> ${r.zone_name} / ${r.rack_code || '-'}<br>
+        <strong>Storage Lot ID:</strong> ${r.lot_code} • <strong>Commodity:</strong> ${r.commodity} ${r.variety}<br>
+        <strong>Original Deposited:</strong> ${r.initial_quantity_kg} kg • <strong>Withdrawn Now:</strong> ${r.released_kg} kg • <strong>Remaining:</strong> ${r.remaining_quantity_kg} kg<br>
+        <strong>Release Date &amp; Time:</strong> ${String(r.released_at || '').slice(0,19)}<br>
+        <strong>Operator:</strong> ${r.operator_name || 'Operator'} • <strong>Verification:</strong> ${r.verification_status}
+    `;
+}
+
+document.addEventListener("DOMContentLoaded", loadWithdrawals);
+</script>
+</body>
+</html>

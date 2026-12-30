@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Intake &amp; Lot Creation — KrishiSense AgriStore</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}?v=3">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --bg:#f6f8fb; --surface:#fff; --border:#e2e8f0; --text:#0f172a; --muted:#64748b; --blue:#2563eb; --green:#15803d; --amber:#d97706; --red:#dc2626; }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+        .topbar { background:var(--surface); border-bottom:1px solid var(--border); padding:12px 24px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+        .brand { display:flex; align-items:center; gap:10px; text-decoration:none; color:var(--text); font-weight:800; font-size:1.1rem; }
+        .brand img { width:30px; height:30px; border-radius:8px; }
+        .nav-actions { display:flex; gap:8px; flex-wrap:wrap; }
+        .btn-nav { padding:7px 13px; border-radius:999px; text-decoration:none; font-size:0.8rem; font-weight:700; border:1px solid var(--border); color:var(--text); background:#fff; }
+        .btn-nav.primary { background:var(--blue); color:#fff; border-color:var(--blue); }
+        .wrap { max-width:1280px; margin:0 auto; padding:22px 24px 48px; }
+        .grid-2 { display:grid; grid-template-columns:1.15fr 1fr; gap:20px; align-items:start; }
+        .card { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:18px; margin-bottom:18px; }
+        .card h2 { font-size:1rem; font-weight:800; margin-bottom:12px; display:flex; align-items:center; gap:8px; }
+        .booking-item { border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:10px; background:#f8fafc; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+        .badge { padding:3px 9px; border-radius:999px; font-size:0.7rem; font-weight:800; text-transform:uppercase; }
+        .b-ok { background:#dcfce7; color:#166534; }
+        .b-warn { background:#fef3c7; color:#92400e; }
+        .b-err { background:#fee2e2; color:#991b1b; }
+        .b-info { background:#dbeafe; color:#1e40af; }
+        .btn { padding:8px 14px; border-radius:8px; border:none; font-family:inherit; font-size:0.8rem; font-weight:700; cursor:pointer; }
+        .btn-blue { background:var(--blue); color:#fff; }
+        .btn-green { background:var(--green); color:#fff; }
+        .btn-amber { background:var(--amber); color:#fff; }
+        .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:12px; }
+        .field label { display:block; font-size:0.74rem; font-weight:700; color:var(--muted); margin-bottom:4px; }
+        .field input, .field select, .field textarea { width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-family:inherit; font-size:0.84rem; }
+        .net-box { background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; padding:10px 12px; border-radius:10px; font-weight:800; margin-bottom:12px; font-size:0.9rem; }
+        .receipt-box { border:1px dashed #94a3b8; border-radius:12px; padding:14px; background:#f8fafc; font-size:0.84rem; }
+        .step-tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
+        .step-tab { padding:8px 12px; border-radius:10px; border:1px solid var(--border); background:#fff; font-family:inherit; font-size:0.78rem; font-weight:700; cursor:pointer; color:var(--muted); }
+        .step-tab.active { background:var(--blue); color:#fff; border-color:var(--blue); }
+        .step-panel { display:none; }
+        .step-panel.active { display:block; }
+        @media (max-width:960px) { .grid-2 { grid-template-columns:1fr; } }
+        @media print { .topbar, .no-print { display:none !important; } }
+    </style>
+</head>
+<body>
+<nav class="topbar">
+    <a href="{{ url_for('warehouse_bp.agristore_landing') }}" class="brand">
+        <img src="{{ url_for('static', filename='img/logo.png') }}?v=3" alt="KrishiSense">
+        <span>AgriStore — Operator Intake Portal</span>
+    </a>
+    <div class="nav-actions">
+        <a href="{{ url_for('warehouse_bp.agristore_operator_inventory') }}" class="btn-nav primary"><i class="fa-solid fa-boxes-stacked"></i> Inventory Grid</a>
+        <a href="{{ url_for('warehouse_bp.agristore_landing') }}" class="btn-nav">Overview</a>
+        <a href="{{ url_for('logout') }}" class="btn-nav">Logout</a>
+    </div>
+</nav>
+
+<main class="wrap">
+    <div id="statusMsg" style="display:none;padding:11px 16px;border-radius:12px;margin-bottom:16px;font-size:0.86rem;font-weight:700;"></div>
+    <div class="grid-2">
+        <!-- Left Queue: Approved Bookings & Intakes -->
+        <div>
+            <section class="card">
+                <h2><i class="fa-solid fa-calendar-check" style="color:var(--green);"></i> Approved Bookings Awaiting Arrival</h2>
+                <div id="bookingsList">Loading approved bookings...</div>
+            </section>
+            <section class="card">
+                <h2><i class="fa-solid fa-clipboard-list" style="color:var(--blue);"></i> Intake Queue &amp; Completed Lots</h2>
+                <div id="intakesList">Loading intakes...</div>
+            </section>
+        </div>
+
+        <!-- Right Step-by-Step Workflow -->
+        <div>
+            <div class="step-tabs no-print">
+                <button type="button" class="step-tab active" id="tabStep1" onclick="showStep('stepWeighCard', this)">1. Verify &amp; Weigh</button>
+                <button type="button" class="step-tab" id="tabStep2" onclick="showStep('stepInspectCard', this)">2. Quality Inspection</button>
+                <button type="button" class="step-tab" id="tabStep3" onclick="showStep('stepAllocCard', this)">3. Allocate Rack &amp; Lot</button>
+                <button type="button" class="step-tab" id="tabStep4" onclick="showStep('receiptCard', this)">4. Receipt &amp; QR</button>
+            </div>
+
+            <!-- Step 1: Verification & Weighing -->
+            <section class="card step-panel active" id="stepWeighCard">
+                <h2><i class="fa-solid fa-scale-balanced" style="color:var(--blue);"></i> 1. Verify Farmer &amp; Record Weight</h2>
+                <form onsubmit="submitIntakeStart(event)">
+                    <div class="form-grid">
+                        <div class="field"><label>Booking ID</label><input id="inBookingId" readonly placeholder="Select a booking on the left"></div>
+                        <div class="field"><label>Verify Farmer User ID</label><input id="inFarmerId" type="number" required placeholder="Match booking farmer ID"></div>
+                        <div class="field"><label>Product Name</label><input id="inProduct" required></div>
+                        <div class="field"><label>Category</label><input id="inCategory" value="Grain" required></div>
+                        <div class="field"><label>Vehicle / Transport Ref</label><input id="inVehicle" placeholder="KA-19-AB-1234"></div>
+                        <div class="field"><label>Bags / Containers</label><input id="inBags" type="number" min="0" value="10"></div>
+                        <div class="field"><label>Gross Weight (kg)</label><input id="inGross" type="number" step="0.01" oninput="calcNet()" required></div>
+                        <div class="field"><label>Tare Weight (kg)</label><input id="inTare" type="number" step="0.01" value="0" oninput="calcNet()" required></div>
+                    </div>
+                    <div class="net-box">Net Weight: <span id="netDisplay">0.00 kg</span></div>
+                    <div class="field" style="margin-bottom:10px;">
+                        <label><input type="checkbox" id="inExcess"> Approve Excess Weight Exception (if Net &gt; Approved)</label>
+                        <input id="inExcessReason" placeholder="Exception reason (required if excess)" style="margin-top:4px;">
+                    </div>
+                    <button type="submit" class="btn btn-blue">Record Arrival &amp; Weight</button>
+                </form>
+            </section>
+
+            <!-- Step 2: Quality Inspection -->
+            <section class="card step-panel" id="stepInspectCard">
+                <h2><i class="fa-solid fa-microscope" style="color:var(--amber);"></i> 2. Quality Inspection</h2>
+                <form onsubmit="submitInspection(event)">
+                    <div class="form-grid">
+                        <div class="field"><label>Intake ID</label><input id="inspIntakeId" readonly placeholder="Select pending intake"></div>
+                        <div class="field"><label>Moisture (%)</label><input id="inspMoisture" type="number" step="0.1" value="12.5" required></div>
+                        <div class="field"><label>Grade</label><input id="inspGrade" value="Grade A" required></div>
+                        <div class="field"><label>Condition</label><input id="inspCond" value="Clean &amp; Dry" required></div>
+                        <div class="field"><label>Pest Presence</label><input id="inspPest" value="None"></div>
+                        <div class="field"><label>Outcome</label>
+                            <select id="inspOutcome">
+                                <option value="accepted">Accepted</option>
+                                <option value="accepted_with_warning">Accepted with Warning</option>
+                                <option value="requires_reinspection">Requires Reinspection</option>
+                                <option value="rejected">Rejected</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="field" style="margin-bottom:10px;"><label>Inspection Remarks</label><input id="inspRemarks" placeholder="Observations / rejection reason"></div>
+                    <button type="submit" class="btn btn-amber">Submit Quality Inspection</button>
+                </form>
+            </section>
+
+            <!-- Step 3: Zone & Rack Allocation -> Lot + QR + Receipt -->
+            <section class="card step-panel" id="stepAllocCard">
+                <h2><i class="fa-solid fa-cubes" style="color:var(--green);"></i> 3. Allocate Zone/Rack &amp; Create Storage Lot</h2>
+                <form onsubmit="submitAllocation(event)">
+                    <div class="form-grid">
+                        <div class="field"><label>Inspected Intake ID</label><input id="allocIntakeId" readonly placeholder="Select inspected intake"></div>
+                        <div class="field"><label>Zone</label><select id="allocZone" onchange="filterRacks()" required></select></div>
+                        <div class="field"><label>Rack</label><select id="allocRack" required></select></div>
+                    </div>
+                    <button type="submit" class="btn btn-green">Confirm Allocation &amp; Generate Lot + QR</button>
+                </form>
+            </section>
+
+            <!-- Receipt & QR Preview -->
+            <section class="card step-panel" id="receiptCard">
+                <h2><i class="fa-solid fa-receipt"></i> Intake Receipt &amp; Storage Lot QR</h2>
+                <div class="receipt-box" id="receiptContent">Complete Step 3 or click <strong>Receipt / QR</strong> on a completed lot to view its receipt and QR code.</div>
+                <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;" class="no-print">
+                    <a id="qrDownloadLink" href="#" class="btn btn-blue" style="text-decoration:none;"><i class="fa-solid fa-qrcode"></i> Download Lot QR (PNG)</a>
+                    <button type="button" class="btn" style="background:#e2e8f0;" onclick="window.print()"><i class="fa-solid fa-print"></i> Print Receipt</button>
+                </div>
+            </section>
+            <div id="statusMsg_unused" style="display:none;"></div>
+        </div>
+    </div>
+</main>
+
+<script>
+const CSRF = "{{ csrf_token }}";
+let zonesCache = [];
+
+function showStep(panelId, tabBtn) {
+    document.querySelectorAll(".step-panel").forEach(p => p.classList.remove("active"));
+    document.querySelectorAll(".step-tab").forEach(b => b.classList.remove("active"));
+    const panel = document.getElementById(panelId);
+    if (panel) {
+        panel.classList.add("active");
+        panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    const map = { stepWeighCard: "tabStep1", stepInspectCard: "tabStep2", stepAllocCard: "tabStep3", receiptCard: "tabStep4" };
+    const btn = tabBtn || document.getElementById(map[panelId]);
+    if (btn) btn.classList.add("active");
+}
+
+function calcNet() {
+    const g = parseFloat(document.getElementById("inGross").value || 0);
+    const t = parseFloat(document.getElementById("inTare").value || 0);
+    document.getElementById("netDisplay").textContent = (g - t).toFixed(2) + " kg";
+}
+
+function showStatus(msg, isOk = true) {
+    const el = document.getElementById("statusMsg");
+    el.style.display = "block";
+    el.style.background = isOk ? "#dcfce7" : "#fee2e2";
+    el.style.color = isOk ? "#166534" : "#991b1b";
+    el.style.border = isOk ? "1px solid #86efac" : "1px solid #fca5a5";
+    el.textContent = msg;
+    window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+async function withBusy(btn, fn) {
+    if (!btn || btn.disabled) return;
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.style.opacity = "0.7";
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Processing...';
+    try {
+        await fn();
+    } finally {
+        btn.disabled = false;
+        btn.style.opacity = "1";
+        btn.innerHTML = orig;
+    }
+}
+
+let intakesCache = [];
+
+async function loadDashboard() {
+    const res = await fetch("/api/agristore/intake/dashboard");
+    const data = await res.json();
+    intakesCache = data.intakes || [];
+    const bList = document.getElementById("bookingsList");
+    const iList = document.getElementById("intakesList");
+
+    bList.innerHTML = (data.approved_bookings || []).map(b => `
+        <div class="booking-item">
+            <div>
+                <strong>${b.booking_ref}</strong> • ${b.commodity} (${b.requested_kg} kg)<br>
+                <small style="color:#64748b;">${b.warehouse_name} • ${b.zone_name || 'Any'} • Farmer ${b.farmer_ref} • Arrival: ${b.start_date}</small>
+            </div>
+            <button type="button" class="btn btn-blue" onclick="pickBooking('${b.id}', ${b.farmer_user_id}, '${b.commodity}', ${b.requested_kg})">Start Intake</button>
+        </div>
+    `).join("") || '<p style="color:#64748b;font-size:0.85rem;">No approved bookings awaiting arrival.</p>';
+
+    iList.innerHTML = (data.intakes || []).map(i => {
+        const cls = i.status === 'completed' ? 'b-ok' : (i.status === 'rejected' ? 'b-err' : (i.status === 'inspected' ? 'b-info' : 'b-warn'));
+        let act = '';
+        if (i.status === 'pending_inspection' || i.status === 'reinspection') {
+            act = `<button type="button" class="btn btn-amber" onclick="pickInspect('${i.id}')">Inspect</button>`;
+        } else if (i.status === 'inspected') {
+            act = `<button type="button" class="btn btn-green" onclick="pickAlloc('${i.id}','${i.warehouse_id}')">Allocate</button>`;
+        } else if (i.status === 'completed' && i.lot_id) {
+            act = `<button type="button" class="btn btn-blue" onclick="viewReceipt('${i.lot_id}')">Receipt / QR</button>`;
+        }
+        return `
+            <div class="booking-item">
+                <div>
+                    <strong>${i.intake_ref}</strong> • ${i.product_name} (${i.net_weight_kg} kg) <span class="badge ${cls}">${i.status}</span><br>
+                    <small style="color:#64748b;">${i.warehouse_name} • ${i.farmer_ref} ${i.lot_code ? '• Lot: ' + i.lot_code : ''}</small>
+                </div>
+                ${act}
+            </div>
+        `;
+    }).join("") || '<p style="color:#64748b;font-size:0.85rem;">No intake records yet.</p>';
+}
+
+function pickBooking(id, farmerId, commodity, qty) {
+    document.getElementById("inBookingId").value = id;
+    document.getElementById("inFarmerId").value = farmerId;
+    document.getElementById("inProduct").value = commodity;
+    document.getElementById("inGross").value = qty;
+    document.getElementById("inTare").value = 0;
+    calcNet();
+    showStep("stepWeighCard");
+}
+
+function pickInspect(intakeId) {
+    document.getElementById("inspIntakeId").value = intakeId;
+    showStep("stepInspectCard");
+}
+
+async function pickAlloc(intakeId, whId) {
+    document.getElementById("allocIntakeId").value = intakeId;
+    showStep("stepAllocCard");
+    const res = await fetch(`/api/agristore/inventory/warehouses/${encodeURIComponent(whId)}`);
+    const data = await res.json();
+    zonesCache = data.zones || [];
+    document.getElementById("allocZone").innerHTML = zonesCache.map(z => `<option value="${z.id}">${z.name} (Avail: ${z.available_kg} kg)</option>`).join("");
+    filterRacks();
+}
+
+function filterRacks() {
+    const zid = document.getElementById("allocZone").value;
+    const z = zonesCache.find(x => x.id === zid);
+    const racks = (z ? z.racks : []).filter(r => r.status !== 'maintenance' && r.status !== 'full');
+    document.getElementById("allocRack").innerHTML = racks.map(r => `<option value="${r.id}">${r.rack_code} (Avail: ${r.available_kg} kg)</option>`).join("") || '<option value="">No available racks</option>';
+}
+
+async function submitIntakeStart(e) {
+    e.preventDefault();
+    const btn = e.submitter || e.target.querySelector("button[type=submit]");
+    await withBusy(btn, async () => {
+        const res = await fetch("/api/agristore/intake/start", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+            body: JSON.stringify({
+                booking_id: document.getElementById("inBookingId").value,
+                farmer_user_id: document.getElementById("inFarmerId").value,
+                product_name: document.getElementById("inProduct").value,
+                product_category: document.getElementById("inCategory").value,
+                vehicle_ref: document.getElementById("inVehicle").value,
+                bag_count: document.getElementById("inBags").value,
+                gross_weight_kg: document.getElementById("inGross").value,
+                tare_weight_kg: document.getElementById("inTare").value,
+                excess_approved: document.getElementById("inExcess").checked,
+                excess_reason: document.getElementById("inExcessReason").value
+            })
+        });
+        const d = await res.json();
+        showStatus(res.ok ? `Intake ${d.intake_ref} recorded (${d.net_weight_kg} kg). Proceed to Step 2: Quality Inspection.` : (d.error || "Error"), res.ok);
+        if (res.ok) {
+            document.getElementById("inBookingId").value = "";
+            document.getElementById("inspIntakeId").value = d.intake_id;
+            await loadDashboard();
+            showStep("stepInspectCard");
+        }
+    });
+}
+
+async function submitInspection(e) {
+    e.preventDefault();
+    const id = document.getElementById("inspIntakeId").value;
+    if (!id) { showStatus("Select a pending intake from the left queue first.", false); return; }
+    const btn = e.submitter || e.target.querySelector("button[type=submit]");
+    await withBusy(btn, async () => {
+        const res = await fetch(`/api/agristore/intake/${encodeURIComponent(id)}/inspect`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+            body: JSON.stringify({
+                moisture_pct: document.getElementById("inspMoisture").value,
+                quality_grade: document.getElementById("inspGrade").value,
+                quality_condition: document.getElementById("inspCond").value,
+                pest_status: document.getElementById("inspPest").value,
+                outcome: document.getElementById("inspOutcome").value,
+                remarks: document.getElementById("inspRemarks").value
+            })
+        });
+        const d = await res.json();
+        showStatus(res.ok ? `Inspection saved (${d.outcome}). ${d.intake_status === 'inspected' ? 'Proceed to Step 3: Zone & Rack Allocation.' : ''}` : (d.error || "Error"), res.ok);
+        if (res.ok) {
+            await loadDashboard();
+            if (d.intake_status === "inspected") {
+                document.getElementById("inspIntakeId").value = "";
+                const item = intakesCache.find(x => x.id === id);
+                if (item) await pickAlloc(id, item.warehouse_id);
+            }
+        }
+    });
+}
+
+async function submitAllocation(e) {
+    e.preventDefault();
+    const id = document.getElementById("allocIntakeId").value;
+    if (!id) { showStatus("Select an inspected intake from the left queue first.", false); return; }
+    const btn = e.submitter || e.target.querySelector("button[type=submit]");
+    await withBusy(btn, async () => {
+        const res = await fetch(`/api/agristore/intake/${encodeURIComponent(id)}/allocate`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+            body: JSON.stringify({
+                zone_id: document.getElementById("allocZone").value,
+                rack_id: document.getElementById("allocRack").value
+            })
+        });
+        const d = await res.json();
+        showStatus(res.ok ? `Lot ${d.lot_code} created in rack ${d.rack_code}! Receipt & QR ready below.` : (d.error || "Error"), res.ok);
+        if (res.ok) {
+            document.getElementById("allocIntakeId").value = "";
+            await loadDashboard();
+            await viewReceipt(d.lot_id);
+        }
+    });
+}
+
+async function viewReceipt(lotId) {
+    const res = await fetch(`/api/agristore/lots/${encodeURIComponent(lotId)}`);
+    const data = await res.json();
+    if (!res.ok) return;
+    const l = data.lot;
+    showStep("receiptCard");
+    document.getElementById("qrDownloadLink").href = `/api/agristore/lots/${encodeURIComponent(l.id)}/qr/download`;
+    document.getElementById("receiptContent").innerHTML = `
+        <strong>Receipt No:</strong> ${l.receipt_no || 'N/A'}<br>
+        <strong>Storage Lot ID:</strong> ${l.lot_code}<br>
+        <strong>Warehouse / Zone / Rack:</strong> ${l.warehouse_name} / ${l.zone_name} / ${l.rack_code}<br>
+        <strong>Product:</strong> ${l.commodity} (${l.initial_quantity_kg} kg)<br>
+        <strong>Inspection:</strong> ${l.inspection_status || 'accepted'}<br>
+        <strong>Farmer Ref:</strong> ${l.farmer_ref} • <strong>Operator:</strong> ${l.operator_ref || 'OP'}<br>
+        <strong>Intake Date:</strong> ${String(l.intake_at || '').slice(0,19)}
+    `;
+}
+
+document.addEventListener("DOMContentLoaded", loadDashboard);
+</script>
+</body>
+</html>

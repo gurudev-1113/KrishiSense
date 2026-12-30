@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KrishiSense AgriStore - Under Processing</title>
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#062a18">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}?v=3">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Kannada:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background:
+                radial-gradient(900px circle at 15% 15%, rgba(245, 158, 11, 0.16), transparent 55%),
+                radial-gradient(850px circle at 85% 85%, rgba(16, 185, 129, 0.16), transparent 55%),
+                linear-gradient(155deg, #041d11 0%, #0a3d24 55%, #062516 100%);
+            color: #f8fafc;
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+        .topbar {
+            background: rgba(4, 29, 17, 0.85);
+            backdrop-filter: blur(12px);
+            border-bottom: 2px solid rgba(245, 158, 11, 0.55);
+            padding: 12px 0;
+        }
+        .topbar-inner {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 0 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+            color: #ffffff;
+            font-weight: 900;
+            font-size: 1.3rem;
+        }
+        .brand img { width: 34px; height: 34px; border-radius: 50%; background: #fff; padding: 2px; }
+        .brand .gold { color: #f59e0b; }
+        .nav-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .btn-nav {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 7px 14px;
+            border-radius: 999px;
+            text-decoration: none;
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+        }
+        .btn-logout {
+            background: rgba(220, 38, 38, 0.25);
+            border-color: rgba(248, 113, 113, 0.45);
+        }
+        .wrap {
+            max-width: 980px;
+            margin: 0 auto;
+            padding: 44px 24px 72px;
+        }
+        .status-card {
+            background: rgba(255, 255, 255, 0.07);
+            backdrop-filter: blur(18px);
+            border: 1px solid rgba(245, 158, 11, 0.42);
+            border-radius: 26px;
+            padding: 38px 34px;
+            text-align: center;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.32);
+            margin-bottom: 28px;
+        }
+        .visual-ring {
+            width: 92px;
+            height: 92px;
+            margin: 0 auto 20px;
+            border-radius: 24px;
+            background: rgba(245, 158, 11, 0.18);
+            border: 2px solid rgba(251, 191, 36, 0.55);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.3rem;
+            color: #fbbf24;
+            animation: pulseGlow 2.4s ease-in-out infinite;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.35); }
+            50% { box-shadow: 0 0 0 14px rgba(245, 158, 11, 0); }
+        }
+        .under-processing-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 18px;
+            border-radius: 999px;
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: #062a18;
+            font-size: 0.85rem;
+            font-weight: 900;
+            letter-spacing: 0.08em;
+            margin-bottom: 16px;
+        }
+        .status-card h1 {
+            font-size: 2.1rem;
+            font-weight: 900;
+            margin-bottom: 12px;
+        }
+        .status-card p {
+            max-width: 680px;
+            margin: 0 auto;
+            color: #e2e8f0;
+            font-size: 1rem;
+        }
+        .planned-box {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 22px;
+            padding: 28px;
+        }
+        .planned-box h2 {
+            font-size: 1.2rem;
+            font-weight: 800;
+            margin-bottom: 6px;
+        }
+        .planned-box .sub {
+            font-size: 0.88rem;
+            color: #94a3b8;
+            margin-bottom: 18px;
+        }
+        .planned-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 12px;
+        }
+        .planned-item {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 14px;
+            padding: 12px 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.86rem;
+            font-weight: 600;
+            color: #e2e8f0;
+        }
+        .planned-item i { color: #fbbf24; }
+    </style>
+</head>
+<body>
+
+{% if is_farmer_preview %}
+<div style="background:#1e293b;color:#f8fafc;padding:10px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:2px solid #f59e0b;font-size:0.86rem;font-weight:700;">
+    <span><i class="fa-solid fa-eye" style="color:#fbbf24;"></i> ROLE PREVIEW ACTIVE: Viewing AgriStore as <strong>Farmer</strong> (public Under Processing experience)</span>
+    <div style="display:flex;gap:8px;align-items:center;">
+        <a href="{{ url_for('warehouse_bp.agristore_farmer_portal') }}" style="background:#10b981;color:#062a18;text-decoration:none;border-radius:999px;padding:6px 14px;font-weight:800;">Open Farmer Portal</a>
+        <button type="button" onclick="exitFarmerPreview()" style="background:#f59e0b;color:#0f172a;border:none;border-radius:999px;padding:6px 14px;font-weight:800;cursor:pointer;">Return to Admin Mode</button>
+    </div>
+</div>
+<script>
+async function exitFarmerPreview() {
+    const res = await fetch("/api/agristore/admin/preview-role", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": "{{ csrf_token }}" },
+        body: JSON.stringify({ role: "admin" })
+    });
+    if (res.ok) window.location.href = "/agristore";
+}
+</script>
+{% endif %}
+
+<nav class="topbar">
+    <div class="topbar-inner">
+        <a href="{{ url_for('select_application') }}" class="brand">
+            <img src="{{ url_for('static', filename='img/logo.png') }}?v=3" alt="KrishiSense">
+            <span>Krishi<span class="gold">Sense</span> AgriStore</span>
+        </a>
+        <div class="nav-actions">
+            <div class="lang-toggle" id="langToggle" role="group" aria-label="Language Switcher">
+                <button type="button" class="lang-btn active" data-lang="en">English</button>
+                <button type="button" class="lang-btn" data-lang="kn">ಕನ್ನಡ</button>
+            </div>
+            {% if can_open_inventory %}
+            <a href="{{ url_for('warehouse_bp.agristore_operator_inventory') }}" class="btn-nav" style="background: rgba(245, 158, 11, 0.25); border-color: rgba(251, 191, 36, 0.55); color: #fde68a;">
+                <i class="fa-solid fa-boxes-stacked"></i> Open Warehouse Inventory
+            </a>
+            {% endif %}
+            <a href="{{ url_for('select_application') }}" class="btn-nav">
+                <i class="fa-solid fa-arrow-left"></i> <span data-i18n="agristore.backToApps">Back to Applications</span>
+            </a>
+            <a href="{{ url_for('logout') }}" class="btn-nav btn-logout">
+                <i class="fa-solid fa-right-from-bracket"></i> <span data-i18n="nav.logout">Logout</span>
+            </a>
+        </div>
+    </div>
+</nav>
+
+<main class="wrap">
+    <section class="status-card">
+        <div class="visual-ring"><i class="fa-solid fa-warehouse"></i></div>
+        <div class="under-processing-badge"><i class="fa-solid fa-gears"></i> <span data-i18n="app.underProcessing">UNDER PROCESSING</span></div>
+        <h1 data-i18n="app.storeTitle">KrishiSense AgriStore</h1>
+        <p data-i18n="agristore.heroDesc">KrishiSense AgriStore is currently under development. We are building a smart and reliable agricultural storage platform to help farmers store, monitor and manage their produce securely. Stay tuned for its launch.</p>
+    </section>
+
+    <section class="planned-box">
+        <h2 data-i18n="agristore.plannedHeading">Planned Warehouse Capabilities</h2>
+        <div class="sub">Day 1 Foundation Status: Schema &amp; Role Architecture Prepared ({{ planned_tables_count }} normalized tables; isolated database mode: {{ 'Configured' if db_configured else 'Awaiting AGRISTORE_DATABASE_URL' }}).</div>
+        <div class="planned-grid">
+            <div class="planned-item"><i class="fa-solid fa-magnifying-glass-location"></i> <span data-i18n="app.stF1">Warehouse Discovery</span></div>
+            <div class="planned-item"><i class="fa-solid fa-calendar-plus"></i> <span data-i18n="app.stF2">Storage Booking</span></div>
+            <div class="planned-item"><i class="fa-solid fa-boxes-stacked"></i> <span data-i18n="app.stF3">Warehouse Capacity</span></div>
+            <div class="planned-item"><i class="fa-solid fa-truck-ramp-box"></i> <span data-i18n="app.stF4">Product Intake</span></div>
+            <div class="planned-item"><i class="fa-solid fa-barcode"></i> <span data-i18n="app.stF5">Storage Lot Tracking</span></div>
+            <div class="planned-item"><i class="fa-solid fa-qrcode"></i> <span data-i18n="app.stF6">Storage Lot QR</span></div>
+            <div class="planned-item"><i class="fa-solid fa-clipboard-list"></i> <span data-i18n="app.stF7">Inventory Management</span></div>
+            <div class="planned-item"><i class="fa-solid fa-indian-rupee-sign"></i> <span data-i18n="app.stF8">Storage Charges</span></div>
+            <div class="planned-item"><i class="fa-solid fa-receipt"></i> <span data-i18n="app.stF9">Payments and Receipts</span></div>
+            <div class="planned-item"><i class="fa-solid fa-dolly"></i> <span data-i18n="app.stF10">Product Withdrawal</span></div>
+            <div class="planned-item"><i class="fa-solid fa-temperature-half"></i> <span data-i18n="app.stF11">Warehouse IoT Monitoring</span></div>
+        </div>
+    </section>
+</main>
+
+<script src="{{ url_for('static', filename='js/lang-toggle.js', v='20261230_2') }}" defer></script>
+</body>
+</html>

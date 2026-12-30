@@ -107,6 +107,7 @@ def create_isolated_env():
 
 def patch_app_dbs(tmp, users_db, telemetry_db, prices_db):
     """Point all app modules at the isolated temp databases."""
+    os.environ["AGRISTORE_TEST_SQLITE_PATH"] = os.path.join(os.path.dirname(users_db), "agristore_isolated.db")
     import app as krishi_app
     import client_dashboard
     import blueprints.telemetry_module as tm

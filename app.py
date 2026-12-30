@@ -80,6 +80,8 @@ from blueprints.telemetry_module import telemetry_bp, init_telemetry_db, start_s
 from blueprints.sensor_reports import sensor_reports_bp, init_sensor_reports_db, start_daily_summary_scheduler
 from blueprints.assistant_module import assistant_bp, init_activity_table
 from blueprints.qr_module import qr_bp, init_qr_db, ensure_user_qr_code
+from blueprints.warehouse_module import warehouse_bp
+from agristore_db import init_agristore_db
 from admin_dashboard import admin_dashboard_bp
 from client_dashboard import client_dashboard_bp
 
@@ -108,6 +110,7 @@ app.register_blueprint(telemetry_bp)
 app.register_blueprint(sensor_reports_bp)
 app.register_blueprint(assistant_bp)
 app.register_blueprint(qr_bp)
+app.register_blueprint(warehouse_bp)
 app.register_blueprint(admin_dashboard_bp)
 app.register_blueprint(client_dashboard_bp)
 
@@ -115,6 +118,10 @@ init_telemetry_db()
 init_sensor_reports_db()
 init_activity_table()
 init_qr_db()
+try:
+    init_agristore_db()
+except Exception as _ag_err:
+    print(f"[agristore_db] Warning during startup init: {_ag_err}")
 
 # ============================================================
 # JSON SERIALIZATION HELPER
@@ -1421,7 +1428,7 @@ def login():
             from blueprints.assistant_module import log_activity
             log_activity("admin", "login", "Admin logged in", page="/admin", profile_image='/static/img/avatars/tech.png')
             flash('Welcome back, Admin!', 'success')
-            return redirect(url_for('admin_dashboard'))
+            return redirect(url_for('select_application'))
         # --- end admin shortcut ---
 
         user = verify_user(username, password)
@@ -1434,7 +1441,7 @@ def login():
             from blueprints.assistant_module import log_activity
             log_activity(user[1], "login", f"User {user[1]} logged in", page="/dashboard", profile_image=user_avatar)
             flash('Login successful!', 'success')
-            return redirect(url_for('solutions_hub'))
+            return redirect(url_for('select_application'))
         else:
             flash('Invalid username or password!', 'danger')
     
@@ -1482,6 +1489,20 @@ def register():
         if create_user(username, password, email, profile_image_url):
             from blueprints.assistant_module import log_activity
             log_activity(username, "register", f"User {username} registered", page="/register", profile_image=profile_image_url)
+            # Auto-authenticate new user and route to two-product application selection
+            try:
+                uconn = get_connection(USER_DB_PATH, timeout=30.0)
+                urow = uconn.execute("SELECT id, username, profile_image FROM users WHERE LOWER(username) = LOWER(?)", (username,)).fetchone()
+                uconn.close()
+                if urow:
+                    session['user_id'] = urow[0]
+                    session['username'] = urow[1]
+                    session['profile_image'] = urow[2] or profile_image_url
+                    session['is_admin'] = False
+                    flash('Registration successful! Choose your application below.', 'success')
+                    return redirect(url_for('select_application'))
+            except Exception:
+                pass
             flash('Registration successful! Please login.', 'success')
             return redirect(url_for('login'))
         else:
@@ -1671,6 +1692,14 @@ def landing():
     """Landing page - shown to unauthenticated users"""
     stats = get_stats()
     return render_template("landing.html", stats=stats)
+
+@app.route("/select-application")
+def select_application():
+    """Two-product application selection page (KrishiSense AI vs KrishiSense AgriStore)."""
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    return render_template("select_application.html")
+
 
 @app.route("/solutions")
 def solutions_hub():

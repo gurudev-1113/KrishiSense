@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inventory — KrishiSense AgriStore</title>
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#2563eb">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}?v=3">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg: #f6f8fb;
+            --surface: #ffffff;
+            --surface-soft: #f8fafc;
+            --border: #e5e9f2;
+            --text: #0f172a;
+            --muted: #64748b;
+            --blue: #2563eb;
+            --blue-dark: #1d4ed8;
+            --rack-avail-bg: #e8f1ff;
+            --rack-avail-bd: #cfe0ff;
+            --rack-avail-tx: #1e40af;
+            --rack-part-bg: #eef2ff;
+            --rack-part-bd: #c7d2fe;
+            --rack-part-tx: #3730a3;
+            --rack-full-bg: #feeceb;
+            --rack-full-bd: #fbcaca;
+            --rack-full-tx: #b91c1c;
+            --rack-maint-bg: #eef2f6;
+            --rack-maint-bd: #cbd5e1;
+            --rack-maint-tx: #475569;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            line-height: 1.5;
+        }
+        .app-shell {
+            display: grid;
+            grid-template-columns: 240px 1fr;
+            min-height: 100vh;
+        }
+        /* Sidebar */
+        .sidebar {
+            background: var(--surface);
+            border-right: 1px solid var(--border);
+            padding: 20px 14px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            z-index: 40;
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 4px 10px 18px;
+            text-decoration: none;
+            color: var(--text);
+            font-weight: 800;
+            font-size: 1.05rem;
+        }
+        .brand img { width: 30px; height: 30px; border-radius: 8px; }
+        .brand span small { display: block; font-size: 0.7rem; font-weight: 600; color: var(--blue); }
+        .nav-list { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+        .nav-item button, .nav-item a {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 9px 12px;
+            border-radius: 10px;
+            border: none;
+            background: transparent;
+            color: #475569;
+            font-family: inherit;
+            font-size: 0.86rem;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+            transition: background 0.15s, color 0.15s;
+            text-align: left;
+        }
+        .nav-item button:hover, .nav-item a:hover { background: #f1f5f9; color: var(--text); }
+        .nav-item.active a, .nav-item.active button {
+            background: var(--blue);
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+        }
+        .sidebar-footer {
+            border-top: 1px solid var(--border);
+            padding-top: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .sidebar-footer a {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: #475569;
+        }
+        .sidebar-footer a:hover { background: #f1f5f9; color: var(--text); }
+        .sidebar-footer a.logout { color: #dc2626; }
+
+        /* Main Area */
+        .main-area { display: flex; flex-direction: column; min-width: 0; }
+        .topbar {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+        .topbar-left { display: flex; align-items: center; gap: 12px; }
+        .mobile-menu-btn {
+            display: none;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            border-radius: 8px;
+            padding: 7px 10px;
+            cursor: pointer;
+            color: var(--text);
+        }
+        .search-box {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--surface-soft);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 7px 12px;
+            min-width: 260px;
+        }
+        .search-box i { color: var(--muted); font-size: 0.85rem; }
+        .search-box input {
+            border: none;
+            background: transparent;
+            outline: none;
+            font-family: inherit;
+            font-size: 0.85rem;
+            width: 100%;
+            color: var(--text);
+        }
+        .user-chip {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.84rem;
+            font-weight: 600;
+        }
+        .role-pill {
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: #eff6ff;
+            color: var(--blue-dark);
+            font-size: 0.74rem;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        /* Workspace Header */
+        .workspace { padding: 22px 24px 36px; }
+        .page-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            flex-wrap: wrap;
+            margin-bottom: 18px;
+        }
+        .page-head h1 { font-size: 1.55rem; font-weight: 800; letter-spacing: -0.02em; }
+        .controls-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .ctrl-select {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 8px 12px;
+            font-family: inherit;
+            font-size: 0.84rem;
+            font-weight: 600;
+            color: var(--text);
+            cursor: pointer;
+        }
+        .btn-primary {
+            background: var(--blue);
+            color: #ffffff;
+            border: none;
+            border-radius: 999px;
+            padding: 9px 18px;
+            font-family: inherit;
+            font-size: 0.85rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.25);
+        }
+        .btn-primary:hover { background: var(--blue-dark); }
+
+        /* Capacity KPI Strip */
+        .kpi-strip {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+        .kpi-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 12px 16px;
+        }
+        .kpi-label { font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+        .kpi-val { font-size: 1.15rem; font-weight: 800; margin-top: 2px; }
+
+        /* Split Content: Storage Zones + Right Details Panel */
+        .content-grid {
+            display: grid;
+            grid-template-columns: 1fr 360px;
+            gap: 20px;
+            align-items: start;
+        }
+        .storage-panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 20px;
+            box-shadow: 0 6px 24px rgba(15, 23, 42, 0.04);
+        }
+        .storage-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+        .storage-head h2 { font-size: 1.08rem; font-weight: 800; }
+        .legend { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 0.76rem; font-weight: 600; color: var(--muted); }
+        .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+        .dot { width: 11px; height: 11px; border-radius: 4px; display: inline-block; }
+        .dot.avail { background: var(--rack-avail-bg); border: 1px solid var(--rack-avail-bd); }
+        .dot.part { background: var(--rack-part-bg); border: 1px solid var(--rack-part-bd); }
+        .dot.full { background: var(--rack-full-bg); border: 1px solid var(--rack-full-bd); }
+        .dot.sel { background: var(--blue); }
+        .dot.maint { background: var(--rack-maint-bg); border: 1px solid var(--rack-maint-bd); }
+
+        .zones-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 14px;
+        }
+        .zone-card {
+            background: var(--surface-soft);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 14px;
+            transition: box-shadow 0.2s;
+        }
+        .zone-card:hover { box-shadow: 0 8px 20px rgba(15, 23, 42, 0.05); }
+        .zone-top {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        .zone-title { font-size: 0.94rem; font-weight: 800; }
+        .zone-code {
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: #ffffff;
+            border: 1px solid var(--border);
+            color: var(--muted);
+        }
+        .rack-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+            margin: 10px 0 12px;
+        }
+        .rack-btn {
+            position: relative;
+            border-radius: 11px;
+            padding: 11px 6px;
+            font-family: inherit;
+            font-size: 0.84rem;
+            font-weight: 800;
+            cursor: pointer;
+            border: 1px solid transparent;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            transition: transform 0.12s, box-shadow 0.12s;
+        }
+        .rack-btn:hover { transform: translateY(-1px); }
+        .rack-btn small { font-size: 0.65rem; font-weight: 600; opacity: 0.88; }
+        .rack-btn.available { background: var(--rack-avail-bg); border-color: var(--rack-avail-bd); color: var(--rack-avail-tx); }
+        .rack-btn.partial { background: var(--rack-part-bg); border-color: var(--rack-part-bd); color: var(--rack-part-tx); }
+        .rack-btn.full { background: var(--rack-full-bg); border-color: var(--rack-full-bd); color: var(--rack-full-tx); }
+        .rack-btn.maintenance { background: var(--rack-maint-bg); border-color: var(--rack-maint-bd); color: var(--rack-maint-tx); }
+        .rack-btn.selected {
+            background: var(--blue) !important;
+            border-color: var(--blue-dark) !important;
+            color: #ffffff !important;
+            box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
+        }
+        .rack-check {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #ffffff;
+            color: var(--blue);
+            font-size: 0.65rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+        }
+        .zone-foot {
+            border-top: 1px dashed var(--border);
+            padding-top: 9px;
+            font-size: 0.76rem;
+            color: var(--muted);
+            display: flex;
+            justify-content: space-between;
+            gap: 6px;
+        }
+        .zone-foot strong { color: var(--text); }
+
+        /* Right Details Panel */
+        .details-panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 18px;
+            box-shadow: 0 6px 24px rgba(15, 23, 42, 0.04);
+            position: sticky;
+            top: 20px;
+        }
+        .rack-header-box {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 14px;
+        }
+        .rack-badge-lg {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: var(--blue);
+            color: #ffffff;
+            font-size: 1rem;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .rack-meta h3 { font-size: 1rem; font-weight: 800; }
+        .rack-meta p { font-size: 0.78rem; color: var(--muted); }
+        .rack-stats {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+        .stat-mini {
+            background: var(--surface-soft);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 8px 10px;
+        }
+        .stat-mini span { display: block; font-size: 0.7rem; color: var(--muted); font-weight: 600; }
+        .stat-mini strong { font-size: 0.9rem; font-weight: 800; }
+        .items-list { display: flex; flex-direction: column; gap: 10px; max-height: 420px; overflow-y: auto; }
+        .item-card {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: var(--surface-soft);
+        }
+        .produce-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: #ffffff;
+            border: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            flex-shrink: 0;
+        }
+        .item-info { flex: 1; min-width: 0; }
+        .item-info h4 { font-size: 0.88rem; font-weight: 700; }
+        .item-sub { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+        .item-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+        .tag {
+            font-size: 0.69rem;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 6px;
+            background: #ffffff;
+            border: 1px solid var(--border);
+            color: #334155;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 28px 16px;
+            color: var(--muted);
+            font-size: 0.86rem;
+            background: var(--surface-soft);
+            border: 1px dashed var(--border);
+            border-radius: 12px;
+        }
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #0f172a;
+            color: #ffffff;
+            padding: 12px 18px;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.25);
+            display: none;
+            z-index: 100;
+        }
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.45);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 90;
+            padding: 16px;
+        }
+        .modal-box {
+            background: #ffffff;
+            border-radius: 18px;
+            max-width: 430px;
+            width: 100%;
+            padding: 24px;
+            box-shadow: 0 24px 48px rgba(15, 23, 42, 0.2);
+        }
+        .modal-box h3 { font-size: 1.1rem; font-weight: 800; margin-bottom: 8px; }
+        .modal-box p { font-size: 0.88rem; color: var(--muted); margin-bottom: 16px; }
+        @media (max-width: 1080px) {
+            .app-shell { grid-template-columns: 1fr; }
+            .sidebar {
+                position: fixed;
+                left: -260px;
+                width: 240px;
+                transition: left 0.2s;
+            }
+            .sidebar.open { left: 0; box-shadow: 12px 0 32px rgba(15, 23, 42, 0.2); }
+            .mobile-menu-btn { display: inline-flex; }
+            .content-grid { grid-template-columns: 1fr; }
+            .details-panel { position: static; }
+        }
+        @media (max-width: 768px) {
+            .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .search-box { min-width: 100%; }
+        }
+    </style>
+</head>
+<body>
+<div class="app-shell">
+    <!-- Left Sidebar -->
+    <aside class="sidebar" id="sidebar">
+        <div>
+            <a href="{{ url_for('select_application') }}" class="brand">
+                <img src="{{ url_for('static', filename='img/logo.png') }}?v=3" alt="KrishiSense">
+                <span>KrishiSense <small>AgriStore Ops</small></span>
+            </a>
+            <ul class="nav-list">
+                <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_landing') }}"><i class="fa-solid fa-chart-pie"></i> Overview</a></li>
+                {% if is_admin %}
+                <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_landing') }}?tab=warehouses"><i class="fa-solid fa-warehouse"></i> Warehouses</a></li>
+                <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_landing') }}?tab=bookings"><i class="fa-solid fa-calendar-check"></i> Bookings</a></li>
+                {% else %}
+                <li class="nav-item"><button type="button" onclick="showPhaseNotice('Warehouses')"><i class="fa-solid fa-warehouse"></i> Warehouses</button></li>
+                <li class="nav-item"><button type="button" onclick="showPhaseNotice('Bookings')"><i class="fa-solid fa-calendar-check"></i> Bookings</button></li>
+                {% endif %}
+                <li class="nav-item active"><a href="{{ url_for('warehouse_bp.agristore_operator_inventory') }}"><i class="fa-solid fa-boxes-stacked"></i> Inventory</a></li>
+                <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_operator_intake') }}"><i class="fa-solid fa-truck-ramp-box"></i> Product Intake &amp; Lots</a></li>
+                <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_operator_withdrawals') }}"><i class="fa-solid fa-dolly"></i> Withdrawals</a></li>
+                {% if is_admin %}
+                <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_landing') }}?tab=zones"><i class="fa-solid fa-layer-group"></i> Warehouse Zones</a></li>
+                <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_landing') }}?tab=operators"><i class="fa-solid fa-users-gear"></i> Staff</a></li>
+                {% else %}
+                <li class="nav-item"><button type="button" onclick="showPhaseNotice('Warehouse Zones')"><i class="fa-solid fa-layer-group"></i> Warehouse Zones</button></li>
+                {% endif %}
+                <li class="nav-item"><button type="button" onclick="showPhaseNotice('Reports')"><i class="fa-solid fa-file-lines"></i> Reports</button></li>
+                <li class="nav-item"><button type="button" onclick="showPhaseNotice('Incidents')"><i class="fa-solid fa-triangle-exclamation"></i> Incidents</button></li>
+                <li class="nav-item"><button type="button" onclick="showPhaseNotice('Settings')"><i class="fa-solid fa-gear"></i> Settings</button></li>
+            </ul>
+        </div>
+        <div class="sidebar-footer">
+            <a href="{{ url_for('select_application') }}"><i class="fa-solid fa-grid-2"></i> Switch Application</a>
+            <a href="{{ url_for('logout') }}" class="logout"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="main-area">
+        <header class="topbar">
+            <div class="topbar-left">
+                <button type="button" class="mobile-menu-btn" onclick="toggleSidebar()" aria-label="Toggle Menu"><i class="fa-solid fa-bars"></i></button>
+                <div class="search-box">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="searchInput" placeholder="Search produce or Storage Lot ID..." oninput="debouncedReloadWarehouse()">
+                </div>
+            </div>
+            <div class="user-chip">
+                <span class="role-pill">{{ 'Platform Admin' if is_admin else 'Warehouse Operator' }}</span>
+                <span>{{ username }}</span>
+            </div>
+        </header>
+
+        <main class="workspace">
+            <div class="page-head">
+                <h1>Inventory</h1>
+                <div class="controls-bar">
+                    <select id="warehouseSelect" class="ctrl-select" onchange="onWarehouseChange()">
+                        <option value="">Loading warehouses...</option>
+                    </select>
+                    <select id="zoneFilter" class="ctrl-select" onchange="loadSelectedWarehouse()">
+                        <option value="">All Zones</option>
+                    </select>
+                    <select id="statusFilter" class="ctrl-select" onchange="loadSelectedWarehouse()">
+                        <option value="">All Rack Status</option>
+                        <option value="available">Available</option>
+                        <option value="partial">Partially Occupied</option>
+                        <option value="full">Full</option>
+                        <option value="maintenance">Maintenance</option>
+                    </select>
+                    <a href="{{ url_for('warehouse_bp.agristore_operator_intake') }}" class="btn-primary" style="text-decoration:none;">
+                        <i class="fa-solid fa-plus"></i> Add New Stock
+                    </a>
+                </div>
+            </div>
+
+            <!-- Capacity Strip -->
+            <section class="kpi-strip">
+                <div class="kpi-card"><div class="kpi-label">Total Warehouse Capacity</div><div class="kpi-val" id="kpiTotal">—</div></div>
+                <div class="kpi-card"><div class="kpi-label">Reserved (Bookings)</div><div class="kpi-val" id="kpiReserved">—</div></div>
+                <div class="kpi-card"><div class="kpi-label">Stored Inventory</div><div class="kpi-val" id="kpiOccupied">—</div></div>
+                <div class="kpi-card"><div class="kpi-label">Available Capacity</div><div class="kpi-val" id="kpiAvailable">—</div></div>
+            </section>
+
+            <!-- Storage Grid + Details Panel -->
+            <div class="content-grid">
+                <section class="storage-panel">
+                    <div class="storage-head">
+                        <h2>Warehouse Storage</h2>
+                        <div class="legend">
+                            <span class="legend-item"><span class="dot avail"></span> Available</span>
+                            <span class="legend-item"><span class="dot part"></span> Partial</span>
+                            <span class="legend-item"><span class="dot full"></span> Full</span>
+                            <span class="legend-item"><span class="dot sel"></span> Selected</span>
+                            <span class="legend-item"><span class="dot maint"></span> Maintenance</span>
+                        </div>
+                    </div>
+                    <div id="zonesContainer" class="zones-grid">
+                        <div class="empty-state">Loading warehouse zones and racks...</div>
+                    </div>
+                </section>
+
+                <aside class="details-panel" id="detailsPanel">
+                    <div class="empty-state" id="detailsPlaceholder">
+                        <i class="fa-solid fa-hand-pointer" style="font-size:1.4rem; margin-bottom:8px; display:block;"></i>
+                        Select any rack to inspect its capacity and stored agricultural produce.
+                    </div>
+                </aside>
+            </div>
+        </main>
+    </div>
+</div>
+
+<!-- Intake Coming Soon Modal -->
+<div class="modal-backdrop" id="intakeModal" onclick="if(event.target===this) closeIntakeModal()">
+    <div class="modal-box">
+        <h3><i class="fa-solid fa-truck-ramp-box" style="color:#2563eb;"></i> Intake Module Coming Soon</h3>
+        <p>Completed product intake will connect to confirmed farmer storage bookings in the next development phase. No inventory records are created from this preview.</p>
+        <button type="button" class="btn-primary" onclick="closeIntakeModal()">Got it</button>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let selectedWarehouseId = "";
+let selectedRackId = "";
+let searchTimer = null;
+
+function toggleSidebar() {
+    document.getElementById("sidebar").classList.toggle("open");
+}
+
+function showPhaseNotice(name) {
+    const el = document.getElementById("toast");
+    el.textContent = name + " module will be enabled in an upcoming phase.";
+    el.style.display = "block";
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.style.display = "none"; }, 2800);
+}
+
+function openIntakeModal() { document.getElementById("intakeModal").style.display = "flex"; }
+function closeIntakeModal() { document.getElementById("intakeModal").style.display = "none"; }
+
+function fmtKg(v) {
+    const n = Number(v || 0);
+    return n.toLocaleString("en-IN", { maximumFractionDigits: 2 }) + " kg";
+}
+
+function produceEmoji(name) {
+    const s = String(name || "").toLowerCase();
+    if (s.includes("rice") || s.includes("paddy")) return "🌾";
+    if (s.includes("wheat")) return "🌾";
+    if (s.includes("maize") || s.includes("corn")) return "🌽";
+    if (s.includes("ragi") || s.includes("millet") || s.includes("pulse") || s.includes("dal")) return "🫘";
+    if (s.includes("onion")) return "🧅";
+    if (s.includes("potato")) return "🥔";
+    if (s.includes("tomato")) return "🍅";
+    if (s.includes("chilli") || s.includes("chili") || s.includes("pepper")) return "🌶️";
+    if (s.includes("coconut") || s.includes("areca")) return "🥥";
+    if (s.includes("banana")) return "🍌";
+    if (s.includes("mango")) return "🥭";
+    return "📦";
+}
+
+function statusLabel(st) {
+    const map = {
+        available: "Available",
+        partial: "Partial",
+        full: "Full",
+        maintenance: "Blocked"
+    };
+    return map[st] || st;
+}
+
+function debouncedReloadWarehouse() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => loadSelectedWarehouse(), 220);
+}
+
+async function initWarehouses() {
+    const sel = document.getElementById("warehouseSelect");
+    const container = document.getElementById("zonesContainer");
+    try {
+        const res = await fetch("/api/agristore/inventory/warehouses");
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Failed to load warehouses");
+        const list = data.warehouses || [];
+        if (!list.length) {
+            sel.innerHTML = '<option value="">No assigned warehouses</option>';
+            container.innerHTML = '<div class="empty-state">No warehouses found in AgriStore database yet.</div>';
+            return;
+        }
+        sel.innerHTML = list.map(w => `<option value="${w.id}">${w.name} (${w.code})</option>`).join("");
+        selectedWarehouseId = list[0].id;
+        await loadSelectedWarehouse(true);
+    } catch (err) {
+        container.innerHTML = `<div class="empty-state">${err.message}</div>`;
+    }
+}
+
+async function onWarehouseChange() {
+    selectedWarehouseId = document.getElementById("warehouseSelect").value;
+    selectedRackId = "";
+    document.getElementById("zoneFilter").value = "";
+    await loadSelectedWarehouse(true);
+}
+
+async function loadSelectedWarehouse(refreshZoneOptions = false) {
+    if (!selectedWarehouseId) return;
+    const container = document.getElementById("zonesContainer");
+    const zoneId = document.getElementById("zoneFilter").value;
+    const status = document.getElementById("statusFilter").value;
+    const q = document.getElementById("searchInput").value.trim();
+
+    const params = new URLSearchParams();
+    if (zoneId) params.set("zone_id", zoneId);
+    if (status) params.set("status", status);
+    if (q) params.set("q", q);
+
+    try {
+        const res = await fetch(`/api/agristore/inventory/warehouses/${encodeURIComponent(selectedWarehouseId)}?${params.toString()}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Failed to load warehouse inventory");
+
+        const s = data.summary || {};
+        document.getElementById("kpiTotal").textContent = fmtKg(s.total_capacity_kg);
+        document.getElementById("kpiReserved").textContent = fmtKg(s.reserved_kg);
+        document.getElementById("kpiOccupied").textContent = fmtKg(s.occupied_kg);
+        document.getElementById("kpiAvailable").textContent = fmtKg(s.available_kg);
+
+        const zones = data.zones || [];
+        if (refreshZoneOptions) {
+            const zSel = document.getElementById("zoneFilter");
+            zSel.innerHTML = '<option value="">All Zones</option>' + zones.map(z => `<option value="${z.id}">${z.name}</option>`).join("");
+        }
+
+        if (!zones.length) {
+            container.innerHTML = '<div class="empty-state">No zones or racks match the current selection.</div>';
+            return;
+        }
+
+        container.innerHTML = zones.map(z => {
+            const racksHtml = (z.racks || []).map(r => {
+                const isSel = r.id === selectedRackId;
+                return `
+                    <button type="button"
+                        class="rack-btn ${r.status} ${isSel ? 'selected' : ''}"
+                        onclick="selectRack('${r.id}')"
+                        aria-label="Rack ${r.rack_code} ${statusLabel(r.status)}">
+                        ${isSel ? '<span class="rack-check"><i class="fa-solid fa-check"></i></span>' : ''}
+                        <span>${r.rack_code}</span>
+                        <small>${statusLabel(r.status)}</small>
+                    </button>
+                `;
+            }).join("") || '<div class="empty-state" style="grid-column:1/-1;padding:12px;">No racks configured in this zone.</div>';
+
+            return `
+                <article class="zone-card">
+                    <div class="zone-top">
+                        <div>
+                            <div class="zone-title">${z.name}</div>
+                            <div style="font-size:0.74rem;color:#64748b;">${z.storage_type} • ${z.occupancy_pct}% used</div>
+                        </div>
+                        <span class="zone-code">${z.zone_code}</span>
+                    </div>
+                    <div class="rack-grid">${racksHtml}</div>
+                    <div class="zone-foot">
+                        <span>Avail: <strong>${fmtKg(z.available_kg)}</strong></span>
+                        <span>Cap: <strong>${fmtKg(z.total_capacity_kg)}</strong></span>
+                    </div>
+                </article>
+            `;
+        }).join("");
+    } catch (err) {
+        container.innerHTML = `<div class="empty-state">${err.message}</div>`;
+    }
+}
+
+async function selectRack(rackId) {
+    selectedRackId = rackId;
+    await loadSelectedWarehouse(false);
+    const panel = document.getElementById("detailsPanel");
+    panel.innerHTML = '<div class="empty-state">Loading rack inventory...</div>';
+
+    try {
+        const res = await fetch(`/api/agristore/inventory/racks/${encodeURIComponent(rackId)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Failed to load rack details");
+        const r = data.rack;
+        const items = data.items || [];
+
+        const itemsHtml = items.length ? items.map(it => `
+            <div class="item-card">
+                <div class="produce-icon">${produceEmoji(it.product_name || it.commodity)}</div>
+                <div class="item-info">
+                    <h4>${it.product_name}</h4>
+                    <div class="item-sub">Lot: <strong>${it.lot_code}</strong> • ${fmtKg(it.quantity_kg)}</div>
+                    <div class="item-tags">
+                        <span class="tag">${it.farmer_ref}</span>
+                        <span class="tag">${it.intake_date || 'N/A'}</span>
+                        <span class="tag">${it.storage_status}</span>
+                    </div>
+                </div>
+            </div>
+        `).join("") : `<div class="empty-state">${data.empty_message || 'No stock currently stored in this rack.'}</div>`;
+
+        panel.innerHTML = `
+            <div class="rack-header-box">
+                <div class="rack-badge-lg">${r.rack_code}</div>
+                <div class="rack-meta">
+                    <h3>${r.zone_name}</h3>
+                    <p>${r.warehouse_name} • Status: <strong>${statusLabel(r.status)}</strong></p>
+                </div>
+            </div>
+            <div class="rack-stats">
+                <div class="stat-mini"><span>Capacity</span><strong>${fmtKg(r.capacity_kg)}</strong></div>
+                <div class="stat-mini"><span>Occupied</span><strong>${fmtKg(r.occupied_kg)}</strong></div>
+                <div class="stat-mini"><span>Available</span><strong>${fmtKg(r.available_kg)}</strong></div>
+                <div class="stat-mini"><span>Occupancy</span><strong>${r.occupancy_pct}%</strong></div>
+            </div>
+            <div class="items-list">${itemsHtml}</div>
+        `;
+    } catch (err) {
+        panel.innerHTML = `<div class="empty-state">${err.message}</div>`;
+    }
+}
+
+document.addEventListener("DOMContentLoaded", initWarehouses);
+</script>
+</body>
+</html>

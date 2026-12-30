@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Farmer Portal — KrishiSense AgriStore</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}?v=3">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --bg:#f6f8f7; --surface:#fff; --border:#e2e8f0; --text:#0f172a; --muted:#64748b; --green:#15803d; --amber:#d97706; --blue:#2563eb; }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { font-family:'Inter','Noto Sans Kannada',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+        .topbar { background:var(--surface); border-bottom:1px solid var(--border); padding:12px 24px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+        .brand { display:flex; align-items:center; gap:10px; text-decoration:none; color:var(--text); font-weight:800; font-size:1.1rem; }
+        .brand img { width:30px; height:30px; border-radius:8px; }
+        .btn-nav { padding:7px 13px; border-radius:999px; text-decoration:none; font-size:0.8rem; font-weight:700; border:1px solid var(--border); color:var(--text); background:#fff; }
+        .lang-toggle { display:inline-flex; background:#f1f5f9; border:1px solid var(--border); border-radius:999px; padding:3px; gap:2px; }
+        .lang-toggle .lang-btn { border:none; background:transparent; color:var(--muted); font-size:0.76rem; font-weight:700; padding:4px 10px; border-radius:999px; cursor:pointer; }
+        .lang-toggle .lang-btn.active { background:var(--green); color:#fff; }
+        .wrap { max-width:1180px; margin:0 auto; padding:24px; }
+        .card { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:18px; margin-bottom:18px; }
+        .card h2 { font-size:1.05rem; font-weight:800; margin-bottom:12px; }
+        .wh-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:12px; }
+        .wh-box { border:1px solid var(--border); border-radius:12px; padding:14px; background:#f8fafc; }
+        .form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin-top:12px; align-items:end; }
+        .field label { display:block; font-size:0.74rem; font-weight:700; color:var(--muted); margin-bottom:4px; }
+        .field input, .field select { width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-family:inherit; font-size:0.84rem; }
+        .btn { padding:8px 14px; border-radius:8px; border:none; font-family:inherit; font-size:0.82rem; font-weight:700; cursor:pointer; }
+        .btn-green { background:var(--green); color:#fff; }
+        .btn-blue { background:var(--blue); color:#fff; text-decoration:none; display:inline-block; }
+        .btn-amber { background:var(--amber); color:#fff; }
+        table { width:100%; border-collapse:collapse; font-size:0.82rem; }
+        th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--border); }
+        th { font-size:0.72rem; color:var(--muted); text-transform:uppercase; }
+        .receipt-box { border:1px dashed #94a3b8; border-radius:12px; padding:14px; background:#f8fafc; font-size:0.84rem; line-height:1.7; }
+        @media print { .topbar, .no-print { display:none !important; } }
+    </style>
+</head>
+<body>
+<nav class="topbar no-print">
+    <a href="{{ url_for('select_application') }}" class="brand">
+        <img src="{{ url_for('static', filename='img/logo.png') }}?v=3" alt="KrishiSense">
+        <span><span data-i18n="wd.farmerPortal">AgriStore Farmer Portal</span> ({{ farmer_ref }})</span>
+    </a>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <div class="lang-toggle" id="langToggle">
+            <button type="button" class="lang-btn active" data-lang="en">English</button>
+            <button type="button" class="lang-btn" data-lang="kn">ಕನ್ನಡ</button>
+        </div>
+        <a href="{{ url_for('warehouse_bp.agristore_landing') }}" class="btn-nav" data-i18n="agristore.backToApps">Back to Applications</a>
+        <a href="{{ url_for('select_application') }}" class="btn-nav">Switch App</a>
+        <a href="{{ url_for('logout') }}" class="btn-nav" data-i18n="nav.logout">Logout</a>
+    </div>
+</nav>
+
+<main class="wrap">
+    <section class="card no-print">
+        <h2><i class="fa-solid fa-warehouse" style="color:var(--green);"></i> Discover Active Warehouses &amp; Book Storage</h2>
+        <div class="wh-grid" id="whGrid">Loading active warehouses...</div>
+        <form class="form-grid" onsubmit="createBooking(event)">
+            <div class="field"><label>Warehouse &amp; Zone</label><select id="bkZone" required></select></div>
+            <div class="field"><label>Commodity</label><input id="bkComm" placeholder="Rice / Maize / Onion" required></div>
+            <div class="field"><label>Quantity (kg)</label><input id="bkQty" type="number" step="0.01" min="1" required></div>
+            <div class="field"><label>Expected Arrival</label><input id="bkDate" type="date" required></div>
+            <button type="submit" class="btn btn-green">Submit Booking Request</button>
+        </form>
+        <div id="bkMsg" style="margin-top:8px;font-size:0.84rem;font-weight:700;color:var(--green);"></div>
+    </section>
+
+    <section class="card no-print">
+        <h2><i class="fa-solid fa-calendar-check" style="color:var(--amber);"></i> My Storage Bookings &amp; Intake Status</h2>
+        <div style="overflow-x:auto;"><table id="tblBookings"></table></div>
+    </section>
+
+    <section class="card no-print">
+        <h2><i class="fa-solid fa-boxes-stacked" style="color:var(--blue);"></i> My Storage Lots, Intake Receipts &amp; QR Codes</h2>
+        <div style="overflow-x:auto;"><table id="tblLots"></table></div>
+    </section>
+
+    <section class="card no-print">
+        <h2><i class="fa-solid fa-dolly" style="color:var(--amber);"></i> <span data-i18n="wd.reqTitle">Request Produce Withdrawal</span></h2>
+        <form class="form-grid" onsubmit="submitWithdrawal(event)">
+            <div class="field"><label data-i18n="wd.selectLot">Select Active Storage Lot</label><select id="wdLot" required></select></div>
+            <div class="field"><label data-i18n="wd.reqQty">Withdrawal Quantity (kg)</label><input id="wdQty" type="number" step="0.01" min="0.01" required></div>
+            <div class="field"><label data-i18n="wd.prefDate">Preferred Withdrawal Date</label><input id="wdDate" type="date" required></div>
+            <div class="field"><label data-i18n="wd.notes">Optional Note</label><input id="wdNotes" placeholder="Pickup vehicle / notes"></div>
+            <button type="submit" class="btn btn-amber" data-i18n="wd.submitBtn">Submit Withdrawal Request</button>
+        </form>
+        <div id="wdMsg" style="margin-top:8px;font-size:0.84rem;font-weight:700;"></div>
+    </section>
+
+    <section class="card no-print">
+        <h2><i class="fa-solid fa-clock-rotate-left" style="color:var(--blue);"></i> <span data-i18n="wd.histTitle">My Withdrawal History</span></h2>
+        <div style="overflow-x:auto;"><table id="tblWithdrawals"></table></div>
+    </section>
+
+    <section class="card" id="wdReceiptCard" style="display:none;">
+        <h2 data-i18n="wd.receiptTitle">Withdrawal Release Receipt</h2>
+        <div class="receipt-box" id="wdReceiptBody"></div>
+        <div style="margin-top:12px;" class="no-print">
+            <button type="button" class="btn btn-blue" onclick="window.print()" data-i18n="wd.printReceipt">Print / Save PDF</button>
+        </div>
+    </section>
+</main>
+
+<script src="{{ url_for('static', filename='js/lang-toggle.js', v='20261231_1') }}" defer></script>
+<script>
+const CSRF = "{{ csrf_token }}";
+
+async function loadFarmerPortal() {
+    const [rWh, rBk, rLt, rWd] = await Promise.all([
+        fetch("/api/agristore/farmer/warehouses"),
+        fetch("/api/agristore/farmer/bookings"),
+        fetch("/api/agristore/farmer/lots"),
+        fetch("/api/agristore/farmer/withdrawals")
+    ]);
+    const dWh = await rWh.json();
+    const dBk = await rBk.json();
+    const dLt = await rLt.json();
+    const dWd = await rWd.json();
+
+    const whs = dWh.warehouses || [];
+    const zoneOpts = [];
+    document.getElementById("whGrid").innerHTML = whs.map(w => {
+        const zHtml = (w.zones || []).map(z => {
+            zoneOpts.push(`<option value="${w.id}|${z.id}">${w.name} — ${z.name} (₹${z.rate_per_kg_day}/kg/day, Avail: ${z.available_kg} kg)</option>`);
+            return `<div style="font-size:0.78rem;margin-top:4px;">• ${z.name} (${z.storage_type}): <strong>₹${z.rate_per_kg_day}/kg/day</strong> • Avail: <strong>${z.available_kg} kg</strong></div>`;
+        }).join("") || '<div style="font-size:0.78rem;color:#64748b;">No active zones.</div>';
+        return `<div class="wh-box"><strong>${w.name}</strong> (${w.code})<br><small style="color:#64748b;">${w.location}, ${w.district}</small>${zHtml}</div>`;
+    }).join("") || '<p style="color:#64748b;">No active warehouses available right now.</p>';
+    document.getElementById("bkZone").innerHTML = zoneOpts.join("") || '<option value="">No zones available</option>';
+
+    document.getElementById("tblBookings").innerHTML = "<tr><th>Ref</th><th>Warehouse / Zone</th><th>Commodity</th><th>Requested</th><th>Intake Status</th><th>Status</th><th>Action</th></tr>" +
+        ((dBk.bookings || []).map(b => `<tr>
+            <td><strong>${b.booking_ref}</strong></td>
+            <td>${b.warehouse_name} / ${b.zone_name || '-'}</td>
+            <td>${b.commodity}</td>
+            <td>${b.requested_kg} kg</td>
+            <td>${b.intake_status || '-'} ${b.net_weight_kg ? '(' + b.net_weight_kg + ' kg)' : ''}</td>
+            <td><strong>${b.status}</strong></td>
+            <td>${(b.status === 'pending' || b.status === 'confirmed') ? `<button class="btn" style="background:#fee2e2;color:#991b1b;" onclick="cancelBooking('${b.id}')">Cancel</button>` : '-'}</td>
+        </tr>`).join("") || '<tr><td colspan="7">No bookings yet.</td></tr>');
+
+    const lots = dLt.lots || [];
+    document.getElementById("tblLots").innerHTML = "<tr><th>Lot ID</th><th>Commodity</th><th>Original / Available</th><th>Location</th><th>Status</th><th>Receipt No</th><th>QR Code</th></tr>" +
+        (lots.map(l => `<tr>
+            <td><strong>${l.lot_code}</strong></td>
+            <td>${l.commodity} ${l.variety || ''}</td>
+            <td>${l.initial_quantity_kg} kg / <strong>${l.remaining_quantity_kg} kg</strong></td>
+            <td>${l.warehouse_name} / ${l.zone_name} / ${l.rack_code || '-'}</td>
+            <td>${l.status}</td>
+            <td>${l.receipt_no || '-'}</td>
+            <td><a class="btn btn-blue" href="/api/agristore/lots/${l.id}/qr/download">Download QR</a></td>
+        </tr>`).join("") || '<tr><td colspan="7">No stored lots yet.</td></tr>');
+
+    const activeLots = lots.filter(l => (l.status === "active" || l.status === "partial_withdrawn") && Number(l.remaining_quantity_kg || 0) > 0);
+    document.getElementById("wdLot").innerHTML = activeLots.map(l => `<option value="${l.id}">${l.lot_code} — ${l.commodity} (Avail: ${l.remaining_quantity_kg} kg @ ${l.warehouse_name})</option>`).join("") || '<option value="">No active lots available for withdrawal</option>';
+
+    const wds = dWd.withdrawals || [];
+    document.getElementById("tblWithdrawals").innerHTML = "<tr><th>Request</th><th>Lot</th><th>Requested / Released</th><th>Preferred Date</th><th>Status</th><th>Action / Receipt</th></tr>" +
+        (wds.map(w => {
+            let act = "-";
+            if (w.status === "pending" || w.status === "approved" || w.status === "ready_for_collection") {
+                act = `<button class="btn" style="background:#fee2e2;color:#991b1b;" onclick="cancelWithdrawal('${w.id}')">Cancel</button>`;
+            } else if (w.status === "released") {
+                act = `<button class="btn btn-blue" onclick="viewWdReceipt('${w.id}')">Receipt (${w.receipt_no || ''})</button>`;
+            } else if (w.status === "rejected" && w.rejection_reason) {
+                act = `<small style="color:#b91c1c;">${w.rejection_reason}</small>`;
+            }
+            return `<tr>
+                <td><strong>${w.withdrawal_ref}</strong></td>
+                <td>${w.lot_code} (${w.commodity})</td>
+                <td>${w.requested_kg} kg / ${w.released_kg || 0} kg</td>
+                <td>${w.preferred_date}</td>
+                <td><strong>${w.status}</strong></td>
+                <td>${act}</td>
+            </tr>`;
+        }).join("") || '<tr><td colspan="6">No withdrawal requests yet.</td></tr>');
+}
+
+async function createBooking(e) {
+    e.preventDefault();
+    const btn = e.submitter || e.target.querySelector("button[type=submit]");
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Submitting...';
+    try {
+        const [whId, zId] = (document.getElementById("bkZone").value || "|").split("|");
+        const res = await fetch("/api/agristore/farmer/bookings", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+            body: JSON.stringify({
+                warehouse_id: whId,
+                zone_id: zId,
+                commodity: document.getElementById("bkComm").value,
+                requested_kg: document.getElementById("bkQty").value,
+                start_date: document.getElementById("bkDate").value
+            })
+        });
+        const d = await res.json();
+        document.getElementById("bkMsg").textContent = res.ok ? `Booking ${d.booking_ref} submitted (${d.status}).` : (d.error || "Error");
+        if (res.ok) await loadFarmerPortal();
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+    }
+}
+
+async function cancelBooking(id) {
+    const btn = window.event && window.event.target;
+    if (btn) { btn.disabled = true; btn.textContent = "Cancelling..."; }
+    await fetch(`/api/agristore/farmer/bookings/${id}/cancel`, { method: "POST", headers: { "X-CSRFToken": CSRF } });
+    await loadFarmerPortal();
+}
+
+async function submitWithdrawal(e) {
+    e.preventDefault();
+    const btn = e.submitter || e.target.querySelector("button[type=submit]");
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Submitting...';
+    try {
+        const res = await fetch("/api/agristore/farmer/withdrawals", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+            body: JSON.stringify({
+                lot_id: document.getElementById("wdLot").value,
+                requested_kg: document.getElementById("wdQty").value,
+                preferred_date: document.getElementById("wdDate").value,
+                farmer_notes: document.getElementById("wdNotes").value
+            })
+        });
+        const d = await res.json();
+        const msg = document.getElementById("wdMsg");
+        msg.style.color = res.ok ? "var(--green)" : "#dc2626";
+        msg.textContent = res.ok ? `Withdrawal ${d.withdrawal_ref} submitted (${d.status}).` : (d.error || "Error");
+        if (res.ok) await loadFarmerPortal();
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+    }
+}
+
+async function cancelWithdrawal(id) {
+    await fetch(`/api/agristore/farmer/withdrawals/${id}/cancel`, { method: "POST", headers: { "X-CSRFToken": CSRF } });
+    await loadFarmerPortal();
+}
+
+async function viewWdReceipt(id) {
+    const res = await fetch(`/api/agristore/withdrawals/${encodeURIComponent(id)}/receipt`);
+    const d = await res.json();
+    if (!res.ok) return;
+    const r = d.receipt;
+    document.getElementById("wdReceiptCard").style.display = "block";
+    document.getElementById("wdReceiptBody").innerHTML = `
+        <strong>Receipt ID:</strong> ${r.receipt_no || 'N/A'} • <strong>Request ID:</strong> ${r.withdrawal_ref}<br>
+        <strong>Warehouse:</strong> ${r.warehouse_name} (${r.warehouse_code}) • <strong>Zone / Rack:</strong> ${r.zone_name} / ${r.rack_code || '-'}<br>
+        <strong>Storage Lot ID:</strong> ${r.lot_code} • <strong>Commodity:</strong> ${r.commodity} ${r.variety}<br>
+        <strong>Original Deposited:</strong> ${r.initial_quantity_kg} kg • <strong>Withdrawn:</strong> ${r.released_kg} kg • <strong>Remaining:</strong> ${r.remaining_quantity_kg} kg<br>
+        <strong>Released At:</strong> ${String(r.released_at || '').slice(0,19)} • <strong>Verification:</strong> ${r.verification_status}
+    `;
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("bkDate").valueAsDate = new Date();
+    document.getElementById("wdDate").valueAsDate = new Date();
+    loadFarmerPortal();
+});
+</script>
+</body>
+</html>

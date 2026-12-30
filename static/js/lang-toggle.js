@@ -70,6 +70,103 @@
         "auth.username": { en: "Username", kn: "ಬಳಕೆದಾರ ಹೆಸರು" },
         "auth.password": { en: "Password", kn: "ಪಾಸ್‌ವರ್ಡ್" },
         "auth.submit": { en: "Submit", kn: "ಸಲ್ಲಿಸಿ" },
+        "auth.subtitle": { en: "Smart Farming | Better Tomorrow", kn: "ಸ್ಮಾರ್ಟ್ ಕೃಷಿ | ಉತ್ತಮ ನಾಳೆ" },
+        "auth.enterUsername": { en: "Enter your username", kn: "ನಿಮ್ಮ ಬಳಕೆದಾರ ಹೆಸರನ್ನು ನಮೂದಿಸಿ" },
+        "auth.enterPassword": { en: "Enter your password", kn: "ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ" },
+        "auth.signIn": { en: "Sign In", kn: "ಸೈನ್ ಇನ್" },
+        "auth.noAccount": { en: "Don't have an account?", kn: "ಖಾತೆ ಇಲ್ಲವೇ?" },
+        "auth.registerHere": { en: "Register here", kn: "ಇಲ್ಲಿ ನೋಂದಾಯಿಸಿ" },
+        "auth.footnote": {
+            en: "Smart Decision Support System for Agricultural Price Prediction",
+            kn: "ಕೃಷಿ ಬೆಲೆ ಮುನ್ಸೂಚನೆಗಾಗಿ ಸ್ಮಾರ್ಟ್ ನಿರ್ಧಾರ ಬೆಂಬಲ ವ್ಯವಸ್ಥೆ"
+        },
+
+        // Application Selection page
+        "app.chooseTitle": { en: "Choose Your Application", kn: "ನಿಮ್ಮ ಅಪ್ಲಿಕೇಶನ್ ಆಯ್ಕೆಮಾಡಿ" },
+        "app.chooseSubtitle": {
+            en: "One platform. Two intelligent agricultural solutions.",
+            kn: "ಒಂದೇ ವೇದಿಕೆ. ಎರಡು ಬುದ್ಧಿವಂತ ಕೃಷಿ ಪರಿಹಾರಗಳು."
+        },
+        "app.welcomePrefix": { en: "Welcome,", kn: "ಸ್ವಾಗತ," },
+        "app.welcomeSuffix": {
+            en: "Select a product workspace to continue.",
+            kn: "ಮುಂದುವರಿಯಲು ಒಂದು ವೇದಿಕೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ."
+        },
+        "app.adminConsole": { en: "Admin Console", kn: "ನಿರ್ವಾಹಕ ಕನ್ಸೋಲ್" },
+        "app.editProfile": { en: "Edit Profile", kn: "ಪ್ರೊಫೈಲ್ ಸಂಪಾದಿಸಿ" },
+        "app.livePlatform": { en: "LIVE PLATFORM", kn: "ಕಾರ್ಯನಿರ್ವಹಿಸುತ್ತಿದೆ" },
+        "app.underProcessing": { en: "UNDER PROCESSING", kn: "ಅಭಿವೃದ್ಧಿಯಲ್ಲಿದೆ" },
+        "app.aiTitle": { en: "KrishiSense AI", kn: "KrishiSense AI" },
+        "app.aiSubtitle": {
+            en: "AI-Powered Precision Agriculture",
+            kn: "AI-ಆಧಾರಿತ ನಿಖರ ಕೃಷಿ"
+        },
+        "app.aiDesc": {
+            en: "Access your intelligent farming platform with its existing AI, machine learning and IoT capabilities.",
+            kn: "ಲಭ್ಯವಿರುವ AI, ಯಂತ್ರ ಕಲಿಕೆ ಮತ್ತು IoT ಸೌಲಭ್ಯಗಳೊಂದಿಗೆ ನಿಮ್ಮ ಬುದ್ಧಿವಂತ ಕೃಷಿ ವೇದಿಕೆಯನ್ನು ಬಳಸಿ."
+        },
+        "app.openKrishiSense": { en: "Open KrishiSense", kn: "KrishiSense ತೆರೆಯಿರಿ" },
+        "app.aiF1": { en: "Crop Recommendation", kn: "ಬೆಳೆ ಶಿಫಾರಸು" },
+        "app.aiF2": { en: "Plant Disease Detection", kn: "ಸಸ್ಯ ರೋಗ ಪತ್ತೆ" },
+        "app.aiF3": { en: "Market Price Prediction", kn: "ಮಾರುಕಟ್ಟೆ ಬೆಲೆ ಮುನ್ಸೂಚನೆ" },
+        "app.aiF4": { en: "Regional Farming Advisory", kn: "ಪ್ರಾದೇಶಿಕ ಕೃಷಿ ಸಲಹೆ" },
+        "app.aiF5": { en: "IoT Plant Monitoring", kn: "IoT ಸಸ್ಯ ಮೇಲ್ವಿಚಾರಣೆ" },
+        "app.aiF6": { en: "Farmer Dashboard", kn: "ರೈತರ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್" },
+        "app.aiF7": { en: "Farmer Identity QR", kn: "ರೈತರ ಗುರುತಿನ QR" },
+        "app.aiF8": { en: "AI Farming Assistant", kn: "AI ಕೃಷಿ ಸಹಾಯಕ" },
+
+        "app.storeTitle": { en: "KrishiSense AgriStore", kn: "KrishiSense AgriStore" },
+        "app.storeSubtitle": {
+            en: "Smart Agricultural Warehouse Management",
+            kn: "ಸ್ಮಾರ್ಟ್ ಕೃಷಿ ಗೋದಾಮು ನಿರ್ವಹಣೆ"
+        },
+        "app.storeDesc": {
+            en: "A dedicated platform for managing agricultural storage, warehouse capacity, inventory and produce tracking.",
+            kn: "ಕೃಷಿ ಸಂಗ್ರಹಣೆ, ಗೋದಾಮು ಸಾಮರ್ಥ್ಯ, ದಾಸ್ತಾನು ಮತ್ತು ಬೆಳೆ ಉತ್ಪನ್ನಗಳ ಟ್ರ್ಯಾಕಿಂಗ್‌ಗಾಗಿ ಮೀಸಲಾದ ವೇದಿಕೆ."
+        },
+        "app.exploreAgriStore": { en: "Explore AgriStore", kn: "AgriStore ವೀಕ್ಷಿಸಿ" },
+        "app.stF1": { en: "Warehouse Discovery", kn: "ಗೋದಾಮು ಹುಡುಕಾಟ" },
+        "app.stF2": { en: "Storage Booking", kn: "ಸಂಗ್ರಹಣೆ ಬುಕಿಂಗ್" },
+        "app.stF3": { en: "Warehouse Capacity", kn: "ಗೋದಾಮು ಸಾಮರ್ಥ್ಯ" },
+        "app.stF4": { en: "Product Intake", kn: "ಉತ್ಪನ್ನ ಸ್ವೀಕೃತಿ" },
+        "app.stF5": { en: "Storage Lot Tracking", kn: "ಲಾಟ್ ಟ್ರ್ಯಾಕಿಂಗ್" },
+        "app.stF6": { en: "Storage Lot QR", kn: "ಸಂಗ್ರಹಣೆ ಲಾಟ್ QR" },
+        "app.stF7": { en: "Inventory Management", kn: "ದಾಸ್ತಾನು ನಿರ್ವಹಣೆ" },
+        "app.stF8": { en: "Storage Charges", kn: "ಸಂಗ್ರಹಣೆ ಶುಲ್ಕಗಳು" },
+        "app.stF9": { en: "Payments and Receipts", kn: "ಪಾವತಿ ಮತ್ತು ರಸೀದಿಗಳು" },
+        "app.stF10": { en: "Product Withdrawal", kn: "ಉತ್ಪನ್ನ ಹಿಂಪಡೆಯುವಿಕೆ" },
+        "app.stF11": { en: "Warehouse IoT Monitoring", kn: "ಗೋದಾಮು IoT ಮೇಲ್ವಿಚಾರಣೆ" },
+
+        // AgriStore Under Processing page
+        "agristore.backToApps": { en: "Back to Applications", kn: "ಅಪ್ಲಿಕೇಶನ್‌ಗಳಿಗೆ ಹಿಂತಿರುಗಿ" },
+        "agristore.heroDesc": {
+            en: "KrishiSense AgriStore is currently under development. We are building a smart and reliable agricultural storage platform to help farmers store, monitor and manage their produce securely. Stay tuned for its launch.",
+            kn: "KrishiSense AgriStore ಪ್ರಸ್ತುತ ಅಭಿವೃದ್ಧಿ ಹಂತದಲ್ಲಿದೆ. ರೈತರು ತಮ್ಮ ಬೆಳೆ ಉತ್ಪನ್ನಗಳನ್ನು ಸುರಕ್ಷಿತವಾಗಿ ಸಂಗ್ರಹಿಸಲು, ಮೇಲ್ವಿಚಾರಣೆ ಮಾಡಲು ಮತ್ತು ನಿರ್ವಹಿಸಲು ಸ್ಮಾರ್ಟ್ ಹಾಗೂ ವಿಶ್ವಾಸಾರ್ಹ ಕೃಷಿ ಸಂಗ್ರಹಣಾ ವೇದಿಕೆಯನ್ನು ನಾವು ನಿರ್ಮಿಸುತ್ತಿದ್ದೇವೆ."
+        },
+        "agristore.plannedHeading": { en: "Planned Warehouse Capabilities", kn: "ಯೋಜಿತ ಗೋದಾಮು ಸೌಲಭ್ಯಗಳು" },
+
+        // Day 4 Withdrawals & Farmer Portal
+        "wd.title": { en: "Warehouse Withdrawals & Release", kn: "ಗೋದಾಮು ಹಿಂಪಡೆಯುವಿಕೆ ಮತ್ತು ಬಿಡುಗಡೆ" },
+        "wd.farmerPortal": { en: "AgriStore Farmer Portal", kn: "AgriStore ರೈತರ ಪೋರ್ಟಲ್" },
+        "wd.reqTitle": { en: "Request Produce Withdrawal", kn: "ಉತ್ಪನ್ನ ಹಿಂಪಡೆಯುವಿಕೆ ವಿನಂತಿ" },
+        "wd.histTitle": { en: "My Withdrawal History", kn: "ನನ್ನ ಹಿಂಪಡೆಯುವಿಕೆ ಇತಿಹಾಸ" },
+        "wd.selectLot": { en: "Select Active Storage Lot", kn: "ಸಕ್ರಿಯ ಸಂಗ್ರಹಣೆ ಲಾಟ್ ಆಯ್ಕೆಮಾಡಿ" },
+        "wd.reqQty": { en: "Withdrawal Quantity (kg)", kn: "ಹಿಂಪಡೆಯುವ ಪ್ರಮಾಣ (kg)" },
+        "wd.prefDate": { en: "Preferred Withdrawal Date", kn: "ಆದ್ಯತೆಯ ಹಿಂಪಡೆಯುವ ದಿನಾಂಕ" },
+        "wd.notes": { en: "Optional Note", kn: "ಐಚ್ಛಿಕ ಟಿಪ್ಪಣಿ" },
+        "wd.submitBtn": { en: "Submit Withdrawal Request", kn: "ಹಿಂಪಡೆಯುವಿಕೆ ವಿನಂತಿ ಸಲ್ಲಿಸಿ" },
+        "wd.approve": { en: "Approve", kn: "ಅನುಮೋದಿಸಿ" },
+        "wd.reject": { en: "Reject", kn: "ತಿರಸ್ಕರಿಸಿ" },
+        "wd.markReady": { en: "Ready for Collection", kn: "ಸಂಗ್ರಹಣೆಗೆ ಸಿದ್ಧ" },
+        "wd.releaseBtn": { en: "Verify QR & Release", kn: "QR ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಬಿಡುಗಡೆ ಮಾಡಿ" },
+        "wd.receiptTitle": { en: "Withdrawal Release Receipt", kn: "ಹಿಂಪಡೆಯುವಿಕೆ ಬಿಡುಗಡೆ ರಸೀದಿ" },
+        "wd.printReceipt": { en: "Print / Save PDF", kn: "ಮುದ್ರಿಸಿ / PDF ಉಳಿಸಿ" },
+        "wd.statusPending": { en: "Pending", kn: "ಬಾಕಿ ಇದೆ" },
+        "wd.statusApproved": { en: "Approved", kn: "ಅನುಮೋದಿಸಲಾಗಿದೆ" },
+        "wd.statusReady": { en: "Ready for Collection", kn: "ಸಂಗ್ರಹಣೆಗೆ ಸಿದ್ಧ" },
+        "wd.statusReleased": { en: "Released", kn: "ಬಿಡುಗಡೆಯಾಗಿದೆ" },
+        "wd.statusRejected": { en: "Rejected", kn: "ತಿರಸ್ಕರಿಸಲಾಗಿದೆ" },
+        "wd.statusCancelled": { en: "Cancelled", kn: "ರದ್ದುಪಡಿಸಲಾಗಿದೆ" },
 
         // Crop Advisor page
         "crop.title": { en: "Crop Advisor", kn: "ಬೆಳೆ ಸಲಹೆಗಾರ" },
@@ -286,6 +383,10 @@
             const entry = DICT[el.getAttribute("data-i18n-placeholder")];
             if (entry && entry[lang]) el.setAttribute("placeholder", entry[lang]);
         });
+        document.querySelectorAll("[data-i18n-title]").forEach((el) => {
+            const entry = DICT[el.getAttribute("data-i18n-title")];
+            if (entry && entry[lang]) el.setAttribute("title", entry[lang]);
+        });
         document.querySelectorAll(".lang-btn").forEach((btn) => {
             btn.classList.toggle("active", btn.getAttribute("data-lang") === lang);
         });
@@ -309,11 +410,11 @@
         const style = document.createElement("style");
         style.id = "lang-toggle-styles";
         style.textContent = `
-            .lang-toggle { display:inline-flex; align-items:center; background:rgba(255,255,255,0.12);
+            :where(.lang-toggle) { display:inline-flex; align-items:center; background:rgba(255,255,255,0.12);
                 border-radius:30px; padding:3px; margin-right:6px; }
-            .lang-toggle .lang-btn { border:none; background:transparent; color:#f0e6d2; font-weight:700;
+            :where(.lang-toggle .lang-btn) { border:none; background:transparent; color:#f0e6d2; font-weight:700;
                 font-size:0.72rem; padding:5px 11px; border-radius:24px; cursor:pointer; transition:all .15s; }
-            .lang-toggle .lang-btn.active { background:#b9822a; color:#fff; }
+            :where(.lang-toggle .lang-btn.active) { background:#b9822a; color:#fff; }
             .login-card .lang-toggle, .register-card .lang-toggle {
                 background:rgba(10,61,36,0.08); border:1px solid rgba(10,61,36,0.18);
             }
