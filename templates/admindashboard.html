@@ -14,6 +14,7 @@
     <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}?v=3">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/voice-assistant.css', v='20261028_1') }}">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <style>
         /* ============================================================
@@ -974,16 +975,6 @@
                 padding: 6px 10px;
             }
         }
-        .admin-kpi-nav-grid { max-width: 1440px; margin: 22px auto 0; padding: 0 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
-        .admin-kpi-nav-card { background: #ffffff; border: 2px solid #e2e8f0; border-radius: 16px; padding: 18px 20px; cursor: pointer; transition: all 0.2s ease; box-shadow: 0 4px 12px rgba(15,23,42,0.05); display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; }
-        .admin-kpi-nav-card:hover { transform: translateY(-2px); border-color: #16a34a; box-shadow: 0 8px 20px rgba(22,163,74,0.12); }
-        .admin-kpi-nav-card.active { border-color: #0f3d28; background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%); box-shadow: 0 8px 22px rgba(15,61,40,0.14); }
-        .admin-kpi-nav-card .kpi-icon { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; flex-shrink: 0; }
-        .admin-kpi-nav-card .kpi-meta-label { font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; }
-        .admin-kpi-nav-card .kpi-meta-val { font-size: 1.35rem; font-weight: 900; color: #0f3d28; margin: 2px 0; }
-        .admin-kpi-nav-card .kpi-meta-sub { font-size: 0.76rem; font-weight: 600; color: #475569; }
-        .admin-tab-panel { display: none; }
-        .admin-tab-panel.active { display: block; }
     </style>
 </head>
 <body>
@@ -1006,7 +997,6 @@
                 <span style="font-weight:700; font-size:0.86rem; color:#ffffff;">Admin</span>
                 <span class="badge-change-photo-btn" style="display:inline-flex; align-items:center; gap:4px; font-size:0.72rem; font-weight:700; background:rgba(245,158,11,0.25); color:#fef08a; border:1px solid rgba(245,158,11,0.6); padding:2px 8px; border-radius:12px; margin-left:2px;" title="Upload or Change Photo"><i class="fa-solid fa-camera"></i> Change</span>
             </div>
-            <a href="{{ url_for('warehouse_bp.agristore_operator_console') }}" class="btn-back"><i class="fas fa-user-shield"></i> Operator Console</a>
             <a href="{{ url_for('client_dashboard.client_dashboard') }}" class="btn-back"><i class="fa-solid fa-table-columns"></i> Farmer Dashboard</a>
             <a href="/admin/dashboard" class="btn-back"><i class="fas fa-chart-pie"></i> Analytics</a>
             <a href="{{ url_for('model_comparison') }}" class="btn-back"><i class="fas fa-table"></i> Compare</a>
@@ -1018,44 +1008,7 @@
     </div>
 </header>
 
-<!-- ========== CLICKABLE ADMIN KPI CARDS ========== -->
-<div class="admin-kpi-nav-grid" id="adminKpiNavGrid">
-    <button type="button" class="admin-kpi-nav-card active" data-panel="panel-warehouses" onclick="switchAdminPanel('panel-warehouses')">
-        <div>
-            <div class="kpi-meta-label">AgriStore Warehouses</div>
-            <div class="kpi-meta-val" id="kpiCardWh">--</div>
-            <div class="kpi-meta-sub">Avail: <b id="kpiCardAvail">--</b> kg</div>
-        </div>
-        <div class="kpi-icon" style="background:#dcfce7; color:#15803d;"><i class="fas fa-warehouse"></i></div>
-    </button>
-    <button type="button" class="admin-kpi-nav-card" data-panel="panel-bookings" onclick="switchAdminPanel('panel-bookings')">
-        <div>
-            <div class="kpi-meta-label">Bookings &amp; Intakes</div>
-            <div class="kpi-meta-val" id="kpiCardBookings">--</div>
-            <div class="kpi-meta-sub">Pending: <b id="kpiCardPending">--</b></div>
-        </div>
-        <div class="kpi-icon" style="background:#fef3c7; color:#b45309;"><i class="fas fa-clipboard-check"></i></div>
-    </button>
-    <button type="button" class="admin-kpi-nav-card" data-panel="panel-users" onclick="switchAdminPanel('panel-users')">
-        <div>
-            <div class="kpi-meta-label">Registered Users &amp; QR</div>
-            <div class="kpi-meta-val" id="kpiCardUsers">--</div>
-            <div class="kpi-meta-sub">Click to view accounts &amp; QR</div>
-        </div>
-        <div class="kpi-icon" style="background:#e0f2fe; color:#0369a1;"><i class="fas fa-users"></i></div>
-    </button>
-    <button type="button" class="admin-kpi-nav-card" data-panel="panel-training" onclick="switchAdminPanel('panel-training')">
-        <div>
-            <div class="kpi-meta-label">ML Model Training</div>
-            <div class="kpi-meta-val">5 Models</div>
-            <div class="kpi-meta-sub">Upload CSV, train &amp; metrics</div>
-        </div>
-        <div class="kpi-icon" style="background:#f3e8ff; color:#7e22ce;"><i class="fas fa-gears"></i></div>
-    </button>
-</div>
-
-<!-- ========== MAIN CONTAINER (ML TRAINING PANEL) ========== -->
-<div id="panel-training" class="admin-tab-panel">
+<!-- ========== MAIN CONTAINER ========== -->
 <div class="admin-container">
 
     <!-- PAGE HEADER -->
@@ -1237,7 +1190,6 @@
         </div>
     </div>
 </div>
-</div>
 
 <!-- ========== TOAST NOTIFICATION ========== -->
 <div class="toast" id="toast">
@@ -1246,8 +1198,7 @@
 </div>
 
 <!-- ========== REGISTERED USERS SECTION ========== -->
-<div id="panel-users" class="admin-tab-panel">
-<div style="max-width:1200px; margin:28px auto 40px; padding:0 24px;">
+<div style="max-width:1200px; margin:60px auto 40px; padding:0 24px;">
     <div style="background:#ffffff; border-radius:20px; padding:32px; box-shadow:0 10px 25px -5px rgba(10, 61, 36, 0.07), 0 8px 10px -6px rgba(10, 61, 36, 0.04); border-left:4px solid #f59e0b;">
         <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:24px;">
             <h2 style="font-size:1.4rem; font-weight:700; color:#0a3d24; margin:0; display:flex; align-items:center; gap:12px;">
@@ -1280,152 +1231,6 @@
             </table>
         </div>
     </div>
-</div>
-</div>
-
-<!-- ========== AGRISTORE WAREHOUSE MANAGEMENT SECTION ========== -->
-<div id="panel-warehouses" class="admin-tab-panel active">
-<div style="max-width:1440px; margin:28px auto 40px; padding:0 24px;">
-    <div style="background:#fff; border-radius:16px; border:1px solid #e2e8f0; box-shadow:0 4px 16px rgba(15,23,42,0.06); padding:24px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
-            <h2 style="margin:0; font-size:1.25rem; font-weight:800; color:#0f3d28; display:flex; align-items:center; gap:10px;">
-                <i class="fas fa-warehouse" style="color:#16a34a;"></i>
-                AgriStore Warehouse &amp; Capacity Control
-            </h2>
-            <div id="agristoreAdminKpis" style="display:flex; gap:10px; flex-wrap:wrap; font-size:0.8rem; font-weight:700;">
-                <span style="background:#f1f5f9; padding:6px 12px; border-radius:20px; color:#334155;">Warehouses: <b id="asKpiWh">--</b></span>
-                <span style="background:#ecfdf5; padding:6px 12px; border-radius:20px; color:#065f46;">Total Cap: <b id="asKpiTotal">--</b> kg</span>
-                <span style="background:#fef3c7; padding:6px 12px; border-radius:20px; color:#92400e;">Used + Reserved: <b id="asKpiUsed">--</b> kg</span>
-                <span style="background:#eff6ff; padding:6px 12px; border-radius:20px; color:#1e40af;">Available: <b id="asKpiAvail">--</b> kg</span>
-            </div>
-        </div>
-
-        <form id="adminAddWarehouseForm" style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px; background:#f8fafc; padding:14px; border-radius:12px; border:1px solid #e2e8f0;">
-            <input type="text" id="asWhName" placeholder="Warehouse Name (e.g. Channagiri Cold Hub)" required style="flex:1.5; min-width:180px; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;">
-            <input type="text" id="asWhDistrict" placeholder="District" value="Dakshina Kannada" required style="flex:1; min-width:140px; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;">
-            <input type="text" id="asWhAddress" placeholder="Address / Location (optional)" style="flex:1.2; min-width:150px; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;">
-            <select id="asWhType" style="padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; background:#fff;">
-                <option value="ambient">Ambient</option>
-                <option value="cold_storage">Cold Storage</option>
-                <option value="hermetic">Hermetic</option>
-            </select>
-            <input type="number" id="asWhCap" placeholder="Total Capacity (kg)" min="0" step="0.1" value="5000" required style="width:150px; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;">
-            <button type="submit" style="background:#0f3d28; color:#fff; border:none; border-radius:8px; padding:9px 18px; font-weight:700; cursor:pointer; font-size:0.86rem;">
-                <i class="fas fa-plus"></i> Add Warehouse
-            </button>
-        </form>
-        <div id="asAdminMsg" style="margin-bottom:10px; font-size:0.85rem; font-weight:700;"></div>
-
-        <h3 style="margin:14px 0 8px; font-size:0.95rem; font-weight:800; color:#334155;">All Warehouses — Detailed Capacity &amp; Status</h3>
-        <div style="overflow-x:auto; margin-bottom:20px;">
-            <table style="width:100%; border-collapse:collapse;">
-                <thead>
-                    <tr style="border-bottom:2px solid #e2e8f0; background:#f8fafc;">
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Code / Name</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">District &amp; Type</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Total (kg)</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Used (kg)</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Reserved (kg)</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Available (kg)</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Lots / Pending</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Status</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Actions</th>
-                    </tr>
-                </thead>
-                <tbody id="asAdminWarehousesBody">
-                    <tr><td colspan="9" style="padding:20px; text-align:center; color:#64748b;">Loading warehouses...</td></tr>
-                </tbody>
-            </table>
-        </div>
-
-        <h3 style="margin:18px 0 8px; font-size:0.95rem; font-weight:800; color:#334155;">Assign Warehouse Operator (Second Person Next to Admin)</h3>
-        <form id="adminAssignOperatorForm" style="display:flex; flex-wrap:wrap; gap:10px; background:#f8fafc; padding:12px; border-radius:12px; border:1px solid #e2e8f0;">
-            <select id="asOpWhId" required style="flex:1; min-width:180px; padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; background:#fff;">
-                <option value="">Select Warehouse...</option>
-            </select>
-            <input type="text" id="asOpUsername" placeholder="Registered Username (e.g. operator1)" required style="flex:1; min-width:180px; padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;">
-            <select id="asOpRole" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; background:#fff;">
-                <option value="operator">Operator</option>
-                <option value="inspector">Inspector</option>
-                <option value="manager">Manager</option>
-            </select>
-            <button type="submit" style="background:#0f3d28; color:#fff; border:none; border-radius:8px; padding:8px 16px; font-weight:700; cursor:pointer; font-size:0.86rem;">Assign Operator</button>
-        </form>
-        <div id="asOpAssignMsg" style="margin-top:8px; font-size:0.84rem; font-weight:700;"></div>
-    </div>
-</div>
-</div>
-
-<!-- ========== AGRISTORE BOOKINGS & INTAKES PANEL ========== -->
-<div id="panel-bookings" class="admin-tab-panel">
-<div style="max-width:1440px; margin:28px auto 40px; padding:0 24px;">
-    <div style="background:#fff; border-radius:16px; border:1px solid #e2e8f0; box-shadow:0 4px 16px rgba(15,23,42,0.06); padding:24px;">
-        <h2 style="margin:0 0 12px; font-size:1.25rem; font-weight:800; color:#0f3d28; display:flex; align-items:center; gap:10px;">
-            <i class="fas fa-clipboard-check" style="color:#f59e0b;"></i>
-            Farmer Storage Booking Requests &amp; Live Intakes
-        </h2>
-        <div id="asBookingMsg" style="margin-bottom:8px; font-size:0.85rem; font-weight:700;"></div>
-        <div style="overflow-x:auto;">
-            <table style="width:100%; border-collapse:collapse;">
-                <thead>
-                    <tr style="border-bottom:2px solid #e2e8f0; background:#f8fafc;">
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Booking Ref</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Farmer</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Warehouse</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Commodity</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Requested (kg)</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Deposit Date</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Status</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Timer &amp; Price</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Actions</th>
-                    </tr>
-                </thead>
-                <tbody id="asAdminBookingsBody">
-                    <tr><td colspan="9" style="padding:20px; text-align:center; color:#64748b;">Loading bookings...</td></tr>
-                </tbody>
-            </table>
-        </div>
-
-        <h3 style="margin:24px 0 8px; font-size:0.95rem; font-weight:800; color:#334155;">Pending &amp; Recent Withdrawal Requests</h3>
-        <div style="overflow-x:auto; margin-bottom:20px;">
-            <table style="width:100%; border-collapse:collapse;">
-                <thead>
-                    <tr style="border-bottom:2px solid #e2e8f0; background:#f8fafc;">
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Withdrawal Ref</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Farmer</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Lot / Warehouse</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Requested / Rem (kg)</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Type</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Status</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Actions</th>
-                    </tr>
-                </thead>
-                <tbody id="asAdminWithdrawalsBody">
-                    <tr><td colspan="7" style="padding:20px; text-align:center; color:#64748b;">Loading withdrawals...</td></tr>
-                </tbody>
-            </table>
-        </div>
-
-        <h3 style="margin:24px 0 8px; font-size:0.95rem; font-weight:800; color:#334155;">Stored Lots Billing, Payments &amp; Receipts</h3>
-        <div style="overflow-x:auto;">
-            <table style="width:100%; border-collapse:collapse;">
-                <thead>
-                    <tr style="border-bottom:2px solid #e2e8f0; background:#f8fafc;">
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Lot / Commodity</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Orig / Rem (kg)</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Total Charges</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Paid / Outstanding</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Payment Status</th>
-                        <th style="padding:10px 12px; text-align:left; font-size:0.75rem; color:#64748b; text-transform:uppercase;">Actions</th>
-                    </tr>
-                </thead>
-                <tbody id="asAdminLotsBillingBody">
-                    <tr><td colspan="6" style="padding:20px; text-align:center; color:#64748b;">Loading billing...</td></tr>
-                </tbody>
-            </table>
-        </div>
-    </div>
-</div>
 </div>
 
 <!-- ============================================================
@@ -2098,8 +1903,6 @@
 
             if (data.users && data.users.length > 0) {
                 userCount.textContent = data.users.length;
-                const kpiUsers = document.getElementById('kpiCardUsers');
-                if (kpiUsers) kpiUsers.textContent = data.users.length;
                 usersTable.innerHTML = data.users.map((user, idx) => `
                     <tr style="border-bottom:1px solid #e2e8f0; transition:background-color 0.2s ease;">
                         <td style="padding:12px 14px;">
@@ -2164,379 +1967,13 @@
             console.error('Admin QR action failed:', e);
         }
     }
-
-    async function loadAgriStoreAdmin() {
-        try {
-            const res = await fetch('/api/agristore/admin/overview');
-            const payload = await res.json();
-            if (!payload.success) return;
-            const d = payload.data;
-            document.getElementById('asKpiWh').textContent = d.total_warehouses;
-            document.getElementById('asKpiTotal').textContent = d.total_capacity_kg;
-            document.getElementById('asKpiUsed').textContent = (Number(d.total_used_kg || 0) + Number(d.total_reserved_kg || 0)).toFixed(2);
-            document.getElementById('asKpiAvail').textContent = d.total_available_kg;
-            const kWh = document.getElementById('kpiCardWh');
-            const kAvail = document.getElementById('kpiCardAvail');
-            const kBk = document.getElementById('kpiCardBookings');
-            const kPend = document.getElementById('kpiCardPending');
-            if (kWh) kWh.textContent = d.total_warehouses;
-            if (kAvail) kAvail.textContent = d.total_available_kg;
-            if (kBk) kBk.textContent = (d.bookings || []).length;
-            if (kPend) kPend.textContent = (d.bookings || []).filter(x => x.status === 'pending').length;
-
-            const whBody = document.getElementById('asAdminWarehousesBody');
-            const opWhSel = document.getElementById('asOpWhId');
-            if (opWhSel) {
-                opWhSel.innerHTML = '<option value="">Select Warehouse...</option>' +
-                    (d.warehouses || []).map(w => `<option value="${w.id}">${w.name} (${w.district})</option>`).join('');
-            }
-            if (d.warehouses && d.warehouses.length > 0) {
-                whBody.innerHTML = d.warehouses.map(w => `
-                    <tr style="border-bottom:1px solid #f1f5f9;">
-                        <td style="padding:10px 12px;"><code>${w.code}</code><br><strong>${w.name}</strong></td>
-                        <td style="padding:10px 12px;">${w.district}<br><span style="font-size:0.78rem;color:#64748b;">${w.storage_type}</span></td>
-                        <td style="padding:10px 12px; font-weight:700;">${w.total_capacity_kg}</td>
-                        <td style="padding:10px 12px;">${w.used_capacity_kg}</td>
-                        <td style="padding:10px 12px;">${w.reserved_capacity_kg}</td>
-                        <td style="padding:10px 12px; font-weight:800; color:#15803d;">${w.available_capacity_kg}</td>
-                        <td style="padding:10px 12px;">Lots: <b>${w.lots_count}</b> | Pending: <b>${w.pending_bookings_count}</b></td>
-                        <td style="padding:10px 12px;"><span style="padding:3px 8px; border-radius:12px; font-size:0.75rem; font-weight:700; background:${w.status === 'active' ? '#dcfce7' : '#fee2e2'}; color:${w.status === 'active' ? '#166534' : '#991b1b'};">${w.status.toUpperCase()}</span></td>
-                        <td style="padding:10px 12px;">
-                            <button type="button" onclick="adminUpdateWhCapacity(${w.id}, ${w.total_capacity_kg})" style="background:#0f3d28;color:#fff;border:none;padding:5px 9px;border-radius:6px;font-size:0.76rem;font-weight:700;cursor:pointer;margin-right:4px;">Edit Cap</button>
-                            <button type="button" onclick="adminToggleWhStatus(${w.id}, '${w.status === 'active' ? 'inactive' : 'active'}')" style="background:#64748b;color:#fff;border:none;padding:5px 9px;border-radius:6px;font-size:0.76rem;font-weight:700;cursor:pointer;">${w.status === 'active' ? 'Deactivate' : 'Activate'}</button>
-                        </td>
-                    </tr>
-                `).join('');
-            } else {
-                whBody.innerHTML = '<tr><td colspan="9" style="padding:20px; text-align:center; color:#64748b;">No warehouses added yet.</td></tr>';
-            }
-
-            const bkBody = document.getElementById('asAdminBookingsBody');
-            if (d.bookings && d.bookings.length > 0) {
-                bkBody.innerHTML = d.bookings.map(b => `
-                    <tr style="border-bottom:1px solid #f1f5f9;">
-                        <td style="padding:10px 12px;"><code>${b.booking_code}</code></td>
-                        <td style="padding:10px 12px;">${b.farmer_username}</td>
-                        <td style="padding:10px 12px;">${b.warehouse_name}</td>
-                        <td style="padding:10px 12px;"><strong>${b.commodity}</strong></td>
-                        <td style="padding:10px 12px;">${b.requested_kg}</td>
-                        <td style="padding:10px 12px;">${b.start_date}</td>
-                        <td style="padding:10px 12px; font-weight:700;">${b.status.toUpperCase()}</td>
-                        <td style="padding:10px 12px;">
-                            ${b.status === 'completed' && b.intake_at_iso ? `
-                                <span class="admin-intake-timer" data-intake="${b.intake_at_iso}" style="font-family:monospace;font-weight:700;color:#0f3d28;">--</span><br>
-                                <span class="admin-intake-price" data-intake="${b.intake_at_iso}" data-qty="${b.actual_kg || b.requested_kg}" data-rate="${b.rate_per_kg_day || 0.05}" style="font-weight:800;color:#15803d;">₹${b.live_price_inr || 0}</span>
-                            ` : '<span style="color:#94a3b8;">--</span>'}
-                        </td>
-                        <td style="padding:10px 12px;">
-                            ${b.status === 'pending' ? `
-                                <button type="button" onclick="adminBookingAction(${b.id}, 'approve')" style="background:#16a34a;color:#fff;border:none;padding:5px 9px;border-radius:6px;font-size:0.76rem;font-weight:700;cursor:pointer;margin-right:4px;">Approve</button>
-                                <button type="button" onclick="adminBookingAction(${b.id}, 'reject')" style="background:#dc2626;color:#fff;border:none;padding:5px 9px;border-radius:6px;font-size:0.76rem;font-weight:700;cursor:pointer;">Reject</button>
-                            ` : b.status === 'approved' ? `
-                                <button type="button" onclick="adminBookingIntake(${b.id}, ${b.requested_kg})" style="background:#0f3d28;color:#fff;border:none;padding:5px 9px;border-radius:6px;font-size:0.76rem;font-weight:700;cursor:pointer;">Record Intake</button>
-                            ` : `<span style="color:#64748b;font-size:0.8rem;">${b.rejection_reason || 'Done'}</span>`}
-                        </td>
-                    </tr>
-                `).join('');
-            } else {
-                bkBody.innerHTML = '<tr><td colspan="9" style="padding:20px; text-align:center; color:#64748b;">No booking requests yet.</td></tr>';
-            }
-            updateAdminStorageTimers();
-
-            const wdBody = document.getElementById('asAdminWithdrawalsBody');
-            if (wdBody) {
-                if (d.withdrawals && d.withdrawals.length > 0) {
-                    wdBody.innerHTML = d.withdrawals.map(w => `
-                        <tr style="border-bottom:1px solid #f1f5f9;">
-                            <td style="padding:10px 12px;"><code>${w.withdrawal_code}</code></td>
-                            <td style="padding:10px 12px;">${w.farmer_username}</td>
-                            <td style="padding:10px 12px;"><code>${w.lot_code}</code><br><span style="font-size:0.78rem;color:#64748b;">${w.warehouse_name}</span></td>
-                            <td style="padding:10px 12px;">${w.requested_kg} / <b>${w.remaining_quantity_kg ?? '--'}</b></td>
-                            <td style="padding:10px 12px;">${w.withdrawal_type.toUpperCase()}</td>
-                            <td style="padding:10px 12px; font-weight:700;">${w.status.toUpperCase()}</td>
-                            <td style="padding:10px 12px;">
-                                ${w.status === 'pending' ? `
-                                    <button type="button" onclick="adminWithdrawalApprove(${w.id}, ${w.requested_kg})" style="background:#16a34a;color:#fff;border:none;padding:5px 9px;border-radius:6px;font-size:0.76rem;font-weight:700;cursor:pointer;margin-right:4px;">Approve &amp; Release</button>
-                                    <button type="button" onclick="adminWithdrawalReject(${w.id})" style="background:#dc2626;color:#fff;border:none;padding:5px 9px;border-radius:6px;font-size:0.76rem;font-weight:700;cursor:pointer;">Reject</button>
-                                ` : `<span style="color:#64748b;font-size:0.8rem;">${w.rejection_reason || (w.released_kg + ' kg released')}</span>`}
-                            </td>
-                        </tr>
-                    `).join('');
-                } else {
-                    wdBody.innerHTML = '<tr><td colspan="7" style="padding:20px; text-align:center; color:#64748b;">No withdrawal requests yet.</td></tr>';
-                }
-            }
-
-            const lbBody = document.getElementById('asAdminLotsBillingBody');
-            if (lbBody) {
-                if (d.lots && d.lots.length > 0) {
-                    lbBody.innerHTML = d.lots.map(l => {
-                        const rcp = (d.receipts || []).find(r => r.lot_id === l.lot_id);
-                        return `
-                        <tr style="border-bottom:1px solid #f1f5f9;">
-                            <td style="padding:10px 12px;"><code>${l.lot_code}</code><br><strong>${l.commodity}</strong></td>
-                            <td style="padding:10px 12px;">${l.original_quantity_kg} / <b>${l.remaining_quantity_kg}</b></td>
-                            <td style="padding:10px 12px; font-weight:700;">₹${l.total_charges_inr}</td>
-                            <td style="padding:10px 12px;">₹${l.paid_total_inr} / <b>₹${l.outstanding_inr}</b></td>
-                            <td style="padding:10px 12px; font-weight:700;">${l.payment_status.toUpperCase()}</td>
-                            <td style="padding:10px 12px;">
-                                ${l.outstanding_inr > 0 ? `<button type="button" onclick="adminRecordPayment(${l.lot_id}, ${l.outstanding_inr})" style="background:#0f3d28;color:#fff;border:none;padding:5px 9px;border-radius:6px;font-size:0.76rem;font-weight:700;cursor:pointer;margin-right:4px;">Record Payment</button>` : ''}
-                                ${rcp ? `<a href="/api/agristore/receipts/${rcp.id}/download" style="color:#dc2626;font-weight:700;font-size:0.78rem;text-decoration:none;"><i class="fas fa-file-pdf"></i> PDF</a>` : ''}
-                            </td>
-                        </tr>`;
-                    }).join('');
-                } else {
-                    lbBody.innerHTML = '<tr><td colspan="6" style="padding:20px; text-align:center; color:#64748b;">No stored lots yet.</td></tr>';
-                }
-            }
-        } catch (e) {
-            console.error('Error loading AgriStore admin overview:', e);
-        }
-    }
-
-    document.getElementById('adminAddWarehouseForm')?.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const msg = document.getElementById('asAdminMsg');
-        msg.textContent = 'Creating warehouse...';
-        msg.style.color = '#475569';
-        const res = await fetch('/api/agristore/warehouses', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                name: document.getElementById('asWhName').value,
-                district: document.getElementById('asWhDistrict').value,
-                address: document.getElementById('asWhAddress').value,
-                storage_type: document.getElementById('asWhType').value,
-                capacity_kg: document.getElementById('asWhCap').value
-            })
-        });
-        const p = await res.json();
-        if (p.success) {
-            msg.textContent = 'Warehouse added and synced to user dashboards.';
-            msg.style.color = '#16a34a';
-            document.getElementById('adminAddWarehouseForm').reset();
-            loadAgriStoreAdmin();
-        } else {
-            msg.textContent = p.error || 'Failed to add warehouse.';
-            msg.style.color = '#dc2626';
-        }
-    });
-
-    async function adminUpdateWhCapacity(whId, currentCap) {
-        const val = prompt('Enter new total capacity (kg):', String(currentCap));
-        if (val === null) return;
-        const msg = document.getElementById('asAdminMsg');
-        try {
-            const res = await fetch(`/api/agristore/warehouses/${whId}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ capacity_kg: parseFloat(val) })
-            });
-            const p = await res.json();
-            if (p.success) {
-                msg.textContent = 'Capacity updated.';
-                msg.style.color = '#16a34a';
-                loadAgriStoreAdmin();
-            } else {
-                msg.textContent = p.error || 'Update failed.';
-                msg.style.color = '#dc2626';
-            }
-        } catch (err) {
-            msg.textContent = 'Server unreachable. Please ensure Flask is running and refresh.';
-            msg.style.color = '#dc2626';
-        }
-    }
-
-    async function adminToggleWhStatus(whId, newStatus) {
-        const msg = document.getElementById('asAdminMsg');
-        try {
-            const res = await fetch(`/api/agristore/warehouses/${whId}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ status: newStatus })
-            });
-            const p = await res.json();
-            if (p.success) {
-                loadAgriStoreAdmin();
-            } else {
-                msg.textContent = p.error || 'Status update failed.';
-                msg.style.color = '#dc2626';
-            }
-        } catch (err) {
-            msg.textContent = 'Server unreachable. Please ensure Flask is running and refresh.';
-            msg.style.color = '#dc2626';
-        }
-    }
-
-    async function adminBookingAction(bkId, action) {
-        const msg = document.getElementById('asBookingMsg') || document.getElementById('asAdminMsg');
-        msg.textContent = action === 'approve' ? 'Approving booking...' : 'Rejecting booking...';
-        msg.style.color = '#475569';
-        const opts = { method: 'POST', headers: { 'Content-Type': 'application/json' } };
-        if (action === 'reject') {
-            const reason = prompt('Enter rejection reason:');
-            if (!reason) { msg.textContent = ''; return; }
-            opts.body = JSON.stringify({ reason });
-        }
-        try {
-            const res = await fetch(`/api/agristore/bookings/${bkId}/${action}`, opts);
-            const p = await res.json();
-            if (p.success) {
-                msg.textContent = `Booking #${bkId} ${action === 'approve' ? 'approved' : 'rejected'} successfully.`;
-                msg.style.color = '#16a34a';
-                loadAgriStoreAdmin();
-            } else {
-                msg.textContent = p.error || 'Booking action failed.';
-                msg.style.color = '#dc2626';
-                loadAgriStoreAdmin();
-            }
-        } catch (err) {
-            msg.textContent = 'Request failed. Refreshing...';
-            msg.style.color = '#dc2626';
-            loadAgriStoreAdmin();
-        }
-    }
-
-    async function adminBookingIntake(bkId, defaultKg) {
-        const netStr = prompt('Enter actual net weight (kg):', String(defaultKg || 100));
-        if (!netStr) return;
-        const grade = prompt('Enter quality grade:', 'Grade A') || 'Standard';
-        const res = await fetch(`/api/agristore/bookings/${bkId}/intake`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ quantity_kg: parseFloat(netStr), quality_grade: grade })
-        });
-        const p = await res.json();
-        if (p.success) {
-            loadAgriStoreAdmin();
-        } else {
-            document.getElementById('asAdminMsg').textContent = p.error || 'Intake failed.';
-        }
-    }
-
-    loadAgriStoreAdmin();
-
-    function updateAdminStorageTimers() {
-        const nowMs = Date.now();
-        document.querySelectorAll('.admin-intake-timer').forEach((el) => {
-            const iso = el.getAttribute('data-intake');
-            if (!iso) return;
-            const startMs = Date.parse(iso);
-            if (isNaN(startMs)) return;
-            const diffSec = Math.max(0, Math.floor((nowMs - startMs) / 1000));
-            const d = Math.floor(diffSec / 86400);
-            const h = Math.floor((diffSec % 86400) / 3600);
-            const m = Math.floor((diffSec % 3600) / 60);
-            const s = diffSec % 60;
-            const pad = (n) => String(n).padStart(2, '0');
-            el.textContent = `${d}d ${pad(h)}:${pad(m)}:${pad(s)}`;
-        });
-        document.querySelectorAll('.admin-intake-price').forEach((el) => {
-            const iso = el.getAttribute('data-intake');
-            const qty = parseFloat(el.getAttribute('data-qty') || '0');
-            const rate = parseFloat(el.getAttribute('data-rate') || '0.05');
-            if (!iso || qty <= 0) return;
-            const startMs = Date.parse(iso);
-            if (isNaN(startMs)) return;
-            const diffSec = Math.max(0, (nowMs - startMs) / 1000);
-            const days = Math.max(1, Math.ceil(diffSec / 86400));
-            el.textContent = `₹${(qty * rate * days).toFixed(2)}`;
-        });
-    }
-    async function adminWithdrawalApprove(wdId, defaultKg) {
-        const qtyStr = prompt('Enter actual quantity (kg) to release:', String(defaultKg));
-        if (!qtyStr) return;
-        const qty = parseFloat(qtyStr);
-        if (!confirm(`Confirm release of ${qty} kg? Inventory and capacity will be updated.`)) return;
-        const msg = document.getElementById('asBookingMsg');
-        const res = await fetch(`/api/agristore/withdrawals/${wdId}/approve`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ released_kg: qty })
-        });
-        const p = await res.json();
-        if (p.success) { msg.textContent = 'Withdrawal released & PDF receipt generated.'; msg.style.color = '#16a34a'; loadAgriStoreAdmin(); }
-        else { msg.textContent = p.error || 'Release failed.'; msg.style.color = '#dc2626'; }
-    }
-
-    async function adminWithdrawalReject(wdId) {
-        const reason = prompt('Enter rejection reason:');
-        if (!reason) return;
-        const msg = document.getElementById('asBookingMsg');
-        const res = await fetch(`/api/agristore/withdrawals/${wdId}/reject`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ reason })
-        });
-        const p = await res.json();
-        if (p.success) { loadAgriStoreAdmin(); }
-        else { msg.textContent = p.error || 'Rejection failed.'; msg.style.color = '#dc2626'; }
-    }
-
-    async function adminRecordPayment(lotId, defaultAmt) {
-        const amtStr = prompt('Enter verified payment amount (INR):', String(defaultAmt));
-        if (!amtStr) return;
-        const ref = prompt('Enter transaction reference (e.g. UPI-123456):', 'TXN-' + Date.now());
-        if (!ref) return;
-        const mode = prompt('Payment mode (upi, cash, bank_transfer, card, cheque):', 'upi') || 'upi';
-        const msg = document.getElementById('asBookingMsg');
-        const res = await fetch('/api/agristore/payments', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ lot_id: lotId, amount_inr: parseFloat(amtStr), payment_ref: ref, payment_mode: mode, status: 'successful' })
-        });
-        const p = await res.json();
-        if (p.success) { msg.textContent = 'Payment recorded & receipt issued.'; msg.style.color = '#16a34a'; loadAgriStoreAdmin(); }
-        else { msg.textContent = p.error || 'Payment failed.'; msg.style.color = '#dc2626'; }
-    }
-
-    document.getElementById('adminAssignOperatorForm')?.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const whId = document.getElementById('asOpWhId').value;
-        const username = document.getElementById('asOpUsername').value.trim();
-        const staff_role = document.getElementById('asOpRole').value;
-        const msg = document.getElementById('asOpAssignMsg');
-        if (!whId || !username) return;
-        const res = await fetch(`/api/agristore/warehouses/${whId}/staff`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username, staff_role })
-        });
-        const p = await res.json();
-        if (p.success) {
-            msg.textContent = `Assigned '${username}' as ${staff_role}. They can now log in and open /agristore/operator.`;
-            msg.style.color = '#16a34a';
-            document.getElementById('adminAssignOperatorForm').reset();
-        } else {
-            msg.textContent = p.error || 'Assignment failed.';
-            msg.style.color = '#dc2626';
-        }
-    });
-
-    function switchAdminPanel(panelId) {
-        document.querySelectorAll('.admin-tab-panel').forEach(p => p.classList.remove('active'));
-        document.querySelectorAll('.admin-kpi-nav-card').forEach(c => c.classList.remove('active'));
-        const target = document.getElementById(panelId);
-        if (target) target.classList.add('active');
-        const btn = document.querySelector(`.admin-kpi-nav-card[data-panel="${panelId}"]`);
-        if (btn) btn.classList.add('active');
-        try { localStorage.setItem('krishi_admin_active_panel', panelId); } catch (e) {}
-    }
-
-    (function initAdminPanel() {
-        let saved = 'panel-warehouses';
-        try { saved = localStorage.getItem('krishi_admin_active_panel') || 'panel-warehouses'; } catch (e) {}
-        if (!document.getElementById(saved)) saved = 'panel-warehouses';
-        switchAdminPanel(saved);
-    })();
-
-    setInterval(updateAdminStorageTimers, 1000);
 </script>
 
 
 
 <script src="{{ url_for('static', filename='js/lang-toggle.js') }}"></script>
 <script src="{{ url_for('static', filename='js/pwa-install.js') }}"></script>
+<script src="{{ url_for('static', filename='js/voice-assistant.js', v='20261028_1') }}"></script>
 
 {% include 'profile_modal.html' %}
 </body>
