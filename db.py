@@ -328,6 +328,10 @@ class _PgConnWrapper:
         self.close()
 
 
+_WAL_INITIALIZED = set()
+_WAL_LOCK = threading.Lock()
+
+
 def get_connection(sqlite_path: str, timeout: float = 30.0):
     """Return a Postgres connection (via bounded pool) if DATABASE_URL is set, else SQLite."""
     global _PG_COOLDOWN_UNTIL
@@ -365,4 +369,16 @@ def get_connection(sqlite_path: str, timeout: float = 30.0):
 
     conn = sqlite3.connect(sqlite_path, timeout=timeout)
     conn.row_factory = sqlite3.Row
+    try:
+        abs_path = os.path.abspath(sqlite_path) if sqlite_path != ":memory:" else sqlite_path
+        if abs_path not in _WAL_INITIALIZED and sqlite_path != ":memory:":
+            with _WAL_LOCK:
+                if abs_path not in _WAL_INITIALIZED:
+                    conn.execute("PRAGMA journal_mode=WAL")
+                    _WAL_INITIALIZED.add(abs_path)
+        conn.execute("PRAGMA synchronous=NORMAL")
+        conn.execute("PRAGMA cache_size=-16000")
+        conn.execute("PRAGMA temp_store=MEMORY")
+    except Exception:
+        pass
     return conn

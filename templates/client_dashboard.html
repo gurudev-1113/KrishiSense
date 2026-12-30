@@ -865,36 +865,24 @@
 <header class="topbar-dashboard">
     <div class="topbar-inner">
         <div class="topbar-left">
-            <a href="{{ url_for('landing') }}" style="text-decoration:none; display:flex; align-items:center; gap:12px;">
+            <a href="{{ url_for('solutions_hub') }}" style="text-decoration:none; display:flex; align-items:center; gap:12px;">
                 <img src="{{ url_for('static', filename='img/logo.png') }}?v=4" alt="KrishiSense" class="brand-logo-img" onerror="this.onerror=null; this.src='/static/logo.png?v=4';">
                 <span class="logo-text"><span class="gold">Krishi</span>Sense</span>
             </a>
-            <span class="logo-sub" data-i18n="cd.navSub">Farmer Dashboard</span>
+            <span class="logo-sub" data-i18n="cd.navSub">Activity &amp; Calendar</span>
         </div>
 
         <div class="topbar-right">
+            <a href="{{ url_for('solutions_hub') }}" class="btn-nav">
+                <i class="fa-solid fa-arrow-left"></i> Back to Solutions
+            </a>
+
             <!-- Language Toggle -->
             <div class="lang-toggle" id="langToggle">
                 <button type="button" class="lang-btn active" data-lang="en">EN</button>
-                <button type="button" class="lang-btn" data-lang="kn">ಕನ</button>
+                <button type="button" class="lang-btn" data-lang="kn">ಕನ್ನಡ</button>
             </div>
 
-            <!-- Main Navigation Links (Dashboard has modern table-columns layout logo) -->
-            <a href="{{ url_for('client_dashboard.client_dashboard') }}" class="btn-nav active" data-i18n="nav.clientdashboard">
-                <i class="fa-solid fa-table-columns"></i> Dashboard
-            </a>
-            <a href="{{ url_for('dashboard') }}" class="btn-nav" data-i18n="nav.pricedss">
-                <i class="fas fa-chart-pie"></i> Price DSS
-            </a>
-            <a href="{{ url_for('crop_bp.crop_form') }}" class="btn-nav" data-i18n="nav.cropadvisor">
-                <i class="fas fa-seedling"></i> Crop Advisor
-            </a>
-            <a href="{{ url_for('disease_bp.disease_index') }}" class="btn-nav" data-i18n="nav.leafscan">
-                <i class="fas fa-leaf"></i> Leaf Scan
-            </a>
-            <a href="{{ url_for('telemetry_bp.telemetry_dashboard') }}" class="btn-nav" data-i18n="nav.sensornode">
-                <i class="fas fa-satellite-dish"></i> Sensor Node
-            </a>
             <a href="{{ url_for('warehouse_bp.agristore_landing') }}" class="btn-nav" data-i18n="nav.agristore">
                 <i class="fas fa-warehouse"></i> AgriStore
             </a>
@@ -903,7 +891,6 @@
                 <i class="fas fa-user-shield"></i> Operator Console
             </a>
             {% endif %}
-
             {% if session.get('is_admin') %}
             <a href="{{ url_for('model_insights') }}" class="btn-nav" data-i18n="nav.insights">
                 <i class="fas fa-chart-line"></i> Insights
@@ -914,10 +901,10 @@
             {% endif %}
 
             <!-- User Avatar & Profile Badge -->
-            <div class="user-profile-badge" id="openProfileModalBtn" onclick="openKrishiProfileModal()" style="display:inline-flex; align-items:center; gap:8px; cursor:pointer; padding:3px 10px 3px 4px; border-radius:24px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:#ffffff; user-select:none; transition:all 0.2s ease;" title="Click to view & change profile photo">
+            <div class="user-profile-badge" id="openProfileModalBtn" onclick="openKrishiProfileModal()" style="display:inline-flex; align-items:center; gap:8px; cursor:pointer; padding:3px 10px 3px 4px; border-radius:24px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:#ffffff; user-select:none; transition:all 0.2s ease;" title="Click to edit profile & photo">
                 <img src="{{ profile_image }}" alt="{{ username }}" class="topbar-user-avatar" width="34" height="34" style="width:34px; height:34px; border-radius:50%; object-fit:cover; border:2px solid #f59e0b; background:#fff;" onerror="this.onerror=null; this.src='/static/img/default-avatar.png';">
-                <span style="font-weight:700; font-size:0.86rem; color:#ffffff;">{{ username }}</span>
-                <span style="font-size:0.72rem; font-weight:700; background:rgba(245,158,11,0.25); color:#fef08a; border:1px solid rgba(245,158,11,0.6); padding:2px 8px; border-radius:12px;"><i class="fa-solid fa-camera"></i> Change</span>
+                <span class="topbar-username-text" style="font-weight:700; font-size:0.86rem; color:#ffffff;">{{ username }}</span>
+                <span style="font-size:0.72rem; font-weight:700; background:rgba(245,158,11,0.25); color:#fef08a; border:1px solid rgba(245,158,11,0.6); padding:2px 8px; border-radius:12px;"><i class="fa-solid fa-pen-to-square"></i> Edit</span>
             </div>
 
             <a href="{{ url_for('logout') }}" class="btn-logout" id="logoutBtn">
@@ -1178,16 +1165,8 @@
             </div>
         </div>
 
-        <!-- Available Dates Carousel Strip -->
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-            <span style="font-size:0.75rem; font-weight:800; text-transform:uppercase; color:var(--text-muted); letter-spacing:0.04em;">Filter by Date:</span>
+        <div style="display:flex; justify-content:flex-end; align-items:center; margin-bottom:8px;">
             <span id="activeFilterSummary" style="font-size:0.78rem; font-weight:700; color:#059669;">Showing all history</span>
-        </div>
-        <div class="available-dates-bar" id="availableDatesBar">
-            <button class="date-pill-btn active" data-date="all" onclick="selectDateFilter('all')">
-                <i class="fa-solid fa-calendar-days"></i> All Dates <span class="date-pill-count" id="countAllDates">0</span>
-            </button>
-            <!-- Injected by JavaScript -->
         </div>
 
         <!-- Filter & Search Toolbar -->
@@ -1242,6 +1221,23 @@
                 <button type="button" class="btn-month-nav" onclick="switchMonth(1)">Next <i class="fa-solid fa-chevron-right"></i></button>
                 <button type="button" class="btn-month-nav btn-month-back" onclick="clearMonthSelection()"><i class="fa-solid fa-grip"></i> All 12 Months</button>
             </div>
+        </div>
+
+        <!-- Date Cards Inside Selected Month (1 consolidated card per date) -->
+        <div class="month-cards-grid" id="monthDateCardsGrid" style="display:none;margin-bottom:20px;"></div>
+
+        <!-- Day Summary, Sensor Averages & Prediction Panel (Shown when a Date Card is clicked) -->
+        <div id="daySummaryPanel" style="display:none;margin-bottom:20px;background:#ffffff;border:1px solid #e2e8f0;border-radius:18px;padding:18px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+                <div>
+                    <h3 id="daySummaryTitle" style="margin:0;font-size:1.1rem;font-weight:800;color:var(--primary);">Daily Summary &amp; Prediction</h3>
+                    <p id="daySummarySub" style="margin:2px 0 0 0;font-size:0.82rem;color:var(--text-muted);">Activities, average sensor readings, and field prediction for this date</p>
+                </div>
+                <button type="button" class="btn-month-nav" onclick="selectDateFilter('all')">
+                    <i class="fa-solid fa-arrow-left"></i> Back to Date Cards
+                </button>
+            </div>
+            <div id="daySummaryContent"></div>
         </div>
 
         <!-- History Feed Container (Grouped by Date) -->
@@ -1477,7 +1473,7 @@
                 </div>`;
         }
 
-        fetch(`/api/client/history?limit=300`)
+        fetch(`/api/client/history?limit=2000`)
             .then(res => res.json())
             .then(data => {
                 allActivities = data.items || [];
@@ -1621,6 +1617,7 @@
 
     function selectMonthCard(monthIdx) {
         currentSelectedMonth = monthIdx;
+        currentSelectedDate = "all";
         applyFiltersAndRender();
     }
 
@@ -1630,11 +1627,13 @@
         } else {
             currentSelectedMonth = (currentSelectedMonth + delta + 12) % 12;
         }
+        currentSelectedDate = "all";
         applyFiltersAndRender();
     }
 
     function clearMonthSelection() {
         currentSelectedMonth = null;
+        currentSelectedDate = "all";
         applyFiltersAndRender();
     }
 
@@ -1672,6 +1671,8 @@
 
         const gridEl = document.getElementById("monthlyOverviewGrid");
         const bannerEl = document.getElementById("selectedMonthBanner");
+        const dateCardsEl = document.getElementById("monthDateCardsGrid");
+        const dayPanelEl = document.getElementById("daySummaryPanel");
         const feedEl = document.getElementById("historyTimelineFeed");
         const hasSpecificDate = currentSelectedDate && currentSelectedDate !== "all";
         const hasSearch = Boolean(currentSearchTerm);
@@ -1680,6 +1681,8 @@
         if (currentSelectedMonth === null && !hasSpecificDate && !hasSearch) {
             if (gridEl) gridEl.style.display = "grid";
             if (bannerEl) bannerEl.classList.remove("visible");
+            if (dateCardsEl) dateCardsEl.style.display = "none";
+            if (dayPanelEl) dayPanelEl.style.display = "none";
             if (feedEl) feedEl.style.display = "none";
             updateFilterSummary(baseFiltered.length);
             return;
@@ -1696,11 +1699,31 @@
                 const titleEl = document.getElementById("selectedMonthTitle");
                 const subEl = document.getElementById("selectedMonthSub");
                 if (titleEl) titleEl.textContent = `${MONTH_NAMES[currentSelectedMonth]} Farming History`;
-                if (subEl) subEl.textContent = `${filtered.length} ${filtered.length === 1 ? 'record' : 'records'} found in ${MONTH_NAMES[currentSelectedMonth]}`;
+                if (subEl) subEl.textContent = hasSpecificDate
+                    ? `Showing ${currentSelectedDate} summary, sensor averages & activities`
+                    : `Select a date card below to view daily averages, prediction & activities`;
+            }
+            if (!hasSpecificDate && !hasSearch) {
+                if (dateCardsEl) dateCardsEl.style.display = "grid";
+                if (dayPanelEl) dayPanelEl.style.display = "none";
+                if (feedEl) feedEl.style.display = "none";
+                if (window.KrishiMonthDates) {
+                    window.KrishiMonthDates.renderDateCards(currentSelectedMonth, filtered);
+                }
+                updateFilterSummary(filtered.length);
+                return;
             }
         } else {
             if (gridEl) gridEl.style.display = "grid";
             if (bannerEl) bannerEl.classList.remove("visible");
+        }
+
+        if (dateCardsEl) dateCardsEl.style.display = "none";
+        if (hasSpecificDate && window.KrishiMonthDates) {
+            if (dayPanelEl) dayPanelEl.style.display = "block";
+            window.KrishiMonthDates.loadDayPanel(currentSelectedDate, filtered.filter(i => i.date === currentSelectedDate));
+        } else if (dayPanelEl) {
+            dayPanelEl.style.display = "none";
         }
 
         if (feedEl) feedEl.style.display = "block";
@@ -2237,6 +2260,7 @@
             .replace(/'/g, "&#039;");
     }
 </script>
+<script src="{{ url_for('static', filename='js/sensor-reports.js', v='20261229_3') }}" defer></script>
 
 </body>
 </html>

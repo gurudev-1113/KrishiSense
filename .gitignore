@@ -35,6 +35,9 @@ static/uploads/*
 .env.local
 .keras/
 
+# Database backups
+backups/
+
 # Operating system / IDE
 .DS_Store
 Thumbs.db

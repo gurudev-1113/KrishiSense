@@ -12,9 +12,14 @@
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}?v=3">
     <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}?v=3">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/voice-assistant.css', v='20261028_1') }}">
+    <script src="{{ url_for('static', filename='js/offline-sync.js') }}"></script>
     <style>
         /* ============================================================
            DASHBOARD - PREMIUM DESIGN
@@ -706,33 +711,23 @@
 <header class="topbar-dashboard">
     <div class="topbar-inner">
         <div class="topbar-left">
-            <a href="{{ url_for('landing') }}" style="text-decoration:none; display:flex; align-items:center;">
+            <a href="{{ url_for('solutions_hub') }}" style="text-decoration:none; display:flex; align-items:center;">
                 <img src="{{ url_for('static', filename='img/logo.png') }}?v=3" alt="KrishiSense" style="width:40px; height:40px; border-radius:50%; margin-right:10px; background:#fff; padding:2px; box-shadow:0 2px 8px rgba(0,0,0,0.25); object-fit:contain;" onerror="this.onerror=null; this.src='/static/logo.png?v=3';">
                 <span class="logo-text"><span class="gold">Krishi</span>Sense</span>
             </a>
             <span class="logo-sub" id="logoSub">Agricultural Price Prediction</span>
         </div>
         <div class="topbar-right">
-            <!-- Google Translate -->
+            <a href="{{ url_for('solutions_hub') }}" class="btn-compare">
+                <i class="fa-solid fa-arrow-left"></i> Back to Solutions
+            </a>
+            <a href="{{ url_for('client_dashboard.client_dashboard') }}" class="btn-compare">
+                <i class="fa-solid fa-calendar-days"></i> Activity &amp; Calendar
+            </a>
             <div class="lang-toggle" id="langToggle">
-          <button type="button" class="lang-btn active" data-lang="en">EN</button>
-          <button type="button" class="lang-btn" data-lang="kn">ಕನ</button>
-        </div>
-            <a href="{{ url_for('client_dashboard.client_dashboard') }}" class="btn-compare" data-i18n="nav.clientdashboard">
-                <i class="fa-solid fa-table-columns"></i> Dashboard
-            </a>
-            <a href="{{ url_for('dashboard') }}" class="btn-compare active" data-i18n="nav.pricedss">
-                <i class="fas fa-chart-pie"></i> Price DSS
-            </a>
-            <a href="{{ url_for('crop_bp.crop_form') }}" class="btn-compare" data-i18n="nav.cropadvisor">
-                <i class="fas fa-seedling"></i> Crop Advisor
-            </a>
-            <a href="{{ url_for('disease_bp.disease_index') }}" class="btn-compare" data-i18n="nav.leafscan">
-                <i class="fas fa-leaf"></i> Leaf Scan
-            </a>
-            <a href="{{ url_for('telemetry_bp.telemetry_dashboard') }}" class="btn-compare" data-i18n="nav.sensornode">
-                <i class="fas fa-satellite-dish"></i> Sensor Node
-            </a>
+              <button type="button" class="lang-btn active" data-lang="en">EN</button>
+              <button type="button" class="lang-btn" data-lang="kn">ಕನ್ನಡ</button>
+            </div>
             {% if session.get('is_admin') %}
             <a href="{{ url_for('model_insights') }}" class="btn-compare" data-i18n="nav.insights">
                 <i class="fas fa-chart-line"></i> Insights
@@ -744,11 +739,11 @@
                 <i class="fas fa-cogs"></i> Admin
             </a>
             {% endif %}
-                    <div class="user-profile-badge" id="openProfileModalBtn" onclick="openKrishiProfileModal()" style="display:inline-flex; align-items:center; gap:8px; cursor:pointer; padding:3px 10px 3px 4px; border-radius:24px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:#ffffff; user-select:none; transition:all 0.2s ease; text-decoration:none;" title="Click to view & change profile photo">
-            <img src="{{ profile_image }}" alt="{{ username }}" class="topbar-user-avatar" width="34" height="34" style="width:34px; height:34px; min-width:34px; min-height:34px; max-width:34px; max-height:34px; border-radius:50%; object-fit:cover; display:inline-block; border:2px solid #f59e0b; background:#ffffff; vertical-align:middle; box-shadow:0 2px 6px rgba(0,0,0,0.25);" onerror="this.onerror=null; this.src='/static/img/default-avatar.png';">
-            <span style="font-weight:700; font-size:0.86rem; color:#ffffff;">{{ username }}</span>
-            <span class="badge-change-photo-btn" style="display:inline-flex; align-items:center; gap:4px; font-size:0.72rem; font-weight:700; background:rgba(245,158,11,0.25); color:#fef08a; border:1px solid rgba(245,158,11,0.6); padding:2px 8px; border-radius:12px; margin-left:2px;" title="Upload or Change Photo"><i class="fa-solid fa-camera"></i> Change</span>
-        </div>
+            <div class="user-profile-badge" id="openProfileModalBtn" onclick="openKrishiProfileModal()" style="display:inline-flex; align-items:center; gap:8px; cursor:pointer; padding:3px 10px 3px 4px; border-radius:24px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:#ffffff; user-select:none; transition:all 0.2s ease; text-decoration:none;" title="Click to edit profile & photo">
+                <img src="{{ profile_image }}" alt="{{ username }}" class="topbar-user-avatar" width="34" height="34" style="width:34px; height:34px; min-width:34px; min-height:34px; max-width:34px; max-height:34px; border-radius:50%; object-fit:cover; display:inline-block; border:2px solid #f59e0b; background:#ffffff; vertical-align:middle; box-shadow:0 2px 6px rgba(0,0,0,0.25);" onerror="this.onerror=null; this.src='/static/img/default-avatar.png';">
+                <span class="topbar-username-text" style="font-weight:700; font-size:0.86rem; color:#ffffff;">{{ username }}</span>
+                <span class="badge-change-photo-btn" style="display:inline-flex; align-items:center; gap:4px; font-size:0.72rem; font-weight:700; background:rgba(245,158,11,0.25); color:#fef08a; border:1px solid rgba(245,158,11,0.6); padding:2px 8px; border-radius:12px; margin-left:2px;" title="Edit Profile"><i class="fa-solid fa-pen-to-square"></i> Edit</span>
+            </div>
             <a href="{{ url_for('logout') }}" class="btn-logout" id="logoutBtn"><i class="fa-solid fa-arrow-right-from-bracket" style="margin-right: 4px;"></i>Logout</a>
         </div>
     </div>
@@ -1552,8 +1547,12 @@ commoditySelect.addEventListener('change', function() {
         return;
     }
 
-    fetch('/api/markets/' + encodeURIComponent(commodity))
-        .then(function(res) { return res.json(); })
+    var marketsUrl = '/api/markets/' + encodeURIComponent(commodity);
+    var marketsReq = window.KrishiNet
+        ? window.KrishiNet.fetchJSON(marketsUrl, { dedupeKey: 'dash_markets', cacheKey: marketsUrl })
+        : fetch(marketsUrl).then(function(res) { return res.json(); });
+
+    marketsReq
         .then(function(data) {
             marketSelect.innerHTML = '<option value="">— Select —</option>';
             if (Array.isArray(data) && data.length) {
@@ -1568,7 +1567,8 @@ commoditySelect.addEventListener('change', function() {
                 marketSelect.innerHTML = '<option value="">' + t.noMarkets + '</option>';
             }
         })
-        .catch(function() {
+        .catch(function(err) {
+            if (err && err.name === 'AbortError') return;
             marketSelect.innerHTML = '<option value="">Error loading markets</option>';
         });
 });
@@ -1612,23 +1612,22 @@ function loadMonthlyOnly() {
     statsEl.innerHTML = '⏳ ' + t.loadingYearlyData;
     statsEl.style.color = 'var(--text-muted)';
 
-    var cacheBuster = new Date().getTime();
-    fetch('/api/historical-price?commodity=' + encodeURIComponent(commodity) + 
-          '&market=' + encodeURIComponent(market) + 
-          '&month=' + encodeURIComponent(month) + 
-          '&_=' + cacheBuster)
-        .then(function(res) {
-            if (!res.ok) {
-                return res.json().then(function(data) {
-                    throw new Error(data.error || 'Failed to fetch data');
-                });
-            }
+    var histUrl = '/api/historical-price?commodity=' + encodeURIComponent(commodity) +
+                  '&market=' + encodeURIComponent(market) +
+                  '&month=' + encodeURIComponent(month);
+    var histReq = window.KrishiNet
+        ? window.KrishiNet.fetchJSON(histUrl, { dedupeKey: 'dash_hist', cacheKey: histUrl })
+        : fetch(histUrl).then(function(res) {
+            if (!res.ok) return res.json().then(function(d) { throw new Error(d.error || 'Failed to fetch data'); });
             return res.json();
-        })
+          });
+
+    histReq
         .then(function(monthlyData) {
             renderMonthlyChart(monthlyData, month);
         })
         .catch(function(err) {
+            if (err && err.name === 'AbortError') return;
             var statsEl = document.getElementById('monthlyStats');
             statsEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation" style="margin-right:6px;"></i>' + err.message;
             statsEl.style.color = '#c0392b';
@@ -1653,28 +1652,27 @@ function loadFullPrediction() {
     errorMsg.classList.remove('visible');
     if (statusMsg) statusMsg.textContent = '';
 
-    var cacheBuster = new Date().getTime();
+    var qParams = 'commodity=' + encodeURIComponent(commodity) +
+                  '&market=' + encodeURIComponent(market) +
+                  '&month=' + encodeURIComponent(month);
+    var predUrl = '/api/predict?' + qParams;
+    var histUrl = '/api/historical-price?' + qParams;
+    var monthsUrl = '/api/predict-months?' + qParams;
+
+    var fetchJson = function(url, key) {
+        if (window.KrishiNet) {
+            return window.KrishiNet.fetchJSON(url, { dedupeKey: key, cacheKey: url });
+        }
+        return fetch(url).then(function(r) {
+            if (!r.ok) return r.json().then(function(d) { throw new Error(d.error || 'Request failed'); });
+            return r.json();
+        });
+    };
 
     Promise.all([
-        fetch('/api/predict?commodity=' + encodeURIComponent(commodity) + 
-              '&market=' + encodeURIComponent(market) + 
-              '&month=' + encodeURIComponent(month)).then(function(r) { 
-                if (!r.ok) return r.json().then(function(d) { throw new Error(d.error || 'Prediction failed'); });
-                return r.json(); 
-              }),
-        fetch('/api/historical-price?commodity=' + encodeURIComponent(commodity) + 
-              '&market=' + encodeURIComponent(market) + 
-              '&month=' + encodeURIComponent(month) + 
-              '&_=' + cacheBuster).then(function(r) { 
-                if (!r.ok) return r.json().then(function(d) { throw new Error(d.error || 'Monthly data failed'); });
-                return r.json(); 
-              }),
-        fetch('/api/predict-months?commodity=' + encodeURIComponent(commodity) + 
-              '&market=' + encodeURIComponent(market) + 
-              '&month=' + encodeURIComponent(month)).then(function(r) { 
-                if (!r.ok) return null;
-                return r.json(); 
-              }).catch(function() { return null; })
+        fetchJson(predUrl, 'dash_predict'),
+        fetchJson(histUrl, 'dash_hist'),
+        fetchJson(monthsUrl, 'dash_predict_months').catch(function() { return null; })
     ])
     .then(function(responses) {
         var data = responses[0];
@@ -2183,9 +2181,9 @@ console.log('[KrishiSense] Model comparison available');
 
 
 
-<script src="{{ url_for('static', filename='js/lang-toggle.js') }}"></script>
-<script src="{{ url_for('static', filename='js/pwa-install.js') }}"></script>
-<script src="{{ url_for('static', filename='js/voice-assistant.js', v='20261028_1') }}"></script>
+<script src="{{ url_for('static', filename='js/lang-toggle.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/pwa-install.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/voice-assistant.js', v='20261028_1') }}" defer></script>
 
 {% include 'profile_modal.html' %}
 

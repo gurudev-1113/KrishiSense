@@ -235,6 +235,29 @@
         "insights.cnnLossHeading": { en: "CNN training and validation loss", kn: "CNN ತರಬೇತಿ ಮತ್ತು ಮೌಲ್ಯಮಾಪನ ನಷ್ಟ" },
         "insights.cnnNote": { en: "Validation loss spikes around epochs 3-6 while training loss keeps falling -- a transient divergence that settles from epoch 10 onward, where both curves converge near zero.", kn: "ಎಪೋಕ್ 3-6 ರ ಸುಮಾರಿಗೆ ಮೌಲ್ಯಮಾಪನ ನಷ್ಟ ಏರುತ್ತದೆ, ಆದರೆ ಎಪೋಕ್ 10 ರಿಂದ ಎರಡೂ ಕರ್ವ್‌ಗಳು ಶೂನ್ಯದ ಸಮೀಪ ಒಂದಾಗುತ್ತವೆ." },
         "insights.noDiseaseMetrics": { en: "No saved metrics found (saved_models/disease_model_metrics.json).", kn: "ಯಾವುದೇ ಉಳಿಸಿದ ಮಾಪನಗಳು ಕಂಡುಬಂದಿಲ್ಲ." },
+
+        // Post-login Agricultural Solutions Hub
+        "hub.title": { en: "Agricultural Solutions", kn: "ಕೃಷಿ ಪರಿಹಾರಗಳು" },
+        "hub.subtitle": { en: "Smart tools designed to optimize farm yields, health, and market returns.", kn: "ಕೃಷಿ ಇಳುವರಿ, ಬೆಳೆ ಆರೋಗ್ಯ ಮತ್ತು ಮಾರುಕಟ್ಟೆ ಲಾಭವನ್ನು ಹೆಚ್ಚಿಸಲು ಸ್ಮಾರ್ಟ್ ಸಾಧನಗಳು." },
+        "hub.myDashboard": { en: "My Activity & Calendar", kn: "ನನ್ನ ಚಟುವಟಿಕೆ ಮತ್ತು ಕ್ಯಾಲೆಂಡರ್" },
+        "hub.logout": { en: "Logout", kn: "ಲಾಗ್ ಔಟ್" },
+        "hub.c1Badge": { en: "Market Intelligence", kn: "ಮಾರುಕಟ್ಟೆ ಮಾಹಿತಿ" },
+        "hub.c1Title": { en: "Price Prediction", kn: "ಬೆಲೆ ಮುನ್ಸೂಚನೆ" },
+        "hub.c1Desc": { en: "Predict market price fluctuations and commodity trends using historical data and predictive AI models, helping you time your harvest for maximum profitability.", kn: "ಐತಿಹಾಸಿಕ ದತ್ತಾಂಶ ಮತ್ತು AI ಮಾದರಿಗಳನ್ನು ಬಳಸಿ ಮಾರುಕಟ್ಟೆ ಬೆಲೆ ಏರಿಳಿತಗಳನ್ನು ಮುನ್ಸೂಚಿಸಿ ಮತ್ತು ಗರಿಷ್ಠ ಲಾಭಕ್ಕಾಗಿ ಮಾರಾಟದ ಸಮಯವನ್ನು ನಿರ್ಧರಿಸಿ." },
+        "hub.c1Cta": { en: "View market forecast", kn: "ಮಾರುಕಟ್ಟೆ ಮುನ್ಸೂಚನೆ ನೋಡಿ" },
+        "hub.c2Badge": { en: "Agronomic Advisory", kn: "ಕೃಷಿ ಸಲಹೆ" },
+        "hub.c2Title": { en: "Crop Recommendation", kn: "ಬೆಳೆ ಶಿಫಾರಸು" },
+        "hub.c2Desc": { en: "Receive tailored, data-driven suggestions for optimal crop choices, rotation strategies, and fertilizer inputs based on localized soil and climate data.", kn: "ಸ್ಥಳೀಯ ಮಣ್ಣು ಮತ್ತು ಹವಾಮಾನ ದತ್ತಾಂಶದ ಆಧಾರದ ಮೇಲೆ ಉತ್ತಮ ಬೆಳೆ ಆಯ್ಕೆ ಮತ್ತು ಗೊಬ್ಬರ ಸಲಹೆಗಳನ್ನು ಪಡೆಯಿರಿ." },
+        "hub.c2Cta": { en: "Get crop advisory", kn: "ಬೆಳೆ ಸಲಹೆ ಪಡೆಯಿರಿ" },
+        "hub.c3Badge": { en: "AI Vision Scanner", kn: "AI ದೃಷ್ಟಿ ಸ್ಕ್ಯಾನರ್" },
+        "hub.c3Title": { en: "Disease Detection", kn: "ರೋಗ ಪತ್ತೆ" },
+        "hub.c3Desc": { en: "Instantly diagnose crop diseases, pests, and nutrient deficiencies through leaf scan image recognition, paired with immediate treatment guides.", kn: "ಎಲೆ ಸ್ಕ್ಯಾನ್ ಚಿತ್ರ ಗುರುತಿಸುವಿಕೆಯ ಮೂಲಕ ಬೆಳೆ ರೋಗಗಳು ಮತ್ತು ಕೀಟಗಳನ್ನು ತಕ್ಷಣ ಪತ್ತೆಹಚ್ಚಿ ಮತ್ತು ಚಿಕಿತ್ಸಾ ಮಾರ್ಗದರ್ಶಿ ಪಡೆಯಿರಿ." },
+        "hub.c3Cta": { en: "Run leaf diagnosis", kn: "ಎಲೆ ಪರೀಕ್ಷೆ ಮಾಡಿ" },
+        "hub.c4Badge": { en: "Real-time Telemetry", kn: "ನೇರ ಟೆಲಿಮೆಟ್ರಿ" },
+        "hub.c4Title": { en: "IoT Sensor Node", kn: "IoT ಸೆನ್ಸಾರ್ ನೋಡ್" },
+        "hub.c4Sub": { en: "(Plant Health Monitoring)", kn: "(ಸಸ್ಯ ಆರೋಗ್ಯ ಮೇಲ್ವಿಚಾರಣೆ)" },
+        "hub.c4Desc": { en: "Monitor soil moisture, NPK levels, ambient temperature, and weather metrics directly from connected field sensors streaming live plant health analytics.", kn: "ಜೋಡಿಸಲಾದ ಕ್ಷೇತ್ರ ಸೆನ್ಸಾರ್‌ಗಳಿಂದ ಮಣ್ಣಿನ ತೇವಾಂಶ, ತಾಪಮಾನ ಮತ್ತು ಸಸ್ಯ ಆರೋಗ್ಯ ವಿಶ್ಲೇಷಣೆಯನ್ನು ನೇರವಾಗಿ ಗಮನಿಸಿ." },
+        "hub.c4Cta": { en: "Monitor live sensors", kn: "ನೇರ ಸೆನ್ಸಾರ್‌ಗಳನ್ನು ನೋಡಿ" }
     };
 
     function currentLang() {

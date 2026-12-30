@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KrishiSense - Agricultural Solutions</title>
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0a3d24">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}?v=3">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/voice-assistant.css', v='20261028_1') }}">
+    <style>
+        :root {
+            --primary: #0a3d24;
+            --primary-light: #15803d;
+            --gold: #f59e0b;
+            --dark: #0f172a;
+            --text-muted: #475569;
+            --bg: #f8fafc;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background:
+                radial-gradient(900px circle at 10% 5%, rgba(16, 185, 129, 0.08), transparent 60%),
+                radial-gradient(900px circle at 92% 90%, rgba(245, 158, 11, 0.07), transparent 55%),
+                var(--bg);
+            color: var(--dark);
+            min-height: 100vh;
+            line-height: 1.55;
+        }
+
+        /* Top Bar */
+        .hub-topbar {
+            background: #0a3d24;
+            border-bottom: 3px solid var(--gold);
+            padding: 12px 0;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 4px 20px rgba(10, 61, 36, 0.14);
+        }
+        .hub-topbar-inner {
+            max-width: 1220px;
+            margin: 0 auto;
+            padding: 0 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+        .hub-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+            color: #ffffff;
+            font-weight: 900;
+            font-size: 1.35rem;
+            letter-spacing: -0.4px;
+        }
+        .hub-brand img {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: #ffffff;
+            padding: 2px;
+        }
+        .hub-brand span.gold { color: var(--gold); }
+        .hub-nav-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .hub-pill-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 14px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+            text-decoration: none;
+            font-size: 0.82rem;
+            font-weight: 700;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            transition: background 0.2s, transform 0.2s;
+        }
+        .hub-pill-link:hover {
+            background: rgba(255, 255, 255, 0.22);
+            transform: translateY(-1px);
+        }
+        .lang-toggle {
+            display: inline-flex;
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 999px;
+            padding: 3px;
+            gap: 2px;
+        }
+        .lang-toggle .lang-btn {
+            border: none;
+            background: transparent;
+            color: rgba(255, 255, 255, 0.85);
+            font-size: 0.75rem;
+            font-weight: 800;
+            padding: 5px 11px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .lang-toggle .lang-btn.active {
+            background: var(--gold);
+            color: #062a18;
+        }
+        .user-profile-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 12px 4px 5px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.14);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            color: #ffffff;
+            cursor: pointer;
+            font-size: 0.82rem;
+            font-weight: 700;
+            transition: background 0.2s, transform 0.2s;
+        }
+        .user-profile-badge:hover {
+            background: rgba(255, 255, 255, 0.24);
+            transform: translateY(-1px);
+        }
+        .topbar-user-avatar {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            object-fit: cover;
+            background: #ffffff;
+            border: 1.5px solid var(--gold);
+        }
+
+        /* Main Container */
+        .hub-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 44px 24px 64px;
+        }
+        .hub-header {
+            margin-bottom: 30px;
+            animation: fadeSlideDown 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+        .hub-header h1 {
+            font-size: 2.25rem;
+            font-weight: 900;
+            color: var(--dark);
+            letter-spacing: -0.03em;
+            margin-bottom: 6px;
+        }
+        .hub-header p {
+            color: var(--text-muted);
+            font-size: 1.02rem;
+            font-weight: 500;
+        }
+
+        /* 2x2 Animated Solutions Grid */
+        .solutions-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 24px;
+        }
+        @media (max-width: 820px) {
+            .solutions-grid { grid-template-columns: 1fr; }
+            .hub-header h1 { font-size: 1.75rem; }
+        }
+
+        .sol-card {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 285px;
+            padding: 28px 30px;
+            border-radius: 22px;
+            text-decoration: none;
+            color: var(--dark);
+            overflow: hidden;
+            border: 1px solid rgba(15, 23, 42, 0.08);
+            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+            transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+                        box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+                        border-color 0.3s ease;
+            opacity: 0;
+            animation: cardRiseIn 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .sol-card:nth-child(1) { animation-delay: 0.06s; }
+        .sol-card:nth-child(2) { animation-delay: 0.14s; }
+        .sol-card:nth-child(3) { animation-delay: 0.22s; }
+        .sol-card:nth-child(4) { animation-delay: 0.30s; }
+
+        .sol-card:hover {
+            transform: translateY(-7px) scale(1.012);
+            box-shadow: 0 24px 48px rgba(10, 61, 36, 0.14);
+        }
+
+        .sol-card--price {
+            background: linear-gradient(135deg, #fffaf0 0%, #fef3dc 60%, #fde6c4 100%);
+        }
+        .sol-card--price:hover { border-color: #f59e0b; }
+
+        .sol-card--crop {
+            background: linear-gradient(135deg, #f3faf5 0%, #e6f4ea 60%, #d5ecd9 100%);
+        }
+        .sol-card--crop:hover { border-color: #16a34a; }
+
+        .sol-card--disease {
+            background: linear-gradient(135deg, #f8f5ff 0%, #efeaff 60%, #e3dbfc 100%);
+        }
+        .sol-card--disease:hover { border-color: #7c3aed; }
+
+        .sol-card--telemetry {
+            background: linear-gradient(135deg, #f2fbf9 0%, #e2f6f2 60%, #cfece6 100%);
+        }
+        .sol-card--telemetry:hover { border-color: #0d9488; }
+
+        .sol-content {
+            position: relative;
+            z-index: 2;
+            max-width: 66%;
+        }
+        @media (max-width: 560px) {
+            .sol-content { max-width: 100%; }
+            .sol-art { opacity: 0.22 !important; }
+        }
+
+        .sol-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(6px);
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #1e293b;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+            margin-bottom: 20px;
+        }
+        .sol-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .sol-card--price .sol-dot { background: #d97706; }
+        .sol-card--crop .sol-dot { background: #4d7c59; }
+        .sol-card--disease .sol-dot { background: #7c62b5; }
+        .sol-card--telemetry .sol-dot { background: #3b8d84; }
+
+        .sol-title {
+            font-size: 1.6rem;
+            font-weight: 800;
+            color: #0f172a;
+            letter-spacing: -0.02em;
+            margin-bottom: 4px;
+        }
+        .sol-subtitle {
+            font-size: 0.92rem;
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 10px;
+        }
+        .sol-desc {
+            font-size: 0.92rem;
+            color: #475569;
+            line-height: 1.55;
+        }
+
+        .sol-cta {
+            position: relative;
+            z-index: 2;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 24px;
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: #0f172a;
+            padding-bottom: 4px;
+            border-bottom: 2px solid rgba(15, 23, 42, 0.35);
+            width: fit-content;
+            transition: border-color 0.25s, gap 0.25s;
+        }
+        .sol-card:hover .sol-cta {
+            gap: 13px;
+            border-color: #0f172a;
+        }
+
+        /* Decorative Animated Card Illustrations */
+        .sol-art {
+            position: absolute;
+            right: -8px;
+            bottom: -8px;
+            width: 215px;
+            height: 215px;
+            z-index: 1;
+            pointer-events: none;
+            opacity: 0.92;
+            transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .sol-card:hover .sol-art {
+            transform: scale(1.06) translate(-4px, -4px);
+        }
+
+        @keyframes cardRiseIn {
+            from { opacity: 0; transform: translateY(24px) scale(0.98); }
+            to   { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes fadeSlideDown {
+            from { opacity: 0; transform: translateY(-10px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+<nav class="hub-topbar">
+    <div class="hub-topbar-inner">
+        <a href="{{ url_for('solutions_hub') }}" class="hub-brand">
+            <img src="{{ url_for('static', filename='img/logo.png') }}?v=3" alt="KrishiSense">
+            <span>Krishi<span class="gold">Sense</span></span>
+        </a>
+
+        <div class="hub-nav-right">
+            <a href="{{ url_for('client_dashboard.client_dashboard') }}" class="hub-pill-link">
+                <i class="fa-solid fa-calendar-days"></i>
+                <span data-i18n="hub.myDashboard">My Activity &amp; Calendar</span>
+            </a>
+
+            <div class="lang-toggle" id="langToggle" title="Switch Language">
+                <button type="button" class="lang-btn active" data-lang="en">EN</button>
+                <button type="button" class="lang-btn" data-lang="kn">ಕನ್ನಡ</button>
+            </div>
+
+            <button type="button" class="user-profile-badge" id="openProfileModalBtn" title="Edit Profile & Photo">
+                <img src="{{ profile_image or '/static/img/default-avatar.png' }}" alt="Profile" class="topbar-user-avatar" onerror="this.onerror=null;this.src='/static/img/default-avatar.png';">
+                <span id="topbarUsername">{{ username or 'Farmer' }}</span>
+                <i class="fa-solid fa-pen-to-square" style="font-size:0.72rem;opacity:0.85;"></i>
+            </button>
+
+            <a href="{{ url_for('logout') }}" class="hub-pill-link" style="background:rgba(220,38,38,0.22);border-color:rgba(248,113,113,0.4);">
+                <i class="fa-solid fa-right-from-bracket"></i>
+                <span data-i18n="hub.logout">Logout</span>
+            </a>
+        </div>
+    </div>
+</nav>
+
+<main class="hub-container">
+    <header class="hub-header">
+        <h1 data-i18n="hub.title">Agricultural Solutions</h1>
+        <p data-i18n="hub.subtitle">Smart tools designed to optimize farm yields, health, and market returns.</p>
+    </header>
+
+    <section class="solutions-grid">
+        <!-- Card 1: Price Prediction -->
+        <a href="{{ url_for('dashboard') }}" class="sol-card sol-card--price">
+            <div class="sol-content">
+                <div class="sol-badge"><span class="sol-dot"></span> <span data-i18n="hub.c1Badge">Market Intelligence</span></div>
+                <h2 class="sol-title" data-i18n="hub.c1Title">Price Prediction</h2>
+                <p class="sol-desc" data-i18n="hub.c1Desc">Predict market price fluctuations and commodity trends using historical data and predictive AI models, helping you time your harvest for maximum profitability.</p>
+            </div>
+            <div class="sol-cta"><span data-i18n="hub.c1Cta">View market forecast</span> <i class="fa-solid fa-arrow-right"></i></div>
+            <svg class="sol-art" viewBox="0 0 200 200" fill="none">
+                <rect x="35" y="120" width="28" height="65" rx="6" fill="#d97706" fill-opacity="0.22"/>
+                <rect x="75" y="92" width="28" height="93" rx="6" fill="#d97706" fill-opacity="0.34"/>
+                <rect x="115" y="62" width="28" height="123" rx="6" fill="#b45309" fill-opacity="0.45"/>
+                <path d="M28 118 L72 78 L108 94 L160 36" stroke="#b45309" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M142 36 H162 V56" stroke="#b45309" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M110 182 C110 150, 145 135, 162 122 C158 152, 138 175, 110 182 Z" fill="#d97706" fill-opacity="0.55"/>
+            </svg>
+        </a>
+
+        <!-- Card 2: Crop Recommendation -->
+        <a href="{{ url_for('crop_bp.crop_form') }}" class="sol-card sol-card--crop">
+            <div class="sol-content">
+                <div class="sol-badge"><span class="sol-dot"></span> <span data-i18n="hub.c2Badge">Agronomic Advisory</span></div>
+                <h2 class="sol-title" data-i18n="hub.c2Title">Crop Recommendation</h2>
+                <p class="sol-desc" data-i18n="hub.c2Desc">Receive tailored, data-driven suggestions for optimal crop choices, rotation strategies, and fertilizer inputs based on localized soil and climate data.</p>
+            </div>
+            <div class="sol-cta"><span data-i18n="hub.c2Cta">Get crop advisory</span> <i class="fa-solid fa-arrow-right"></i></div>
+            <svg class="sol-art" viewBox="0 0 200 200" fill="none">
+                <path d="M120 188 V45" stroke="#15803d" stroke-width="6" stroke-linecap="round" stroke-opacity="0.45"/>
+                <path d="M120 140 C88 135, 72 112, 74 92 C98 94, 116 112, 120 140 Z" fill="#16a34a" fill-opacity="0.38"/>
+                <path d="M120 120 C152 115, 170 92, 168 72 C144 74, 124 92, 120 120 Z" fill="#15803d" fill-opacity="0.45"/>
+                <path d="M120 90 C90 85, 78 65, 80 46 C102 48, 116 64, 120 90 Z" fill="#16a34a" fill-opacity="0.32"/>
+                <path d="M120 68 C148 64, 162 46, 160 28 C138 30, 124 46, 120 68 Z" fill="#15803d" fill-opacity="0.38"/>
+                <circle cx="155" cy="155" r="34" stroke="#16a34a" stroke-width="14" stroke-opacity="0.18"/>
+            </svg>
+        </a>
+
+        <!-- Card 3: Disease Detection -->
+        <a href="{{ url_for('disease_bp.disease_index') }}" class="sol-card sol-card--disease">
+            <div class="sol-content">
+                <div class="sol-badge"><span class="sol-dot"></span> <span data-i18n="hub.c3Badge">AI Vision Scanner</span></div>
+                <h2 class="sol-title" data-i18n="hub.c3Title">Disease Detection</h2>
+                <p class="sol-desc" data-i18n="hub.c3Desc">Instantly diagnose crop diseases, pests, and nutrient deficiencies through leaf scan image recognition, paired with immediate treatment guides.</p>
+            </div>
+            <div class="sol-cta"><span data-i18n="hub.c3Cta">Run leaf diagnosis</span> <i class="fa-solid fa-arrow-right"></i></div>
+            <svg class="sol-art" viewBox="0 0 200 200" fill="none">
+                <circle cx="115" cy="68" r="14" fill="#7c3aed" fill-opacity="0.35"/>
+                <circle cx="115" cy="68" r="28" stroke="#7c3aed" stroke-width="3" stroke-opacity="0.28"/>
+                <circle cx="115" cy="68" r="44" stroke="#7c3aed" stroke-width="2" stroke-opacity="0.18"/>
+                <path d="M118 188 V105" stroke="#6d28d9" stroke-width="5" stroke-linecap="round" stroke-opacity="0.45"/>
+                <path d="M118 158 C88 152, 74 132, 76 114 C98 116, 114 132, 118 158 Z" fill="#7c3aed" fill-opacity="0.35"/>
+                <path d="M118 142 C148 136, 162 116, 160 98 C138 100, 122 116, 118 142 Z" fill="#6d28d9" fill-opacity="0.42"/>
+            </svg>
+        </a>
+
+        <!-- Card 4: IoT Sensor Node -->
+        <a href="{{ url_for('telemetry_bp.telemetry_dashboard') }}" class="sol-card sol-card--telemetry">
+            <div class="sol-content">
+                <div class="sol-badge"><span class="sol-dot"></span> <span data-i18n="hub.c4Badge">Real-time Telemetry</span></div>
+                <h2 class="sol-title" data-i18n="hub.c4Title">IoT Sensor Node</h2>
+                <div class="sol-subtitle" data-i18n="hub.c4Sub">(Plant Health Monitoring)</div>
+                <p class="sol-desc" data-i18n="hub.c4Desc">Monitor soil moisture, NPK levels, ambient temperature, and weather metrics directly from connected field sensors streaming live plant health analytics.</p>
+            </div>
+            <div class="sol-cta"><span data-i18n="hub.c4Cta">Monitor live sensors</span> <i class="fa-solid fa-arrow-right"></i></div>
+            <svg class="sol-art" viewBox="0 0 200 200" fill="none">
+                <path d="M85 62 L135 45 L112 108 L158 132 L105 162 L78 125 Z" stroke="#0d9488" stroke-width="5" stroke-opacity="0.45" stroke-linejoin="round"/>
+                <circle cx="85" cy="62" r="11" fill="#0d9488" fill-opacity="0.55"/>
+                <circle cx="135" cy="45" r="13" fill="#0f766e" fill-opacity="0.6"/>
+                <circle cx="112" cy="108" r="11" fill="#0d9488" fill-opacity="0.55"/>
+                <circle cx="158" cy="132" r="13" fill="#0f766e" fill-opacity="0.6"/>
+                <circle cx="105" cy="162" r="11" fill="#0d9488" fill-opacity="0.55"/>
+                <path d="M52 84 C42 96, 42 114, 52 126" stroke="#0d9488" stroke-width="4" stroke-linecap="round" stroke-opacity="0.45"/>
+                <path d="M64 92 C58 100, 58 110, 64 118" stroke="#0d9488" stroke-width="4" stroke-linecap="round" stroke-opacity="0.55"/>
+            </svg>
+        </a>
+    </section>
+</main>
+
+{% include 'profile_modal.html' %}
+
+<script src="{{ url_for('static', filename='js/lang-toggle.js', v='20261229_1') }}" defer></script>
+<script src="{{ url_for('static', filename='js/pwa-install.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/voice-assistant.js', v='20261028_1') }}" defer></script>
+</body>
+</html>

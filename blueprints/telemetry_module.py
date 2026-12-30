@@ -79,6 +79,9 @@ def init_telemetry_db():
             token_hash TEXT,
             last_seen TEXT
         );
+        CREATE INDEX IF NOT EXISTS idx_disease_scans_ts ON disease_scans(ts);
+        CREATE INDEX IF NOT EXISTS idx_readings_ts ON readings(ts);
+        CREATE INDEX IF NOT EXISTS idx_alerts_ack_ts ON alerts(acknowledged, ts_raised);
     """)
     conn.commit()
     conn.execute(
@@ -225,6 +228,17 @@ def _in_range(field, value):
     return lo <= value <= hi
 
 
+def _safe_float(val):
+    if val is None or val == "":
+        return None
+    try:
+        import math
+        f = float(val)
+        return None if math.isnan(f) or math.isinf(f) else f
+    except (TypeError, ValueError):
+        return None
+
+
 def record_reading(payload):
     """Direct in-process database ingestion for local serial hardware
     or remote field nodes. Stores reading, updates device last_seen,
@@ -251,14 +265,20 @@ def record_reading(payload):
     reading = {
         "device_id": device_id,
         "ts": ts,
-        "moisture_pct": float(moisture) if moisture is not None else None,
-        "air_temp_c": float(temp) if temp is not None else None,
-        "humidity_pct": float(hum) if hum is not None else None,
-        "soil_temp_c": float(soil_temp) if soil_temp is not None else None,
-        "ph": float(ph) if ph is not None else None,
+        "moisture_pct": _safe_float(moisture),
+        "air_temp_c": _safe_float(temp),
+        "humidity_pct": _safe_float(hum),
+        "soil_temp_c": _safe_float(soil_temp),
+        "ph": _safe_float(ph),
     }
 
     quarantined = any(not _in_range(f, reading[f]) for f in RANGES)
+
+    if not quarantined:
+        with _CACHE_LOCK:
+            _LATEST_CACHE["row"] = dict(reading)
+            _LATEST_CACHE["last_seen"] = reading["ts"]
+            _LATEST_CACHE["fetched_at"] = time.time()
 
     conn = get_db()
     try:
@@ -273,10 +293,10 @@ def record_reading(payload):
     finally:
         conn.close()
 
-    # Keep local SQLite telemetry.db in sync when Postgres is active so fallback reads never show stale data
+    # Keep local SQLite telemetry.db in sync when primary connection actually used Postgres
     try:
         from db import is_postgres_enabled
-        if is_postgres_enabled():
+        if is_postgres_enabled() and type(conn).__name__ != "Connection":
             lconn = sqlite3.connect(TELEMETRY_DB, timeout=10.0)
             try:
                 lconn.execute(
@@ -293,11 +313,12 @@ def record_reading(payload):
         pass
 
     if not quarantined:
-        with _CACHE_LOCK:
-            _LATEST_CACHE["row"] = dict(reading)
-            _LATEST_CACHE["last_seen"] = reading["ts"]
-            _LATEST_CACHE["fetched_at"] = time.time()
         evaluate_rules(reading)
+        try:
+            from blueprints.sensor_reports import notify_new_reading
+            notify_new_reading(reading["device_id"], reading["ts"])
+        except Exception:
+            pass
 
     return {"status": "ok", "quarantined": quarantined, "ts": ts}
 
@@ -330,7 +351,7 @@ def api_latest():
     row_dict = None
     last_seen_ts = None
     with _CACHE_LOCK:
-        if _LATEST_CACHE["row"] is not None and (now_mono - _LATEST_CACHE["fetched_at"]) < 5.0:
+        if _LATEST_CACHE["row"] is not None and (now_mono - _LATEST_CACHE["fetched_at"]) < 30.0:
             row_dict = dict(_LATEST_CACHE["row"])
             last_seen_ts = _LATEST_CACHE["last_seen"]
 

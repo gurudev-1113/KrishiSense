@@ -52,7 +52,11 @@ _idx_to_class = None
 def _load():
     global _session, _input_name, _idx_to_class
     if _session is None:
-        _session = ort.InferenceSession(MODEL_PATH, providers=["CPUExecutionProvider"])
+        opts = ort.SessionOptions()
+        opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+        opts.intra_op_num_threads = min(2, os.cpu_count() or 2)
+        opts.inter_op_num_threads = 1
+        _session = ort.InferenceSession(MODEL_PATH, sess_options=opts, providers=["CPUExecutionProvider"])
         _input_name = _session.get_inputs()[0].name
         with open("class_indices.json") as f:
             class_indices = json.load(f)
@@ -358,14 +362,17 @@ def diagnose_with_gemini(img_path):
         prompt = """You are an expert plant pathologist and Indian agronomist in KrishiSense.
 Analyze this leaf/plant image carefully with ZERO hallucination.
 
-Strict Rules:
-1. Verify if this image depicts a plant leaf, crop foliage, stem, fruit, or agricultural/ornamental specimen.
+Strict Anti-Hallucination Rules:
+1. Verify if this image depicts a plant leaf, crop foliage, stem, flower, fruit, or agricultural/ornamental specimen.
    If it is NOT a plant (e.g. human face, vehicle, electronics, shoes, indoor furniture), set "is_leaf": false.
-2. Identify the exact plant or crop species accurately (e.g. Schefflera arboricola, Arecanut, Banana, Coconut, Black Pepper, Rice/Paddy, Tomato, Potato, Apple, Mango, Cotton, Chilli, Papaya, Grape, Maize, Rose, Coffee, etc.). Do NOT guess Tomato/Apple/Potato if it is a different plant.
+2. Honest Plant Identification (NEVER guess an unverified crop):
+   - Only name a specific crop/species (e.g., Banana, Coconut, Arecanut, Tomato, Potato, Apple, Rose, Heliconia, Bird of Paradise, etc.) if you are highly certain from visible distinctive features (flowers, fruit, stem, or unmistakable leaf shape).
+   - If the photo only shows a generic tropical/lanceolate green leaf without flowers/fruits and could belong to Heliconia, Bird of Paradise, Cast Iron Plant, Turmeric, or Cardamom, DO NOT guess one of them randomly — set "plant_name" to "Tropical Foliage Plant".
 3. Diagnose ONLY what is visibly present:
-   - If the foliage is mostly green and healthy (or only shows minor hard-water/mineral residue or trivial edge wear with NO active infection), set "is_healthy": true and "predicted_class": "<PlantName> Healthy".
-   - If clear disease lesions, fungal spots, bacterial water-soaking, powdery mildew, rust, mosaic/curl virus, or pest damage are visible, set "is_healthy": false and "predicted_class": "<PlantName> <DiseaseName>".
-   - Report honest confidence (0.60-0.98). Never invent severe diseases on healthy leaves.
+   - If the foliage is mostly green and shows NO active infection (only minor dust, water spots, or trivial edge wear), set "is_healthy": true and "predicted_class": "<PlantName> Healthy".
+   - If the leaf only shows dry mechanical tears, splits along veins, or physical/wind bruising WITHOUT spreading yellow halos, fungal spores, rust pustules, or bacterial water-soaking, diagnose it honestly as "Mechanical Leaf Damage (No Active Infection)" with "is_healthy": true (or mild physical stress), NOT a fungal/pest disease.
+   - Only set "is_healthy": false and name a disease/pest if clear disease lesions, fungal spots with halos, powdery mildew, rust, mosaic/curl virus, or visible pest trails are unmistakably present.
+   - Report honest confidence (0.60-0.98). Never invent severe diseases on healthy or mechanically torn leaves.
 4. Provide VERY CONCISE, farmer-friendly guidance in BOTH English and Kannada (ಕನ್ನಡ), using Indian CIBRC-approved active ingredients where chemical treatment is needed:
    - "summary_en": Exactly 1 short, direct sentence explaining what is visibly observed.
    - "summary_kn": Exactly 1 short sentence in Kannada (ಕನ್ನಡದಲ್ಲಿ ಸರಳ ವಿವರಣೆ).
@@ -414,26 +421,31 @@ Respond strictly in valid JSON matching this schema:
 }"""
         payload = {
             "contents": [{"parts": [{"text": prompt}, {"inline_data": {"mime_type": "image/jpeg", "data": b64}}]}],
-            "generationConfig": {"response_mime_type": "application/json", "temperature": 0.1}
+            "generationConfig": {"response_mime_type": "application/json", "temperature": 0.0}
         }
 
-        # Multi-model cascade: prioritize accurate vision models first
+        # Multi-model cascade: prioritize fast, available vision models first
         candidate_models = []
-        preferred = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
-        for m in [preferred, "gemini-2.5-flash", "gemini-flash-latest", "gemini-flash-lite-latest"]:
+        preferred = os.environ.get("GEMINI_MODEL", "gemini-3.1-flash-lite")
+        for m in [preferred, "gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-3.5-flash-lite"]:
             if m and m not in candidate_models:
                 candidate_models.append(m)
 
         for model_name in candidate_models:
             try:
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={gemini_key}"
-                r = requests.post(url, json=payload, timeout=(5, 14))
+                r = requests.post(url, json=payload, timeout=(4, 12))
                 if r.status_code == 200:
                     raw_text = r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
                     if raw_text.startswith("```"):
                         import re
                         raw_text = re.sub(r"^```(?:json)?\s*", "", raw_text)
                         raw_text = re.sub(r"\s*```$", "", raw_text)
+                    if not raw_text.startswith("{"):
+                        import re
+                        m_json = re.search(r"\{.*\}", raw_text, re.DOTALL)
+                        if m_json:
+                            raw_text = m_json.group(0)
                     parsed = json.loads(raw_text)
                     parsed["_model_used"] = model_name
                     return parsed

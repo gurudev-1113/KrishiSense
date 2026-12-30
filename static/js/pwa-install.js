@@ -12,10 +12,10 @@
     return localStorage.getItem(STORAGE_LANG_KEY) || "en";
   }
 
-  // 1. Register Service Worker (where supported)
+  // 1. Register Service Worker at root scope (where supported)
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/static/service-worker.js')
+      navigator.serviceWorker.register('/sw.js', { scope: '/' })
         .then((reg) => {
           console.log('[PWA] ServiceWorker registered with scope:', reg.scope);
           // Handle service worker updates

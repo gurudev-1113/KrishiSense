@@ -12,6 +12,9 @@
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}?v=3">
     <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}?v=3">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/voice-assistant.css', v='20261028_1') }}">
@@ -669,6 +672,8 @@ document.addEventListener('DOMContentLoaded', function() {
         compareBtn.disabled = !(commoditySelect.value && marketSelect.value && monthSelect.value);
     }
 
+    let activeCompareController = null;
+
     commoditySelect.addEventListener('change', function() {
         const t = translations[currentLang];
         const commodity = this.value;
@@ -683,8 +688,12 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
-        fetch('/api/markets/' + encodeURIComponent(commodity))
-            .then(function(res) { return res.json(); })
+        const marketsUrl = '/api/markets/' + encodeURIComponent(commodity);
+        const fetcher = window.KrishiNet
+            ? window.KrishiNet.fetchJSON(marketsUrl, { dedupeKey: 'compare_markets', cacheKey: marketsUrl })
+            : fetch(marketsUrl).then(function(res) { return res.json(); });
+
+        fetcher
             .then(function(data) {
                 marketSelect.innerHTML = '<option value="">' + t.selectOption1 + '</option>';
                 if (Array.isArray(data) && data.length) {
@@ -699,7 +708,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     marketSelect.innerHTML = '<option value="">' + t.noMarketsFound + '</option>';
                 }
             })
-            .catch(function() {
+            .catch(function(err) {
+                if (err && err.name === 'AbortError') return;
                 marketSelect.innerHTML = '<option value="">' + t.errorLoadingMarkets + '</option>';
             });
     });
@@ -707,7 +717,7 @@ document.addEventListener('DOMContentLoaded', function() {
     marketSelect.addEventListener('change', checkSelections);
     monthSelect.addEventListener('change', checkSelections);
 
-    compareBtn.addEventListener('click', function() {
+    compareBtn.addEventListener('click', async function() {
         const t = translations[currentLang];
         const commodity = commoditySelect.value;
         const market = marketSelect.value;
@@ -715,34 +725,76 @@ document.addEventListener('DOMContentLoaded', function() {
 
         if (!commodity || !market || !month) return;
 
+        if (activeCompareController) {
+            activeCompareController.abort();
+        }
+        activeCompareController = new AbortController();
+        const signal = activeCompareController.signal;
+
         compareBtn.disabled = true;
         compareBtn.innerHTML = '<span class="spinner"></span> ' + t.runningModels;
-        comparisonCard.classList.remove('visible');
         errorMsg.classList.remove('visible');
 
-        fetch('/api/predict?commodity=' + encodeURIComponent(commodity) + 
-              '&market=' + encodeURIComponent(market) + 
-              '&month=' + encodeURIComponent(month))
-            .then(function(res) {
-                if (!res.ok) {
-                    return res.json().then(function(data) {
-                        throw new Error(data.error || t.predictionFailed);
-                    });
+        const query = '?commodity=' + encodeURIComponent(commodity) +
+                      '&market=' + encodeURIComponent(market) +
+                      '&month=' + encodeURIComponent(month);
+        const streamUrl = '/api/predict-stream' + query;
+        const fallbackUrl = '/api/predict' + query;
+
+        const progressive = {
+            model_predictions: {},
+            model_metrics: {}
+        };
+        comparisonCard.classList.add('visible');
+        renderComparisonTable(progressive);
+
+        try {
+            const res = await fetch(streamUrl, { signal });
+            if (!res.ok || !res.body) {
+                throw new Error('Stream unavailable');
+            }
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split('\n');
+                buffer = lines.pop();
+                for (const line of lines) {
+                    if (!line.trim()) continue;
+                    const evt = JSON.parse(line);
+                    if (evt.event === 'model') {
+                        progressive.model_predictions[evt.model] = evt.price;
+                        if (evt.metrics) progressive.model_metrics[evt.model] = evt.metrics;
+                        renderComparisonTable(progressive);
+                    } else if (evt.event === 'done' && evt.data) {
+                        renderComparisonTable(evt.data);
+                        if (window.KrishiOffline) {
+                            window.KrishiOffline.set(fallbackUrl, evt.data);
+                        }
+                    }
                 }
-                return res.json();
-            })
-            .then(function(data) {
+            }
+        } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            try {
+                const data = window.KrishiNet
+                    ? await window.KrishiNet.fetchJSON(fallbackUrl, { dedupeKey: 'compare_predict', cacheKey: fallbackUrl })
+                    : await fetch(fallbackUrl).then(function(r) { return r.json(); });
                 renderComparisonTable(data);
                 comparisonCard.classList.add('visible');
-            })
-            .catch(function(err) {
-                errorMsg.innerHTML = '<i class="fa-solid fa-triangle-exclamation" style="margin-right:6px;"></i>' + err.message;
+            } catch (fallbackErr) {
+                if (fallbackErr && fallbackErr.name === 'AbortError') return;
+                comparisonCard.classList.remove('visible');
+                errorMsg.innerHTML = '<i class="fa-solid fa-triangle-exclamation" style="margin-right:6px;"></i>' + fallbackErr.message;
                 errorMsg.classList.add('visible');
-            })
-            .finally(function() {
-                compareBtn.disabled = false;
-                compareBtn.innerHTML = '<i class="fas fa-chart-bar"></i> ' + t.compareModelsLabel;
-            });
+            }
+        } finally {
+            compareBtn.disabled = false;
+            compareBtn.innerHTML = '<i class="fas fa-chart-bar"></i> ' + t.compareModelsLabel;
+        }
     });
 
     function renderComparisonTable(data) {
@@ -840,9 +892,10 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 
-<script src="{{ url_for('static', filename='js/lang-toggle.js') }}"></script>
-<script src="{{ url_for('static', filename='js/pwa-install.js') }}"></script>
-<script src="{{ url_for('static', filename='js/voice-assistant.js', v='20261028_1') }}"></script>
+<script src="{{ url_for('static', filename='js/offline-sync.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/lang-toggle.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/pwa-install.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/voice-assistant.js', v='20261028_1') }}" defer></script>
 
 {% include 'profile_modal.html' %}
 </body>

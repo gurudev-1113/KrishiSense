@@ -30,6 +30,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import datetime, timedelta
 import webbrowser
 import threading
+from concurrent.futures import ThreadPoolExecutor
 import time
 import subprocess
 import hashlib
@@ -76,6 +77,7 @@ app.register_blueprint(admin_bp)
 from blueprints.crop_module import crop_bp
 from blueprints.disease_module import disease_bp
 from blueprints.telemetry_module import telemetry_bp, init_telemetry_db, start_simulator_if_enabled
+from blueprints.sensor_reports import sensor_reports_bp, init_sensor_reports_db, start_daily_summary_scheduler
 from blueprints.assistant_module import assistant_bp, init_activity_table
 from blueprints.qr_module import qr_bp, init_qr_db, ensure_user_qr_code
 from blueprints.warehouse_module import warehouse_bp, init_warehouse_db
@@ -104,6 +106,7 @@ class _BoosterPredictAdapter:
 app.register_blueprint(crop_bp)
 app.register_blueprint(disease_bp)
 app.register_blueprint(telemetry_bp)
+app.register_blueprint(sensor_reports_bp)
 app.register_blueprint(assistant_bp)
 app.register_blueprint(qr_bp)
 app.register_blueprint(warehouse_bp)
@@ -111,6 +114,7 @@ app.register_blueprint(admin_dashboard_bp)
 app.register_blueprint(client_dashboard_bp)
 
 init_telemetry_db()
+init_sensor_reports_db()
 init_activity_table()
 init_qr_db()
 init_warehouse_db()
@@ -360,51 +364,87 @@ def format_date_for_chart(date_str):
     except Exception:
         return date_str
 
+_RAINFALL_CACHE = {}
+_ARRIVAL_CACHE = {}
+_AUX_CACHE_LOCK = threading.Lock()
+_AUX_CACHE_TTL = 300.0
+
+
 def get_rainfall_for_commodity_market(commodity, market, target_date):
-    """Get rainfall for a specific commodity, market, and date"""
-    conn = get_db()
-    try:
-        query = """
-            SELECT Rainfall_mm FROM prices 
-            WHERE Commodity = ? AND Market = ? AND strftime('%m', Date) = ?
-            LIMIT 1
-        """
-        result = conn.execute(query, (commodity, market, f"{target_date.month:02d}")).fetchone()
-        if result and result[0] is not None and result[0] > 0:
-            return float(result[0])
-    except Exception as e:
-        print(f"Error getting rainfall: {e}")
-    finally:
-        conn.close()
-    
-    # Fallback: Use season-based default
+    """Get rainfall for a specific commodity, market, and date (cached)."""
     month = target_date.month
+    if commodity and market:
+        key = (commodity, market, month)
+        now = time.time()
+        with _AUX_CACHE_LOCK:
+            cached = _RAINFALL_CACHE.get(key)
+            if cached and (now - cached[0]) < _AUX_CACHE_TTL:
+                return cached[1]
+        conn = get_db()
+        try:
+            query = """
+                SELECT Rainfall_mm FROM prices 
+                WHERE Commodity = ? AND Market = ? AND strftime('%m', Date) = ?
+                LIMIT 1
+            """
+            result = conn.execute(query, (commodity, market, f"{month:02d}")).fetchone()
+            if result and result[0] is not None and result[0] > 0:
+                val = float(result[0])
+                with _AUX_CACHE_LOCK:
+                    if len(_RAINFALL_CACHE) > 256:
+                        _RAINFALL_CACHE.clear()
+                    _RAINFALL_CACHE[key] = (now, val)
+                return val
+        except Exception as e:
+            print(f"Error getting rainfall: {e}")
+        finally:
+            conn.close()
+
+    # Fallback: Use season-based default
     if month in [6, 7, 8, 9]:
-        return 150.0
+        val = 150.0
     elif month in [10, 11, 12]:
-        return 80.0
+        val = 80.0
     elif month in [3, 4, 5]:
-        return 30.0
+        val = 30.0
     else:
-        return 10.0
+        val = 10.0
+    if commodity and market:
+        with _AUX_CACHE_LOCK:
+            _RAINFALL_CACHE[(commodity, market, month)] = (time.time(), val)
+    return val
+
 
 def get_arrival_qty(commodity, market, target_date, hist):
-    """Get arrival quantity for a specific commodity, market, and date"""
-    conn = get_db()
-    try:
-        query = """
-            SELECT Arrival_Qty FROM prices 
-            WHERE Commodity = ? AND Market = ? AND Date = ?
-            LIMIT 1
-        """
-        result = conn.execute(query, (commodity, market, target_date.strftime("%Y-%m-%d"))).fetchone()
-        if result and result[0] is not None and result[0] > 0:
-            return float(result[0])
-    except Exception as e:
-        print(f"Error getting arrival quantity: {e}")
-    finally:
-        conn.close()
-    
+    """Get arrival quantity for a specific commodity, market, and date (cached)."""
+    if commodity and market:
+        date_str = target_date.strftime("%Y-%m-%d")
+        key = (commodity, market, date_str)
+        now = time.time()
+        with _AUX_CACHE_LOCK:
+            cached = _ARRIVAL_CACHE.get(key)
+            if cached and (now - cached[0]) < _AUX_CACHE_TTL:
+                return cached[1]
+        conn = get_db()
+        try:
+            query = """
+                SELECT Arrival_Qty FROM prices 
+                WHERE Commodity = ? AND Market = ? AND Date = ?
+                LIMIT 1
+            """
+            result = conn.execute(query, (commodity, market, date_str)).fetchone()
+            if result and result[0] is not None and result[0] > 0:
+                val = float(result[0])
+                with _AUX_CACHE_LOCK:
+                    if len(_ARRIVAL_CACHE) > 256:
+                        _ARRIVAL_CACHE.clear()
+                    _ARRIVAL_CACHE[key] = (now, val)
+                return val
+        except Exception as e:
+            print(f"Error getting arrival quantity: {e}")
+        finally:
+            conn.close()
+
     # Fallback: Use average of recent prices or default
     if hist:
         return float(np.mean(hist[-5:])) if len(hist) >= 5 else float(hist[-1])
@@ -471,18 +511,73 @@ def _build_arima_filename_lookup():
         print(f"⚠️ Could not build commodity/market lookup for ARIMA filenames: {e}")
     return lookup
 
-def load_arima_models():
-    """Load all ARIMA models from saved_models/arima/.
-
-    Supports both formats used by the training pipeline:
-      1. A dictionary: {"commodity": ..., "market": ..., "model": fitted_model}
-      2. A raw fitted Statsmodels ARIMAResults object saved with joblib.
-
-    IMPORTANT: the project's ARIMA .pkl files are joblib files, not plain
-    pickle streams. Using pickle.load() causes errors such as:
-        invalid load key, '\x03'
+class _LazyArimaRegistry:
+    """Lazy, thread-safe registry of ARIMA models.
+    Discovers all series files at startup without unpickling all 35 models
+    eagerly, loading each fitted model on first demand.
     """
-    arima_models = {}
+
+    def __init__(self):
+        self._paths = {}
+        self._loaded = {}
+        self._meta = {}
+        self._lock = threading.Lock()
+
+    def register(self, key, commodity, market, filepath):
+        self._paths[key] = filepath
+        self._meta[key] = (commodity, market)
+
+    def __len__(self):
+        return len(self._paths)
+
+    def __bool__(self):
+        return bool(self._paths)
+
+    def __contains__(self, key):
+        return key in self._paths
+
+    def __iter__(self):
+        return iter(self._paths)
+
+    def keys(self):
+        return self._paths.keys()
+
+    def get(self, key, default=None):
+        if key not in self._paths:
+            return default
+        return self[key]
+
+    def __getitem__(self, key):
+        if key in self._loaded:
+            return self._loaded[key]
+        if key not in self._paths:
+            raise KeyError(key)
+        with self._lock:
+            if key in self._loaded:
+                return self._loaded[key]
+            filepath = self._paths[key]
+            commodity, market = self._meta[key]
+            model_data = joblib.load(filepath)
+            if isinstance(model_data, dict) and "commodity" in model_data and "market" in model_data:
+                commodity = model_data["commodity"]
+                market = model_data["market"]
+                fitted_model = model_data.get("model", model_data)
+            else:
+                fitted_model = model_data
+            if fitted_model is None or not hasattr(fitted_model, "forecast"):
+                raise ValueError(f"Invalid ARIMA model in {filepath}")
+            entry = {
+                "commodity": commodity,
+                "market": market,
+                "model": fitted_model,
+            }
+            self._loaded[key] = entry
+            return entry
+
+
+def load_arima_models():
+    """Index all ARIMA models from saved_models/arima/ for lazy loading."""
+    arima_models = _LazyArimaRegistry()
     arima_dir = os.path.join(MODEL_DIR, "arima")
 
     if not os.path.exists(arima_dir):
@@ -495,68 +590,35 @@ def load_arima_models():
         for filename in sorted(os.listdir(arima_dir)):
             if not filename.lower().endswith(".pkl"):
                 continue
-
-            # This is a results DataFrame, not an individual fitted model.
             if filename == "arima_per_series_results.pkl":
-                print(f"   ℹ️ Skipping {filename}: results file, not an ARIMA model")
                 continue
 
             filepath = os.path.join(arima_dir, filename)
+            stem = filename[:-4]
+            if stem.startswith("arima_"):
+                stem = stem[len("arima_"):]
 
-            try:
-                # IMPORTANT: use joblib.load(), not pickle.load().
-                model_data = joblib.load(filepath)
-
-                commodity = None
-                market = None
-                fitted_model = None
-
-                # Current format: metadata dictionary containing the fitted model.
-                if isinstance(model_data, dict) and \
-                   "commodity" in model_data and "market" in model_data:
-                    commodity = model_data["commodity"]
-                    market = model_data["market"]
-                    fitted_model = model_data.get("model", model_data)
-
-                # Legacy format: the fitted Statsmodels model itself.
-                else:
-                    stem = filename[:-4]
-                    if stem.startswith("arima_"):
-                        stem = stem[len("arima_"):]
-
-                    pair = filename_lookup.get(stem)
-                    if pair is None:
-                        print(f"   ⚠️ Skipping {filename}: commodity/market not found")
+            pair = filename_lookup.get(stem)
+            if pair is not None:
+                commodity, market = pair
+            else:
+                try:
+                    model_data = joblib.load(filepath)
+                    if isinstance(model_data, dict) and "commodity" in model_data and "market" in model_data:
+                        commodity = model_data["commodity"]
+                        market = model_data["market"]
+                    else:
                         continue
-
-                    commodity, market = pair
-                    fitted_model = model_data
-
-                if fitted_model is None:
-                    print(f"   ⚠️ Skipping {filename}: no fitted ARIMA model found")
+                except Exception:
                     continue
 
-                # Basic check that this is a fitted forecasting object.
-                if not hasattr(fitted_model, "forecast"):
-                    print(f"   ⚠️ Skipping {filename}: object has no forecast() method")
-                    continue
+            key = f"{commodity}_{market}"
+            arima_models.register(key, commodity, market, filepath)
 
-                key = f"{commodity}_{market}"
-                arima_models[key] = {
-                    "commodity": commodity,
-                    "market": market,
-                    "model": fitted_model
-                }
-
-                print(f"   ✅ Loaded ARIMA: {commodity} @ {market}")
-
-            except Exception as e:
-                print(f"   ⚠️ Failed to load {filename}: {e}")
-
-        print(f"✅ Loaded {len(arima_models)} ARIMA models")
+        print(f"✅ Indexed {len(arima_models)} ARIMA models (lazy-load enabled)")
 
     except Exception as e:
-        print(f"⚠️ Error loading ARIMA models: {e}")
+        print(f"⚠️ Error indexing ARIMA models: {e}")
 
     return arima_models
 
@@ -607,9 +669,85 @@ def load_artifacts():
         xgb_booster.load_model(os.path.join(MODEL_DIR, "xgboost_model.json"))
         xgb = _BoosterPredictAdapter(xgb_booster)
 
-        # Try to load LSTM, but don't fail if it's missing
+        # Defer heavy TensorFlow/LSTM import & weight loading until first LSTM inference
         lstm = None
-        lstm_config = None
+
+        commodity_scalers = joblib.load(os.path.join(MODEL_DIR, "commodity_scalers.pkl"))
+        commodity_le = joblib.load(os.path.join(MODEL_DIR, "commodity_label_encoder.pkl"))
+        feature_columns = joblib.load(os.path.join(MODEL_DIR, "feature_columns.pkl"))
+
+        # Index ARIMA models for lazy loading
+        arima_models = load_arima_models()
+
+        print(f"✅ Models loaded successfully!")
+        print(f"   Feature columns: {len(feature_columns)}")
+        print(f"   Commodities: {len(commodity_le.classes_)}")
+        print(f"   ARIMA models: {len(arima_models)} (lazy)")
+        print(f"   LSTM weights present: {os.path.exists(os.path.join(MODEL_DIR, 'lstm_model.weights.h5'))}")
+        
+        return lr, rf, xgb, lstm, commodity_scalers, commodity_le, feature_columns, arima_models
+    
+    except Exception as e:
+        print(f"❌ Error loading models: {e}")
+        return None, None, None, None, None, None, None, None
+
+_LSTM_LOCK = threading.Lock()
+_LSTM_LOAD_ATTEMPTED = False
+_MODEL_EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="price_ml")
+
+_PREDICT_CACHE = {}
+_PREDICT_MONTHS_CACHE = {}
+_MARKETS_CACHE = {}
+_HIST_CACHE = {}
+_PREDICT_CACHE_LOCK = threading.Lock()
+_PREDICT_CACHE_TTL = 120.0
+_LAST_AUTO_SYNC_CHECK = 0.0
+
+
+def _invalidate_prediction_caches():
+    with _PREDICT_CACHE_LOCK:
+        _PREDICT_CACHE.clear()
+        _PREDICT_MONTHS_CACHE.clear()
+        _MARKETS_CACHE.clear()
+        _HIST_CACHE.clear()
+    with _AUX_CACHE_LOCK:
+        _RAINFALL_CACHE.clear()
+        _ARRIVAL_CACHE.clear()
+
+
+def _trigger_auto_sync_async():
+    """Run live price auto-sync in background at most once per 30 minutes."""
+    global _LAST_AUTO_SYNC_CHECK
+    now = time.time()
+    if (now - _LAST_AUTO_SYNC_CHECK) < 1800.0:
+        return
+    _LAST_AUTO_SYNC_CHECK = now
+
+    def _bg():
+        try:
+            from live_price_sync import auto_sync_if_needed
+            res = auto_sync_if_needed(max_age_hours=3)
+            if isinstance(res, dict) and res.get("records_updated"):
+                _invalidate_prediction_caches()
+        except Exception as e:
+            print(f"[auto_sync] {e}")
+
+    threading.Thread(target=_bg, daemon=True).start()
+
+
+def _get_lstm():
+    """Lazily load TensorFlow & LSTM weights on first inference (thread-safe)."""
+    global LSTM, _LSTM_LOAD_ATTEMPTED
+    if LSTM is not None:
+        return LSTM
+    if _LSTM_LOAD_ATTEMPTED:
+        return None
+    with _LSTM_LOCK:
+        if LSTM is not None:
+            return LSTM
+        if _LSTM_LOAD_ATTEMPTED:
+            return None
+        _LSTM_LOAD_ATTEMPTED = True
         try:
             lstm_config = joblib.load(os.path.join(MODEL_DIR, "lstm_config.pkl"))
             lstm = build_lstm_architecture(
@@ -617,30 +755,22 @@ def load_artifacts():
                 lstm_config["n_commodities"], lstm_config["emb_dim"],
             )
             lstm.load_weights(os.path.join(MODEL_DIR, "lstm_model.weights.h5"))
-            print("✅ LSTM model loaded successfully")
+            LSTM = lstm
+            print("✅ LSTM model loaded lazily on first use")
+            return LSTM
         except Exception as e:
             print(f"⚠️ LSTM model not loaded: {e}")
-            lstm = None
-            lstm_config = None
+            return None
 
-        commodity_scalers = joblib.load(os.path.join(MODEL_DIR, "commodity_scalers.pkl"))
-        commodity_le = joblib.load(os.path.join(MODEL_DIR, "commodity_label_encoder.pkl"))
-        feature_columns = joblib.load(os.path.join(MODEL_DIR, "feature_columns.pkl"))
 
-        # Load ARIMA models
-        arima_models = load_arima_models()
+def _predict_lstm_fast(lstm_model, seq_batch, comm_batch):
+    """Run direct TensorFlow forward pass (avoids Keras Model.predict() overhead)."""
+    import tensorflow as tf
+    x_seq = tf.convert_to_tensor(seq_batch, dtype=tf.float32)
+    x_comm = tf.convert_to_tensor(comm_batch, dtype=tf.int32)
+    out = lstm_model([x_seq, x_comm], training=False)
+    return out.numpy()
 
-        print(f"✅ Models loaded successfully!")
-        print(f"   Feature columns: {len(feature_columns)}")
-        print(f"   Commodities: {len(commodity_le.classes_)}")
-        print(f"   ARIMA models: {len(arima_models)}")
-        print(f"   LSTM available: {lstm is not None}")
-        
-        return lr, rf, xgb, lstm, commodity_scalers, commodity_le, feature_columns, arima_models
-    
-    except Exception as e:
-        print(f"❌ Error loading models: {e}")
-        return None, None, None, None, None, None, None, None
 
 print("Loading models...")
 LR, RF, XGB, LSTM, COMMODITY_SCALERS, COMMODITY_LE, FEATURE_COLUMNS, ARIMA_MODELS = load_artifacts()
@@ -654,8 +784,10 @@ def reload_models():
     """Re-load all model artifacts from disk into the live globals.
     Called by admin_training.py right after a retrain finishes, so
     predictions use the new models immediately without a server restart."""
-    global LR, RF, XGB, LSTM, COMMODITY_SCALERS, COMMODITY_LE, FEATURE_COLUMNS, ARIMA_MODELS, MODEL_METRICS
+    global LR, RF, XGB, LSTM, COMMODITY_SCALERS, COMMODITY_LE, FEATURE_COLUMNS, ARIMA_MODELS, MODEL_METRICS, _LSTM_LOAD_ATTEMPTED
+    _LSTM_LOAD_ATTEMPTED = False
     LR, RF, XGB, LSTM, COMMODITY_SCALERS, COMMODITY_LE, FEATURE_COLUMNS, ARIMA_MODELS = load_artifacts()
+    _invalidate_prediction_caches()
 
     metrics_path = os.path.join(MODEL_DIR, "model_metrics.json")
     if os.path.exists(metrics_path):
@@ -785,80 +917,94 @@ def get_arima_prediction(commodity, market, prices, steps=1):
 # ------------------------------------------------------------
 # Feature builders (same logic as the training pipeline)
 # ------------------------------------------------------------
-def build_feature_row(price_history, target_date, commodity, market, variety, feature_columns):
-    """Build feature row for prediction with proper handling of missing data"""
-    row = {}
-    hist = list(price_history)
-    
-    # If no history, use defaults
-    if not hist:
-        hist = [0] * max(LAG_DAYS)
-    
-    # Price lag features - handle short history
+_FEATURE_COL_INDEX_CACHE = {}
+
+
+def _get_feature_col_index(feature_columns):
+    fid = id(feature_columns)
+    cached = _FEATURE_COL_INDEX_CACHE.get(fid)
+    if cached is not None:
+        return cached
+    idx = {col: i for i, col in enumerate(feature_columns)}
+    _FEATURE_COL_INDEX_CACHE[fid] = idx
+    return idx
+
+
+def _build_feature_vector(price_history, target_date, commodity, market, variety, feature_columns,
+                          rainfall_override=None, arrival_override=None):
+    """O(1)-lookup vectorized feature builder returning a 1D float64 numpy array."""
+    col_idx = _get_feature_col_index(feature_columns)
+    vec = np.zeros(len(feature_columns), dtype=np.float64)
+    hist = price_history if price_history else [0] * max(LAG_DAYS)
+    n_hist = len(hist)
+    last_val = float(hist[-1]) if n_hist else 0.0
+
     for l in LAG_DAYS:
-        if len(hist) >= l:
-            row[f"Lag_{l}"] = hist[-l]
-        else:
-            row[f"Lag_{l}"] = hist[-1] if hist else 0
-    
-    # Rolling averages
-    row["Rolling_3"] = np.mean(hist[-3:]) if len(hist) >= 3 else (hist[-1] if hist else 0)
-    row["Rolling_5"] = np.mean(hist[-5:]) if len(hist) >= 5 else (hist[-1] if hist else 0)
-    row["Rolling_14"] = np.mean(hist[-14:]) if len(hist) >= 14 else (hist[-1] if hist else 0)
-    
-    # Date features
-    row["Year"] = target_date.year
-    row["Month"] = target_date.month
-    row["Day"] = target_date.day
-    row["DayOfYear"] = target_date.timetuple().tm_yday
-    row["WeekOfYear"] = target_date.isocalendar()[1]
-    row["Quarter"] = (target_date.month - 1) // 3 + 1
-    
-    # Get actual data from database if possible
-    row["Rainfall_mm"] = get_rainfall_for_commodity_market(commodity, market, target_date)
-    row["Festival_Flag"] = is_festival(target_date)
-    row["Arrival_Qty"] = get_arrival_qty(commodity, market, target_date, hist)
-    
-    df_row = pd.DataFrame([row])
-    
-    # One-hot encode categorical features
+        pos = col_idx.get(f"Lag_{l}")
+        if pos is not None:
+            vec[pos] = float(hist[-l]) if n_hist >= l else last_val
+
+    for name, win in (("Rolling_3", 3), ("Rolling_5", 5), ("Rolling_14", 14)):
+        pos = col_idx.get(name)
+        if pos is not None:
+            vec[pos] = float(np.mean(hist[-win:])) if n_hist >= win else last_val
+
+    for name, val in (
+        ("Year", target_date.year),
+        ("Month", target_date.month),
+        ("Day", target_date.day),
+        ("DayOfYear", target_date.timetuple().tm_yday),
+        ("WeekOfYear", target_date.isocalendar()[1]),
+        ("Quarter", (target_date.month - 1) // 3 + 1),
+    ):
+        pos = col_idx.get(name)
+        if pos is not None:
+            vec[pos] = float(val)
+
+    pos = col_idx.get("Rainfall_mm")
+    if pos is not None:
+        vec[pos] = float(rainfall_override) if rainfall_override is not None else get_rainfall_for_commodity_market(commodity, market, target_date)
+
+    pos = col_idx.get("Festival_Flag")
+    if pos is not None:
+        vec[pos] = float(is_festival(target_date))
+
+    pos = col_idx.get("Arrival_Qty")
+    if pos is not None:
+        vec[pos] = float(arrival_override) if arrival_override is not None else get_arrival_qty(commodity, market, target_date, hist)
+
     if commodity:
-        for col in feature_columns:
-            if col.startswith("Commodity_") and col == f"Commodity_{commodity}":
-                df_row[col] = 1
-    
+        pos = col_idx.get(f"Commodity_{commodity}")
+        if pos is not None:
+            vec[pos] = 1.0
     if market:
-        for col in feature_columns:
-            if col.startswith("Market_") and col == f"Market_{market}":
-                df_row[col] = 1
-    
+        pos = col_idx.get(f"Market_{market}")
+        if pos is not None:
+            vec[pos] = 1.0
     if variety:
-        for col in feature_columns:
-            if col.startswith("Variety_") and col == f"Variety_{variety}":
-                df_row[col] = 1
-    
+        pos = col_idx.get(f"Variety_{variety}")
+        if pos is not None:
+            vec[pos] = 1.0
+
     district = get_district(market) if market else "Dakshina Kannada"
-    for col in feature_columns:
-        if col.startswith("District_") and col == f"District_{district}":
-            df_row[col] = 1
-    
-    for col in feature_columns:
-        if col.startswith("State_") and col == "State_Karnataka":
-            df_row[col] = 1
-    
-    # Fill missing columns with 0
-    for col in feature_columns:
-        if col not in df_row.columns:
-            df_row[col] = 0
-    
-    missing_cols = set(feature_columns) - set(df_row.columns)
-    for col in missing_cols:
-        df_row[col] = 0
-    
-    return df_row[feature_columns].fillna(0)
+    pos = col_idx.get(f"District_{district}")
+    if pos is not None:
+        vec[pos] = 1.0
+    pos = col_idx.get("State_Karnataka")
+    if pos is not None:
+        vec[pos] = 1.0
+
+    return vec
+
+
+def build_feature_row(price_history, target_date, commodity, market, variety, feature_columns):
+    """Build feature DataFrame row for prediction (vectorized, zero redundant loops)."""
+    vec = _build_feature_vector(price_history, target_date, commodity, market, variety, feature_columns)
+    return pd.DataFrame([vec], columns=feature_columns)
+
 
 def build_lstm_sequence(price_history, target_date, commodity_code, commodity_scalers, feature_columns):
-    """Build LSTM sequence for prediction"""
+    """Build LSTM sequence for prediction without redundant DataFrames or DB queries."""
     needed = SEQ_LEN + MAX_LAG
     if len(price_history) < needed or commodity_code not in commodity_scalers:
         return None
@@ -867,20 +1013,19 @@ def build_lstm_sequence(price_history, target_date, commodity_code, commodity_sc
         return None
     
     sx = commodity_scalers[commodity_code]["x"]
-    rows = []
-    
-    for offset in range(SEQ_LEN, 0, -1):
-        hist_slice = price_history[: len(price_history) - offset + 1]
-        r = build_feature_row(
-            hist_slice, 
-            target_date - timedelta(days=offset-1),
-            None, None, None, 
-            feature_columns
+    n_prices = len(price_history)
+    rows = [
+        _build_feature_vector(
+            price_history[: n_prices - offset + 1],
+            target_date - timedelta(days=offset - 1),
+            None, None, None,
+            feature_columns,
         )
-        rows.append(r.values[0])
+        for offset in range(SEQ_LEN, 0, -1)
+    ]
     
-    seq_raw = np.array(rows, dtype=float)
-    seq_raw = np.nan_to_num(seq_raw, nan=0.0)
+    seq_raw = np.vstack(rows)
+    np.nan_to_num(seq_raw, nan=0.0, copy=False)
     expected_n = getattr(sx, "n_features_in_", seq_raw.shape[1])
     if seq_raw.shape[1] != expected_n:
         non_comm_idx = [i for i, c in enumerate(feature_columns) if not c.startswith("Commodity_")]
@@ -927,14 +1072,22 @@ def get_commodities():
         conn.close()
 
 def get_markets(commodity):
-    """Get all markets for a commodity"""
+    """Get all markets for a commodity (cached for 120s)."""
+    now = time.time()
+    with _PREDICT_CACHE_LOCK:
+        cached = _MARKETS_CACHE.get(commodity)
+        if cached and (now - cached["ts"]) < _PREDICT_CACHE_TTL:
+            return list(cached["data"])
     conn = get_db()
     try:
         rows = conn.execute(
             "SELECT DISTINCT Market FROM prices WHERE Commodity = ? ORDER BY Market", 
             (commodity,)
         ).fetchall()
-        return [r["Market"] for r in rows]
+        data = [r["Market"] for r in rows]
+        with _PREDICT_CACHE_LOCK:
+            _MARKETS_CACHE[commodity] = {"ts": now, "data": data}
+        return data
     except Exception as e:
         print(f"Error getting markets: {e}")
         return []
@@ -1319,7 +1472,7 @@ def login():
 
             log_activity(user[1], "login", f"User {user[1]} logged in", page="/dashboard", profile_image=user_avatar)
             flash('Login successful!', 'success')
-            return redirect(url_for('client_dashboard.client_dashboard'))
+            return redirect(url_for('solutions_hub'))
         else:
             flash('Invalid username or password!', 'danger')
     
@@ -1425,6 +1578,11 @@ def serve_sw():
     response.headers['Cache-Control'] = 'no-cache'
     return response
 
+
+@app.route('/offline.html')
+def serve_offline():
+    return render_template('offline.html')
+
 app.config.setdefault("SESSION_COOKIE_HTTPONLY", True)
 app.config.setdefault("SESSION_COOKIE_SAMESITE", "Lax")
 
@@ -1461,10 +1619,12 @@ def optimize_and_compress(response):
         "Content-Security-Policy",
         "default-src 'self' https: data: blob: 'unsafe-inline' 'unsafe-eval'"
     )
-    # 1. Long-lived cache headers for static assets (images, CSS, JS)
+    # 1. Cache headers: long-lived for static assets, no-store for sensitive auth/admin/user routes
     if request.path.startswith('/static/'):
-        if not any(request.path.endswith(ext) for ext in ['.html', '.json', 'sw.js']):
-            response.headers['Cache-Control'] = 'public, max-age=86400'
+        if not any(request.path.endswith(ext) for ext in ['.html', '.json', 'sw.js', 'service-worker.js']):
+            response.headers['Cache-Control'] = 'public, max-age=604800'
+    elif any(request.path.startswith(p) for p in ('/login', '/register', '/logout', '/admin', '/api/user', '/api/qr', '/api/assistant')):
+        response.headers['Cache-Control'] = 'no-store'
 
     # 2. Gzip compression for text, JSON, and HTML (80% bandwidth reduction on mobile)
     accept_encoding = request.headers.get('Accept-Encoding', '')
@@ -1549,6 +1709,63 @@ def landing():
     """Landing page - shown to unauthenticated users"""
     stats = get_stats()
     return render_template("landing.html", stats=stats)
+
+@app.route("/solutions")
+def solutions_hub():
+    """Post-login Agricultural Solutions hub with 4 animated module cards."""
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    return render_template("solutions_hub.html")
+
+
+@app.route("/api/user/profile", methods=["GET", "POST"])
+def api_user_profile():
+    """Get or update the logged-in user's username and email."""
+    if 'user_id' not in session:
+        return jsonify({"success": False, "error": "Unauthorized"}), 401
+
+    uid = session.get('user_id')
+    if uid == 'admin':
+        if request.method == 'GET':
+            return jsonify({"username": session.get('username', 'admin'), "email": "", "is_admin": True})
+        return jsonify({"success": False, "error": "Built-in admin account cannot be renamed."}), 400
+
+    conn = get_connection(USER_DB_PATH, timeout=30.0)
+    try:
+        if request.method == 'GET':
+            row = conn.execute("SELECT username, email, profile_image FROM users WHERE id = ?", (uid,)).fetchone()
+            if not row:
+                return jsonify({"success": False, "error": "User not found"}), 404
+            return jsonify({
+                "success": True,
+                "username": row["username"],
+                "email": row["email"] or "",
+                "profile_image": row["profile_image"] or "/static/img/default-avatar.png",
+            })
+
+        data = request.get_json(silent=True) or request.form
+        new_username = (data.get("username") or "").strip()
+        new_email = (data.get("email") or "").strip()
+        if not new_username or len(new_username) < 2:
+            return jsonify({"success": False, "error": "Username must be at least 2 characters."}), 400
+
+        dup = conn.execute(
+            "SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND id != ?",
+            (new_username, uid),
+        ).fetchone()
+        if dup:
+            return jsonify({"success": False, "error": "That username is already taken."}), 409
+
+        conn.execute(
+            "UPDATE users SET username = ?, email = ? WHERE id = ?",
+            (new_username, new_email or None, uid),
+        )
+        conn.commit()
+        session['username'] = new_username
+        return jsonify({"success": True, "username": new_username, "email": new_email})
+    finally:
+        conn.close()
+
 
 @app.route("/dashboard")
 def dashboard():
@@ -1710,6 +1927,16 @@ def api_predict():
             "models_loaded": False
         }), 503
 
+    cache_key = (commodity, market, month or "")
+    now = time.time()
+    with _PREDICT_CACHE_LOCK:
+        cached = _PREDICT_CACHE.get(cache_key)
+        if cached and (now - cached["ts"]) < _PREDICT_CACHE_TTL:
+            return jsonify(cached["data"])
+
+    # Trigger background price sync without blocking prediction latency
+    _trigger_auto_sync_async()
+
     # Get monthly stats if month is provided
     monthly_stats = None
     monthly_avg = None
@@ -1726,13 +1953,6 @@ def api_predict():
         }
         month_name = month_names.get(month, month)
 
-    # Automatically ensure live mandi prices are up to date
-    try:
-        from live_price_sync import auto_sync_if_needed
-        auto_sync_if_needed(max_age_hours=3)
-    except Exception as e:
-        print(f"[api_predict] Auto-sync check: {e}")
-
     # Get history for prediction
     history_rows = get_price_history(commodity, market, n=HISTORY_DAYS)
     
@@ -1741,8 +1961,13 @@ def api_predict():
         conn = get_db()
         try:
             fallback_rows = conn.execute(
-                """SELECT Date, Modal_Price, Variety, Arrival_Qty FROM prices
+                """SELECT Date,
+                          AVG(Modal_Price) AS Modal_Price,
+                          MAX(Variety) AS Variety,
+                          AVG(Arrival_Qty) AS Arrival_Qty
+                   FROM prices
                    WHERE Commodity = ?
+                   GROUP BY Date
                    ORDER BY Date DESC LIMIT ?""",
                 (commodity, HISTORY_DAYS)
             ).fetchall()
@@ -1775,81 +2000,90 @@ def api_predict():
         prices, target_date, commodity, market, variety, FEATURE_COLUMNS
     )
 
-    # Get predictions from all models
-    pred_lr = None
-    pred_rf = None
-    pred_xgb = None
-    pred_lstm = None
-    pred_arima = None
-    
-    try:
-        pred_lr = float(LR.predict(feature_row)[0])
-    except Exception as e:
-        print(f"LR prediction failed for {commodity}@{market}: {e}")
-    
-    try:
-        pred_rf = float(RF.predict(feature_row)[0])
-    except Exception as e:
-        print(f"RF prediction failed for {commodity}@{market}: {e}")
-    
-    try:
-        pred_xgb = float(XGB.predict(feature_row)[0])
-    except Exception as e:
-        print(f"XGB prediction failed for {commodity}@{market}: {e}")
+    # Execute independent models concurrently
+    def _run_lr():
+        try:
+            return float(LR.predict(feature_row)[0])
+        except Exception as e:
+            print(f"LR prediction failed for {commodity}@{market}: {e}")
+            return None
 
-    # LSTM prediction with fallback
-    try:
-        if COMMODITY_LE is not None and LSTM is not None:
-            commodity_code = COMMODITY_LE.transform([commodity])[0]
-            lstm_seq = build_lstm_sequence(
-                prices, target_date, commodity_code, COMMODITY_SCALERS, FEATURE_COLUMNS
-            )
-            if lstm_seq is not None:
-                comm_input = np.array([[commodity_code]])
-                lstm_pred_scaled = LSTM.predict([lstm_seq, comm_input], verbose=0)
-                sy = COMMODITY_SCALERS[commodity_code]["y"]
-                pred_lstm = float(sy.inverse_transform(lstm_pred_scaled)[0][0])
-                print(f"✅ LSTM prediction: {pred_lstm:.2f}")
-            else:
-                # Fallback if sequence building fails
-                pred_lstm = get_fallback_prediction(prices)
-                if pred_lstm:
-                    print(f"🔄 Using fallback LSTM prediction: {pred_lstm:.2f}")
-        else:
-            # LSTM not available, use fallback
-            pred_lstm = get_fallback_prediction(prices)
-            if pred_lstm:
-                print(f"🔄 Using fallback LSTM (model not available): {pred_lstm:.2f}")
-    except Exception as e:
-        print(f"LSTM prediction failed: {e}")
-        pred_lstm = get_fallback_prediction(prices)
-        if pred_lstm:
-            print(f"🔄 Using fallback LSTM (error recovery): {pred_lstm:.2f}")
+    def _run_rf():
+        try:
+            return float(RF.predict(feature_row)[0])
+        except Exception as e:
+            print(f"RF prediction failed for {commodity}@{market}: {e}")
+            return None
 
-    # ARIMA prediction with fallback
-    try:
-        pred_arima = get_arima_prediction(commodity, market, prices, steps=1)
-        if pred_arima is not None and pred_arima > 0:
-            print(f"✅ ARIMA prediction: {pred_arima:.2f}")
-        else:
-            pred_arima = get_fallback_prediction(prices)
-            if pred_arima:
-                print(f"🔄 Using fallback ARIMA prediction: {pred_arima:.2f}")
-    except Exception as e:
-        print(f"ARIMA prediction failed: {e}")
-        pred_arima = get_fallback_prediction(prices)
-        if pred_arima:
-            print(f"🔄 Using fallback ARIMA (error recovery): {pred_arima:.2f}")
+    def _run_xgb():
+        try:
+            return float(XGB.predict(feature_row)[0])
+        except Exception as e:
+            print(f"XGB prediction failed for {commodity}@{market}: {e}")
+            return None
 
-    # Collect all valid predictions
-    valid_preds = [p for p in [pred_lr, pred_rf, pred_xgb, pred_lstm, pred_arima] if p is not None]
-    
+    def _run_lstm():
+        try:
+            lstm_model = _get_lstm()
+            if COMMODITY_LE is not None and lstm_model is not None:
+                commodity_code = COMMODITY_LE.transform([commodity])[0]
+                lstm_seq = build_lstm_sequence(
+                    prices, target_date, commodity_code, COMMODITY_SCALERS, FEATURE_COLUMNS
+                )
+                if lstm_seq is not None:
+                    comm_input = np.array([[commodity_code]], dtype=np.int32)
+                    lstm_pred_scaled = _predict_lstm_fast(lstm_model, lstm_seq, comm_input)
+                    sy = COMMODITY_SCALERS[commodity_code]["y"]
+                    val = float(sy.inverse_transform(lstm_pred_scaled)[0][0])
+                    print(f"✅ LSTM prediction: {val:.2f}")
+                    return val
+            return get_fallback_prediction(prices)
+        except Exception as e:
+            print(f"LSTM prediction failed: {e}")
+            return get_fallback_prediction(prices)
+
+    def _run_arima():
+        try:
+            val = get_arima_prediction(commodity, market, prices, steps=1)
+            if val is not None and val > 0:
+                print(f"✅ ARIMA prediction: {val:.2f}")
+                return val
+            return get_fallback_prediction(prices)
+        except Exception as e:
+            print(f"ARIMA prediction failed: {e}")
+            return get_fallback_prediction(prices)
+
+    f_lr = _MODEL_EXECUTOR.submit(_run_lr)
+    f_rf = _MODEL_EXECUTOR.submit(_run_rf)
+    f_xgb = _MODEL_EXECUTOR.submit(_run_xgb)
+    f_lstm = _MODEL_EXECUTOR.submit(_run_lstm)
+    f_arima = _MODEL_EXECUTOR.submit(_run_arima)
+
+    pred_lr = f_lr.result()
+    pred_rf = f_rf.result()
+    pred_xgb = f_xgb.result()
+    pred_lstm = f_lstm.result()
+    pred_arima = f_arima.result()
+
+    # Sanity-filter predictions against the commodity's own observed price scale
+    # to prevent global cross-commodity models from skewing low-priced crops (e.g. Coconut)
+    pos_prices = [float(p) for p in prices if p is not None and p > 0]
+    recent_med = float(np.median(pos_prices[-30:])) if pos_prices else 1000.0
+    low_bound = max(1.0, recent_med * 0.35)
+    high_bound = max(recent_med * 2.5, 10.0)
+
+    raw_preds = [pred_lr, pred_rf, pred_xgb, pred_lstm, pred_arima]
+    valid_preds = [p for p in raw_preds if p is not None and p > 0]
+    sane_preds = [p for p in valid_preds if low_bound <= p <= high_bound]
+    if not sane_preds:
+        sane_preds = valid_preds
+
     # Calculate total models
     total_models = 5
     models_working = len(valid_preds)
     
-    if valid_preds:
-        predicted_price = float(np.mean(valid_preds))
+    if sane_preds:
+        predicted_price = float(np.mean(sane_preds))
         predicted_price = max(predicted_price, 0.1)
     else:
         pred_prices = prices[-7:] if len(prices) >= 7 else prices
@@ -1975,7 +2209,98 @@ def api_predict():
 
     # Convert any remaining numpy types to Python native types
     response = convert_to_serializable(response)
+    with _PREDICT_CACHE_LOCK:
+        if len(_PREDICT_CACHE) > 256:
+            _PREDICT_CACHE.clear()
+        _PREDICT_CACHE[cache_key] = {"ts": time.time(), "data": response}
     return jsonify(response)
+
+
+@app.route("/api/predict-stream")
+def api_predict_stream():
+    """Progressive NDJSON stream for Model Comparison: yields each model's result as soon as it completes."""
+    if 'user_id' not in session:
+        return jsonify({"error": "Unauthorized"}), 401
+
+    from flask import Response, stream_with_context
+    from concurrent.futures import as_completed
+
+    commodity = request.args.get("commodity")
+    market = request.args.get("market")
+    month = request.args.get("month")
+
+    if not commodity or not market:
+        return jsonify({"error": "commodity and market are required"}), 400
+    if LR is None:
+        return jsonify({"error": "Models not loaded"}), 503
+
+    cache_key = (commodity, market, month or "")
+    now = time.time()
+    with _PREDICT_CACHE_LOCK:
+        cached = _PREDICT_CACHE.get(cache_key)
+        if cached and (now - cached["ts"]) < _PREDICT_CACHE_TTL:
+            data = cached["data"]
+            def _emit_cached():
+                for mkey in ("linear_regression", "random_forest", "xgboost", "arima", "lstm"):
+                    yield json.dumps({"event": "model", "model": mkey, "price": data["model_predictions"].get(mkey), "metrics": data["model_metrics"].get(mkey)}) + "\n"
+                yield json.dumps({"event": "done", "data": data}) + "\n"
+            return Response(stream_with_context(_emit_cached()), mimetype="application/x-ndjson")
+
+    monthly_stats = get_monthly_stats(commodity, market, month) if month else None
+    monthly_avg = monthly_stats["avg"] if monthly_stats else None
+    history_rows = get_price_history(commodity, market, n=HISTORY_DAYS)
+    if len(history_rows) < MAX_LAG:
+        return jsonify({"error": "Insufficient history"}), 400
+
+    variety = history_rows[-1]["Variety"] if history_rows else "Local"
+    prices = [r["Modal_Price"] for r in history_rows]
+    target_date = datetime.today()
+    seasonal_data = get_seasonal_pattern(commodity, market, target_date)
+    seasonal_avg = float(np.mean([r["Modal_Price"] for r in seasonal_data])) if seasonal_data else None
+    baseline = monthly_avg if monthly_avg else (seasonal_avg or prices[-1])
+    feature_row = build_feature_row(prices, target_date, commodity, market, variety, FEATURE_COLUMNS)
+
+    def _generate():
+        model_preds = {}
+        tasks = {
+            _MODEL_EXECUTOR.submit(lambda: float(LR.predict(feature_row)[0])): "linear_regression",
+            _MODEL_EXECUTOR.submit(lambda: float(RF.predict(feature_row)[0])): "random_forest",
+            _MODEL_EXECUTOR.submit(lambda: float(XGB.predict(feature_row)[0])): "xgboost",
+            _MODEL_EXECUTOR.submit(lambda: get_arima_prediction(commodity, market, prices, steps=1) or get_fallback_prediction(prices)): "arima",
+        }
+        def _lstm_task():
+            lstm_model = _get_lstm()
+            if COMMODITY_LE is not None and lstm_model is not None:
+                cc = COMMODITY_LE.transform([commodity])[0]
+                seq = build_lstm_sequence(prices, target_date, cc, COMMODITY_SCALERS, FEATURE_COLUMNS)
+                if seq is not None:
+                    out = _predict_lstm_fast(lstm_model, seq, np.array([[cc]], dtype=np.int32))
+                    return float(COMMODITY_SCALERS[cc]["y"].inverse_transform(out)[0][0])
+            return get_fallback_prediction(prices)
+        tasks[_MODEL_EXECUTOR.submit(_lstm_task)] = "lstm"
+
+        for fut in as_completed(tasks):
+            mkey = tasks[fut]
+            try:
+                val = fut.result()
+            except Exception:
+                val = get_fallback_prediction(prices) if mkey in ("lstm", "arima") else None
+            model_preds[mkey] = val
+            m_metrics = compute_dynamic_model_metrics({mkey: val}, baseline).get(mkey)
+            yield json.dumps({"event": "model", "model": mkey, "price": convert_to_serializable(val), "metrics": convert_to_serializable(m_metrics)}) + "\n"
+
+        dynamic_metrics = compute_dynamic_model_metrics(model_preds, baseline)
+        best_key, best_rmse, best_mae = get_best_model_from_metrics(dynamic_metrics)
+        summary = convert_to_serializable({
+            "model_predictions": model_preds,
+            "model_metrics": dynamic_metrics,
+            "best_model": best_key,
+            "best_model_rmse": best_rmse,
+            "best_model_mae": best_mae,
+        })
+        yield json.dumps({"event": "done", "data": summary}) + "\n"
+
+    return Response(stream_with_context(_generate()), mimetype="application/x-ndjson")
 
 @app.route("/api/predict-months")
 def api_predict_months():
@@ -2002,12 +2327,14 @@ def api_predict_months():
             "models_loaded": False
         }), 503
 
-    # Automatically ensure live mandi prices are up to date
-    try:
-        from live_price_sync import auto_sync_if_needed
-        auto_sync_if_needed(max_age_hours=3)
-    except Exception as e:
-        pass
+    cache_key = (commodity, market, str(month))
+    now = time.time()
+    with _PREDICT_CACHE_LOCK:
+        cached = _PREDICT_MONTHS_CACHE.get(cache_key)
+        if cached and (now - cached["ts"]) < _PREDICT_CACHE_TTL:
+            return jsonify(cached["data"])
+
+    _trigger_auto_sync_async()
 
     # Get price history
     history_rows = get_price_history(commodity, market, n=HISTORY_DAYS)
@@ -2017,8 +2344,13 @@ def api_predict_months():
         conn = get_db()
         try:
             fallback_rows = conn.execute(
-                """SELECT Date, Modal_Price, Variety, Arrival_Qty FROM prices
+                """SELECT Date,
+                          AVG(Modal_Price) AS Modal_Price,
+                          MAX(Variety) AS Variety,
+                          AVG(Arrival_Qty) AS Arrival_Qty
+                   FROM prices
                    WHERE Commodity = ?
+                   GROUP BY Date
                    ORDER BY Date DESC LIMIT ?""",
                 (commodity, HISTORY_DAYS)
             ).fetchall()
@@ -2064,67 +2396,113 @@ def api_predict_months():
         return jsonify({"error": "Month must be between 1 and 12."}), 400
 
     months_seq = get_next_n_months(month_int, n=5)
+    target_dates = [datetime(yr, mo, 15) for (yr, mo) in months_seq]
+    days_ahead_list = [max((td - last_known_date).days, 1) for td in target_dates]
+
+    # Build a single batched feature matrix (5 x n_features)
+    batch_vecs = [
+        _build_feature_vector(prices, td, commodity, market, variety, FEATURE_COLUMNS)
+        for td in target_dates
+    ]
+    X_batch = pd.DataFrame(batch_vecs, columns=FEATURE_COLUMNS)
+
+    def _batch_lr():
+        try:
+            return [float(x) for x in LR.predict(X_batch)]
+        except Exception as e:
+            print(f"LR batch month prediction failed: {e}")
+            return [None] * len(months_seq)
+
+    def _batch_rf():
+        try:
+            return [float(x) for x in RF.predict(X_batch)]
+        except Exception as e:
+            print(f"RF batch month prediction failed: {e}")
+            return [None] * len(months_seq)
+
+    def _batch_xgb():
+        try:
+            return [float(x) for x in XGB.predict(X_batch)]
+        except Exception as e:
+            print(f"XGB batch month prediction failed: {e}")
+            return [None] * len(months_seq)
+
+    def _batch_lstm():
+        fallback = get_fallback_prediction(prices)
+        try:
+            lstm_model = _get_lstm()
+            if COMMODITY_LE is not None and lstm_model is not None:
+                cc = COMMODITY_LE.transform([commodity])[0]
+                seqs = []
+                valid_idx = []
+                for idx, td in enumerate(target_dates):
+                    s = build_lstm_sequence(prices, td, cc, COMMODITY_SCALERS, FEATURE_COLUMNS)
+                    if s is not None:
+                        seqs.append(s[0])
+                        valid_idx.append(idx)
+                out = [fallback] * len(months_seq)
+                if seqs:
+                    seq_batch = np.stack(seqs, axis=0)
+                    comm_batch = np.full((len(seqs), 1), cc, dtype=np.int32)
+                    preds_scaled = _predict_lstm_fast(lstm_model, seq_batch, comm_batch)
+                    sy = COMMODITY_SCALERS[cc]["y"]
+                    inv = sy.inverse_transform(preds_scaled)
+                    for j, idx in enumerate(valid_idx):
+                        out[idx] = float(inv[j][0])
+                return out
+        except Exception as e:
+            print(f"LSTM batch month prediction failed: {e}")
+        return [fallback] * len(months_seq)
+
+    def _batch_arima():
+        fallback = get_fallback_prediction(prices)
+        max_steps = max(days_ahead_list) if days_ahead_list else 1
+        key = f"{commodity}_{market}"
+        if key in ARIMA_MODELS:
+            try:
+                model_fit = ARIMA_MODELS[key]["model"]
+                fc = model_fit.forecast(steps=max_steps)
+                out = []
+                for d in days_ahead_list:
+                    idx = min(d - 1, len(fc) - 1)
+                    val = float(fc.iloc[idx]) if hasattr(fc, "iloc") else float(fc[idx])
+                    out.append(val if val > 0 else fallback)
+                return out
+            except Exception as e:
+                print(f"ARIMA batch month prediction failed: {e}")
+        return [fallback] * len(months_seq)
+
+    f_lr = _MODEL_EXECUTOR.submit(_batch_lr)
+    f_rf = _MODEL_EXECUTOR.submit(_batch_rf)
+    f_xgb = _MODEL_EXECUTOR.submit(_batch_xgb)
+    f_lstm = _MODEL_EXECUTOR.submit(_batch_lstm)
+    f_arima = _MODEL_EXECUTOR.submit(_batch_arima)
+
+    lr_vals = f_lr.result()
+    rf_vals = f_rf.result()
+    xgb_vals = f_xgb.result()
+    lstm_vals = f_lstm.result()
+    arima_vals = f_arima.result()
+
     monthly_table = []
-
-    for (yr, mo) in months_seq:
-        target_date = datetime(yr, mo, 15)
-        days_ahead = max((target_date - last_known_date).days, 1)
-
-        feature_row = build_feature_row(prices, target_date, commodity, market, variety, FEATURE_COLUMNS)
-
-        preds = {}
-        
-        # Linear Regression
-        try:
-            preds["linear_regression"] = float(LR.predict(feature_row)[0])
-        except Exception as e:
-            print(f"LR month prediction failed: {e}")
-            preds["linear_regression"] = None
-
-        # Random Forest
-        try:
-            preds["random_forest"] = float(RF.predict(feature_row)[0])
-        except Exception as e:
-            print(f"RF month prediction failed: {e}")
-            preds["random_forest"] = None
-
-        # XGBoost
-        try:
-            preds["xgboost"] = float(XGB.predict(feature_row)[0])
-        except Exception as e:
-            print(f"XGB month prediction failed: {e}")
-            preds["xgboost"] = None
-
-        # LSTM
-        try:
-            if COMMODITY_LE is not None and LSTM is not None:
-                commodity_code = COMMODITY_LE.transform([commodity])[0]
-                lstm_seq = build_lstm_sequence(prices, target_date, commodity_code, COMMODITY_SCALERS, FEATURE_COLUMNS)
-                if lstm_seq is not None:
-                    comm_input = np.array([[commodity_code]])
-                    lstm_pred_scaled = LSTM.predict([lstm_seq, comm_input], verbose=0)
-                    sy = COMMODITY_SCALERS[commodity_code]["y"]
-                    preds["lstm"] = float(sy.inverse_transform(lstm_pred_scaled)[0][0])
-                else:
-                    preds["lstm"] = get_fallback_prediction(prices)
-            else:
-                preds["lstm"] = get_fallback_prediction(prices)
-        except Exception as e:
-            print(f"LSTM month prediction failed: {e}")
-            preds["lstm"] = get_fallback_prediction(prices)
-
-        # ARIMA
-        try:
-            arima_pred = get_arima_prediction(commodity, market, prices, steps=days_ahead)
-            preds["arima"] = arima_pred if arima_pred and arima_pred > 0 else get_fallback_prediction(prices)
-        except Exception as e:
-            print(f"ARIMA month prediction failed: {e}")
-            preds["arima"] = get_fallback_prediction(prices)
+    for i, (yr, mo) in enumerate(months_seq):
+        preds = {
+            "linear_regression": lr_vals[i],
+            "random_forest": rf_vals[i],
+            "xgboost": xgb_vals[i],
+            "lstm": lstm_vals[i],
+            "arima": arima_vals[i],
+        }
 
         # Get monthly stats for this month
         monthly_stats = get_monthly_stats(commodity, market, f"{mo:02d}")
+        pos_prices = [float(p) for p in prices if p is not None and p > 0]
+        recent_med = float(np.median(pos_prices[-30:])) if pos_prices else 1000.0
+        low_b = max(1.0, recent_med * 0.35)
+        high_b = max(recent_med * 2.5, 10.0)
         valid_preds = [v for v in preds.values() if v is not None and v > 0]
-        model_avg = float(np.mean(valid_preds)) if valid_preds else None
+        sane_preds = [v for v in valid_preds if low_b <= v <= high_b] or valid_preds
+        model_avg = float(np.mean(sane_preds)) if sane_preds else None
 
         # Combine with historical average if available
         if monthly_stats and monthly_stats.get("avg"):
@@ -2183,6 +2561,10 @@ def api_predict_months():
         print(f"Could not log predict-months activity: {e}")
 
     response = convert_to_serializable(response)
+    with _PREDICT_CACHE_LOCK:
+        if len(_PREDICT_MONTHS_CACHE) > 256:
+            _PREDICT_MONTHS_CACHE.clear()
+        _PREDICT_MONTHS_CACHE[cache_key] = {"ts": time.time(), "data": response}
     return jsonify(response)
 
 @app.route("/api/historical-price")
@@ -2229,28 +2611,25 @@ def api_historical_price():
             
             if rows_all:
                 print(f"✅ Found {len(rows_all)} total records for {commodity} @ {market}")
-                # Group by year and month
+                # Group strictly by calendar year so Yearly Comparison never duplicates a year
                 yearly_data = {}
                 for row in rows_all:
                     year = row["Year"]
-                    month_from_data = row["Month"]
                     price = row["Modal_Price"]
-                    key = f"{year}_{month_from_data}"
-                    if key not in yearly_data:
-                        yearly_data[key] = {"year": year, "month": month_from_data, "prices": [], "dates": []}
-                    yearly_data[key]["prices"].append(price)
-                    yearly_data[key]["dates"].append(row["Date"])
+                    if year not in yearly_data:
+                        yearly_data[year] = {"year": year, "prices": [], "dates": []}
+                    yearly_data[year]["prices"].append(price)
+                    yearly_data[year]["dates"].append(row["Date"])
                 
-                # Calculate averages per year-month
+                # Calculate averages per year
                 result_data = []
                 all_prices = []
-                for key, data in sorted(yearly_data.items()):
+                for year_key, data in sorted(yearly_data.items()):
                     year_prices = data["prices"]
                     avg_price = np.mean(year_prices)
                     all_prices.extend(year_prices)
                     result_data.append({
                         "year": int(data["year"]),
-                        "month": data["month"],
                         "price": float(round(avg_price, 2)),
                         "record_count": int(len(year_prices)),
                         "min": float(round(min(year_prices), 2)),
@@ -2383,18 +2762,19 @@ def api_historical_price():
 def api_model_check():
     """Check if models are loaded properly"""
     missing = validate_models()
+    lstm_ready = (LSTM is not None) or os.path.exists(os.path.join(MODEL_DIR, "lstm_model.weights.h5"))
     return jsonify({
         "models_loaded": LR is not None,
         "missing_files": missing,
         "feature_count": len(FEATURE_COLUMNS) if FEATURE_COLUMNS else 0,
         "commodities": len(COMMODITY_LE.classes_) if COMMODITY_LE is not None else 0,
         "arima_models": len(ARIMA_MODELS),
-        "lstm_available": LSTM is not None,
+        "lstm_available": lstm_ready,
         "models_available": {
             "linear_regression": LR is not None,
             "random_forest": RF is not None,
             "xgboost": XGB is not None,
-            "lstm": LSTM is not None,
+            "lstm": lstm_ready,
             "arima": len(ARIMA_MODELS) > 0,
             "scalers": COMMODITY_SCALERS is not None,
             "label_encoder": COMMODITY_LE is not None,
@@ -2525,6 +2905,7 @@ if __name__ == "__main__":
     threading.Thread(target=background_live_price_sync, daemon=True).start()
 
     start_simulator_if_enabled()
+    start_daily_summary_scheduler()
 
     host = os.environ.get('HOST', '0.0.0.0')
     port = int(os.environ.get('PORT', 5000))

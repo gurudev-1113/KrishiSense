@@ -326,7 +326,7 @@ footer { text-align:center; padding:34px; color:var(--text-muted); font-size:0.8
     <a href="#modules" class="nav-desktop-link" data-i18n="nav.modules">Modules</a>
     <a href="#hardware" class="nav-desktop-link" data-i18n="nav.hardware">Hardware</a>
     {% if session.get('user_id') %}
-      <a href="{{ url_for('client_dashboard.client_dashboard') }}" class="cta" data-i18n="nav.dashboard">Dashboard</a>
+      <a href="{{ url_for('solutions_hub') }}" class="cta" data-i18n="nav.dashboard">Dashboard</a>
     {% else %}
       <a href="{{ url_for('login') }}" class="nav-login-link" data-i18n="nav.login">Login</a>
       <a href="{{ url_for('register') }}" class="cta" data-i18n="nav.getstarted">Get Started</a>
@@ -335,15 +335,12 @@ footer { text-align:center; padding:34px; color:var(--text-muted); font-size:0.8
 </nav>
 
 <section class="hero">
-  <div style="margin-bottom: 24px;">
-    <img src="{{ url_for('static', filename='img/logo.png') }}?v=3" alt="KrishiSense Emblem" style="width: 130px; height: 130px; border-radius: 50%; background: #ffffff; padding: 4px; box-shadow: 0 12px 36px rgba(10, 61, 36, 0.22); border: 3px solid var(--gold); display: inline-block;">
-  </div>
   <div class="badge" data-i18n="hero.badge">POT-SCALE SMART FARMING KIT &middot; IOT + MACHINE LEARNING</div>
   <h1>One plant pot. <span>Four decisions</span>, no longer made blind.</h1>
   <p data-i18n="hero.desc">KrishiSense closes the loop on what to sow, when to water, whether a leaf spot matters, and when to sell &mdash; with a live sensor node, a crop recommender, a leaf disease detector and a mandi price forecaster in one integrated system.</p>
   <div class="hero-actions">
     {% if session.get('user_id') %}
-      <a href="{{ url_for('client_dashboard.client_dashboard') if session.get('user_id') else url_for('login') }}" class="btn btn-primary"><i class="fa-solid fa-table-columns"></i> Open Dashboard</a>
+      <a href="{{ url_for('solutions_hub') }}" class="btn btn-primary"><i class="fa-solid fa-table-columns"></i> Open Solutions</a>
     {% else %}
       <a href="{{ url_for('register') }}" class="btn btn-primary"><i class="fas fa-arrow-right"></i> Get Started</a>
       <a href="{{ url_for('login') }}" class="btn btn-outline"><i class="fas fa-right-to-bracket"></i> Login</a>
