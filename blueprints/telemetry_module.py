@@ -392,6 +392,8 @@ def api_latest():
     return jsonify({
         **row_dict,
         "node_online": online,
+        "is_stale": not online,
+        "freshness_status": "live" if online else "stale",
         "seconds_since_last_seen": seconds_ago,
         "serial_status": serial_status,
     })
@@ -539,30 +541,58 @@ def start_simulator_if_enabled():
 
 @telemetry_bp.route("/api/plant-health")
 def api_plant_health():
+    if "user_id" not in session:
+        return jsonify({"error": "Authentication required"}), 401
     try:
         from blueprints.hardware_serial import get_plant_health_state, _score_plant_health, _load_plant_health_model
         state = get_plant_health_state()
         if state.get("status") in ("healthy", "attention"):
             return jsonify(state)
 
-        # Fallback to recent database readings if hardware reader is warming up or restarted
+        # Fallback to recent valid (non-quarantined) database readings ONLY if fresh (< 300s)
         conn = get_db()
         rows = conn.execute(
-            "SELECT ph, air_temp_c, humidity_pct, moisture_pct FROM readings ORDER BY id DESC LIMIT 10"
+            "SELECT ts, ph, air_temp_c, humidity_pct, moisture_pct FROM readings WHERE COALESCE(quarantined, 0) = 0 ORDER BY id DESC LIMIT 10"
         ).fetchall()
         conn.close()
 
         if len(rows) >= 5:
+            latest_ts = rows[0][0]
+            try:
+                age_sec = (datetime.utcnow() - datetime.fromisoformat(str(latest_ts))).total_seconds()
+            except Exception:
+                age_sec = None
+            if age_sec is None or age_sec > 300.0:
+                return jsonify({
+                    "status": "stale",
+                    "is_stale": True,
+                    "last_reading_ts": latest_ts,
+                    "seconds_since_last_seen": round(max(0.0, age_sec), 1) if age_sec is not None else None,
+                    "message": f"Sensor node is offline/stale; last valid reading was at {latest_ts}."
+                })
+
+            ph_vals = [r[1] for r in rows if r[1] is not None]
+            temp_vals = [r[2] for r in rows if r[2] is not None]
+            hum_vals = [r[3] for r in rows if r[3] is not None]
+            moist_vals = [r[4] for r in rows if r[4] is not None]
+            if not (ph_vals and temp_vals and hum_vals and moist_vals):
+                return jsonify({
+                    "status": "unavailable",
+                    "message": "Incomplete sensor readings; cannot compute plant health reliably."
+                })
+
             import numpy as np
             _load_plant_health_model()
             avg = {
-                "ph": float(np.mean([r[0] for r in rows if r[0] is not None] or [7.0])),
-                "temperature": float(np.mean([r[1] for r in rows if r[1] is not None] or [28.0])),
-                "humidity": float(np.mean([r[2] for r in rows if r[2] is not None] or [65.0])),
-                "water_needed": float(np.mean([1 if (r[3] is not None and r[3] < 35) else 0 for r in rows])),
+                "ph": float(np.mean(ph_vals)),
+                "temperature": float(np.mean(temp_vals)),
+                "humidity": float(np.mean(hum_vals)),
+                "water_needed": float(np.mean([1 if m < 35 else 0 for m in moist_vals])),
             }
             res = _score_plant_health(avg)
             res["averaged_over"] = len(rows)
+            res["is_stale"] = False
+            res["last_reading_ts"] = latest_ts
             return jsonify(res)
 
         return jsonify(state)

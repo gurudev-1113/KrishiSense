@@ -847,14 +847,52 @@
             </div>
         </div>
 
+        <!-- ACTUAL VERIFIED MARKET PRICE CARD (Separated from AI Prediction) -->
+        <div id="actualMarketCard" style="display:none; background:#f8fafc; border:1px solid #cbd5e1; border-left:5px solid #059669; border-radius:12px; padding:16px 18px; margin-bottom:18px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <span style="background:#059669; color:#fff; font-size:0.72rem; font-weight:800; padding:4px 10px; border-radius:999px; letter-spacing:0.05em;">ACTUAL MARKET PRICE</span>
+                    <span id="actualMarketMeta" style="font-size:0.85rem; font-weight:700; color:#1e293b;">—</span>
+                </div>
+                <span id="actualMarketSource" style="font-size:0.75rem; font-weight:600; color:#475569; background:#e2e8f0; padding:3px 9px; border-radius:8px;">Source: —</span>
+            </div>
+            <div id="actualMarketWarning" style="display:none; background:#fef3c7; color:#92400e; border:1px solid #fcd34d; border-radius:8px; padding:8px 12px; font-size:0.82rem; font-weight:700; margin-bottom:10px;"></div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:10px;">
+                <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:10px;">
+                    <div style="font-size:0.72rem; color:#64748b; font-weight:700;">VERIFIED MODAL</div>
+                    <div id="actualModalVal" style="font-size:1.15rem; font-weight:800; color:#065f46;">—</div>
+                </div>
+                <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:10px;">
+                    <div style="font-size:0.72rem; color:#64748b; font-weight:700;">MIN PRICE</div>
+                    <div id="actualMinVal" style="font-size:1.05rem; font-weight:700; color:#334155;">—</div>
+                </div>
+                <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:10px;">
+                    <div style="font-size:0.72rem; color:#64748b; font-weight:700;">MAX PRICE</div>
+                    <div id="actualMaxVal" style="font-size:1.05rem; font-weight:700; color:#334155;">—</div>
+                </div>
+                <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:10px;">
+                    <div style="font-size:0.72rem; color:#64748b; font-weight:700;">MARKET DATE</div>
+                    <div id="actualDateVal" style="font-size:0.95rem; font-weight:700; color:#334155;">—</div>
+                </div>
+                <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:10px;">
+                    <div style="font-size:0.72rem; color:#64748b; font-weight:700;">VARIETY / UNIT</div>
+                    <div id="actualVarietyVal" style="font-size:0.9rem; font-weight:700; color:#334155;">—</div>
+                </div>
+            </div>
+            <div id="dataReliabilityBar" style="margin-top:10px; padding-top:8px; border-top:1px dashed #cbd5e1; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:0.76rem; color:#475569;">
+                <span id="reliabilitySourceStatus">Data Reliability: Checking...</span>
+                <span id="reliabilityModelStatus">ML Forecast — Not an actual mandi price</span>
+            </div>
+        </div>
+
         <!-- Info Grid -->
         <div class="info-grid-dashboard">
             <div class="info-item-dashboard">
-                <div class="label" id="priceLabel">Current Price</div>
+                <div class="label" id="priceLabel">Reference Price</div>
                 <div class="value" id="lastPrice">—</div>
             </div>
             <div class="info-item-dashboard">
-                <div class="label" id="predLabel">Predicted Price</div>
+                <div class="label" id="predLabel">AI-Predicted Future Price</div>
                 <div class="value gold" id="predictedPrice">—</div>
             </div>
             <div class="info-item-dashboard">
@@ -1737,6 +1775,42 @@ function displayPredictionResult(data) {
     }
 
     document.getElementById('lastPrice').textContent = data.last_price ? '₹' + Number(data.last_price).toFixed(2) : '—';
+
+    var actCard = document.getElementById('actualMarketCard');
+    var act = data.actual_market_price;
+    if (actCard && act) {
+        actCard.style.display = 'block';
+        document.getElementById('actualMarketMeta').textContent =
+            (data.commodity || '') + ' @ ' + (act.market || data.market || '') + (act.district ? ' (' + act.district + ')' : '');
+        document.getElementById('actualMarketSource').textContent = 'Source: ' + (act.source || 'Unavailable');
+        document.getElementById('actualModalVal').textContent = act.modal_price ? '₹' + Number(act.modal_price).toFixed(2) : 'Unavailable';
+        document.getElementById('actualMinVal').textContent = act.min_price ? '₹' + Number(act.min_price).toFixed(2) : '—';
+        document.getElementById('actualMaxVal').textContent = act.max_price ? '₹' + Number(act.max_price).toFixed(2) : '—';
+        document.getElementById('actualDateVal').textContent = act.date || 'No verified record';
+        document.getElementById('actualVarietyVal').textContent = (act.variety || '—') + ' · ' + (act.unit || 'INR/Quintal');
+        var warnEl = document.getElementById('actualMarketWarning');
+        if (!act.available_today) {
+            warnEl.style.display = 'block';
+            warnEl.textContent = act.message || "Today's market price is not currently available.";
+        } else {
+            warnEl.style.display = 'none';
+        }
+        var relSrcEl = document.getElementById('reliabilitySourceStatus');
+        var relModEl = document.getElementById('reliabilityModelStatus');
+        if (relSrcEl) {
+            var syncTxt = act.last_synced_at ? (' · Last Sync: ' + act.last_synced_at) : '';
+            relSrcEl.textContent = (act.available ? 'Verified Source: ' + (act.source || 'Agmarknet') : 'Source: Unavailable') +
+                ' · Coverage: ' + (data.data_points || 0) + ' records' + syncTxt;
+        }
+        if (relModEl) {
+            var predInfo = data.prediction || {};
+            relModEl.textContent = predInfo.available === false
+                ? ('ML Forecast Unavailable: ' + (predInfo.reason || 'Insufficient history'))
+                : 'ML Forecast — Not an actual mandi price';
+        }
+    } else if (actCard) {
+        actCard.style.display = 'none';
+    }
     
     var predictedPrice = data.predicted_price;
     if (predictedPrice && !isNaN(predictedPrice)) {

@@ -11,8 +11,42 @@ Provides:
 import os
 import json
 import sqlite3
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from flask import Blueprint, render_template, request, jsonify, session, redirect, url_for
+
+IST_TZ = timezone(timedelta(hours=5, minutes=30))
+
+
+def _utc_to_ist(dt_str):
+    """Parse a stored UTC timestamp string and convert it to IST (Asia/Kolkata)."""
+    if not dt_str:
+        return None
+    s = str(dt_str).strip()
+    try:
+        clean = s[:-1] + "+00:00" if s.endswith("Z") else s
+        if len(clean) >= 19:
+            dt = datetime.fromisoformat(clean)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt.astimezone(IST_TZ)
+    except Exception:
+        pass
+    return None
+
+
+def _format_ist_time(dt_str):
+    """Return 'HH:MM AM/PM' in IST for a stored UTC timestamp string."""
+    dt_ist = _utc_to_ist(dt_str)
+    if dt_ist is not None:
+        return dt_ist.strftime("%I:%M %p")
+    s = str(dt_str or "")
+    time_part = s.split(" ")[1] if " " in s else ""
+    if time_part:
+        try:
+            return datetime.strptime(time_part[:5], "%H:%M").strftime("%I:%M %p")
+        except Exception:
+            pass
+    return time_part
 
 client_dashboard_bp = Blueprint("client_dashboard", __name__)
 
@@ -124,16 +158,13 @@ def get_user_info(username):
     }
 
 def format_relative_date(date_str):
-    """Convert YYYY-MM-DD or timestamp to friendly string"""
+    """Convert YYYY-MM-DD or timestamp to friendly string in IST."""
     if not date_str:
         return "Unknown"
     try:
-        if " " in date_str:
-            d_part = date_str.split(" ")[0]
-        else:
-            d_part = date_str
+        d_part = extract_date_str(date_str)
         dt = datetime.strptime(d_part, "%Y-%m-%d").date()
-        today = datetime.now().date()
+        today = datetime.now(IST_TZ).date()
         diff = (today - dt).days
         if diff == 0:
             return "Today"
@@ -272,7 +303,7 @@ def get_client_performance(username):
         price_pred_count = 0
         n_vals, p_vals, k_vals, ph_vals = [], [], [], []
 
-        today = datetime.now().date()
+        today = datetime.now(IST_TZ).date()
         date_counts = {(today - timedelta(days=i)).strftime("%Y-%m-%d"): 0 for i in range(13, -1, -1)}
 
         for r in rows:
@@ -284,8 +315,9 @@ def get_client_performance(username):
             meta_str = r["meta_json"] or ""
 
             if dt_str:
-                d_key = dt_str.split(" ")[0] if " " in dt_str else dt_str
-                active_dates.add(d_key)
+                d_key = extract_date_str(dt_str)
+                if d_key:
+                    active_dates.add(d_key)
                 if d_key in date_counts:
                     date_counts[d_key] += 1
 
@@ -480,16 +512,10 @@ def get_client_performance(username):
 def extract_date_str(dt_str):
     if not dt_str:
         return ""
+    dt_ist = _utc_to_ist(dt_str)
+    if dt_ist is not None:
+        return dt_ist.strftime("%Y-%m-%d")
     s = str(dt_str).strip()
-    try:
-        from datetime import timezone
-        clean = s[:-1] + "+00:00" if s.endswith("Z") else s
-        if len(clean) >= 19:
-            dt = datetime.fromisoformat(clean[:19])
-            dt_ist = dt.replace(tzinfo=timezone.utc).astimezone(timezone(timedelta(hours=5, minutes=30)))
-            return dt_ist.strftime("%Y-%m-%d")
-    except Exception:
-        pass
     if " " in s:
         return s.split(" ")[0]
     if "T" in s:
@@ -622,13 +648,7 @@ def get_client_history(username, date_filter=None, module_filter=None, search_te
                     pass
 
             dt_str = str(r["created_at"] or "")
-            time_part = dt_str.split(" ")[1] if " " in dt_str else ""
-            if time_part:
-                try:
-                    t_dt = datetime.strptime(time_part[:5], "%H:%M")
-                    time_part = t_dt.strftime("%I:%M %p")
-                except Exception:
-                    pass
+            time_part = _format_ist_time(dt_str)
 
             # Badge, icon and visual styling
             icon = "fa-circle-info"
@@ -826,14 +846,8 @@ def api_client_activity_detail(activity_id):
                 pass
 
         dt_str = str(row["created_at"] or "")
-        date_part = dt_str.split(" ")[0] if " " in dt_str else dt_str
-        time_part = dt_str.split(" ")[1] if " " in dt_str else ""
-        if time_part:
-            try:
-                t_dt = datetime.strptime(time_part[:5], "%H:%M")
-                time_part = t_dt.strftime("%I:%M %p")
-            except Exception:
-                pass
+        date_part = extract_date_str(dt_str)
+        time_part = _format_ist_time(dt_str)
 
         return jsonify({
             "id": row["id"],

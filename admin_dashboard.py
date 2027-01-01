@@ -6,7 +6,7 @@ Displays user registrations, system statistics, and activity metrics.
 
 import sqlite3
 import json
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from flask import Blueprint, jsonify, session, render_template, redirect, url_for
 
 admin_dashboard_bp = Blueprint("admin_dashboard", __name__)
@@ -157,13 +157,40 @@ def get_system_stats():
     cursor = conn.cursor()
 
     try:
-        # Check if activity_log table exists
+        # Check if user_activities or legacy activity_log table exists
+        cursor.execute("""
+            SELECT name FROM sqlite_master
+            WHERE type='table' AND name='user_activities'
+        """)
+        has_user_activities = cursor.fetchone() is not None
+
         cursor.execute("""
             SELECT name FROM sqlite_master
             WHERE type='table' AND name='activity_log'
         """)
+        has_activity_log = cursor.fetchone() is not None
 
-        if cursor.fetchone():
+        if has_user_activities:
+            cursor.execute("SELECT COUNT(*) as count FROM user_activities")
+            total_activities = cursor.fetchone()['count']
+
+            # Today in IST (UTC+05:30)
+            ist_tz = timezone(timedelta(hours=5, minutes=30))
+            ist_today_start = datetime.now(ist_tz).replace(hour=0, minute=0, second=0, microsecond=0)
+            utc_start = ist_today_start.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+            cursor.execute("""
+                SELECT COUNT(*) as count FROM user_activities
+                WHERE created_at >= ?
+            """, (utc_start,))
+            today_activities = cursor.fetchone()['count']
+
+            cursor.execute("""
+                SELECT action_type, COUNT(*) as count
+                FROM user_activities
+                GROUP BY action_type
+            """)
+            action_breakdown = {row['action_type']: row['count'] for row in cursor.fetchall()}
+        elif has_activity_log:
             # Total activities
             cursor.execute("SELECT COUNT(*) as count FROM activity_log")
             total_activities = cursor.fetchone()['count']

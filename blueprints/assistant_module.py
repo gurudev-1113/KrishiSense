@@ -13,7 +13,7 @@ import os
 import json
 import sqlite3
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify, session
 try:
     from dotenv import load_dotenv
@@ -82,12 +82,13 @@ def _write_activity_row(username, action_type, description, details, page, profi
     try:
         if not profile_image:
             profile_image = get_user_avatar(username)
+        created_at_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
         conn = get_connection(USER_DB_PATH, timeout=30.0)
         cursor = conn.cursor()
         cursor.execute(
-            """INSERT INTO user_activities (username, action_type, description, details, page, profile_image, meta_json)
-               VALUES (?, ?, ?, ?, ?, ?, ?)""",
-            (username, action_type, description, details, page, profile_image, meta_json_str)
+            """INSERT INTO user_activities (username, action_type, description, details, page, profile_image, meta_json, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (username, action_type, description, details, page, profile_image, meta_json_str, created_at_utc)
         )
         conn.commit()
         conn.close()
@@ -166,27 +167,37 @@ def get_live_telemetry():
         print(f"[assistant] Telemetry fetch error: {e}")
     return None
 
-def get_latest_commodity_prices(commodity=None):
+def get_latest_commodity_prices(commodity=None, market=None):
     if not is_postgres_enabled() and not os.path.exists(PRICES_DB):
         return []
     try:
         conn = get_connection(PRICES_DB, timeout=30.0)
         conn.row_factory = sqlite3.Row
         cursor = conn.cursor()
-        if commodity:
+        base_filter = "COALESCE(Source, '') NOT LIKE 'synthetic%' AND COALESCE(Source, '') != 'Agmarknet Live Benchmark'"
+        if commodity and market:
             cursor.execute(
-                """SELECT Commodity, Market, Modal_Price, Date
-                   FROM prices
-                   WHERE LOWER(Commodity) LIKE ?
-                   ORDER BY Date DESC LIMIT 5""",
+                f"""SELECT Commodity, Market, District, Variety, Min_Price, Max_Price, Modal_Price, Date, Source
+                    FROM prices
+                    WHERE LOWER(Commodity) LIKE ? AND LOWER(Market) LIKE ? AND {base_filter}
+                    ORDER BY Date DESC LIMIT 5""",
+                (f"%{commodity.lower()}%", f"%{market.lower()}%")
+            )
+        elif commodity:
+            cursor.execute(
+                f"""SELECT Commodity, Market, District, Variety, Min_Price, Max_Price, Modal_Price, Date, Source
+                    FROM prices
+                    WHERE LOWER(Commodity) LIKE ? AND {base_filter}
+                    ORDER BY Date DESC LIMIT 5""",
                 (f"%{commodity.lower()}%",)
             )
         else:
             cursor.execute(
-                """SELECT Commodity, Market, Modal_Price, Date
-                   FROM prices
-                   GROUP BY Commodity
-                   ORDER BY Date DESC LIMIT 6"""
+                f"""SELECT Commodity, Market, District, Variety, Min_Price, Max_Price, Modal_Price, Date, Source
+                    FROM prices
+                    WHERE {base_filter}
+                    GROUP BY Commodity
+                    ORDER BY Date DESC LIMIT 6"""
             )
         rows = [dict(r) for r in cursor.fetchall()]
         conn.close()
@@ -396,7 +407,34 @@ def get_expert_response(text, lang="en"):
                 target_crop = crop_val
                 break
 
-        prices = get_latest_commodity_prices(target_crop)
+        target_market = None
+        if "tumcos" in clean:
+            target_market = "TUMCOS Channagiri"
+        elif "channagiri" in clean:
+            target_market = "Channagiri"
+
+        if target_market == "TUMCOS Channagiri":
+            tumcos_rows = get_latest_commodity_prices(target_crop or "Arecanut", "TUMCOS")
+            if not tumcos_rows:
+                ch_rows = get_latest_commodity_prices(target_crop or "Arecanut", "Channagiri")
+                nearest_note = ""
+                if ch_rows:
+                    r0 = ch_rows[0]
+                    nearest_note = (
+                        f"\n\nNearest verified APMC record (Channagiri, not TUMCOS): "
+                        f"**{r0['Commodity']} ({r0.get('Variety', 'Local')})** — "
+                        f"Modal ₹{float(r0['Modal_Price'] or 0):.2f}/quintal on **{r0['Date']}** (Source: {r0.get('Source', 'Agmarknet')})."
+                    )
+                msg = (
+                    f"Verified TUMCOS Channagiri {target_crop or 'Arecanut'} price data is unavailable for the requested date."
+                    f"{nearest_note}"
+                )
+                return (msg, msg)
+
+        prices = get_latest_commodity_prices(target_crop, target_market)
+        if target_market and not prices:
+            msg = f"Verified {target_market} {target_crop or 'Arecanut'} price data is unavailable for the requested date."
+            return (msg, msg)
         if prices:
             if lang == "kn":
                 items_str = "\n".join([f"• **{p['Commodity']}** ({p['Market']}): ₹{float(p['Modal_Price'] or 0):.2f}/ಕ್ವಿಂಟಾಲ್ (ದಿನಾಂಕ: {p['Date']})" for p in prices[:4]])
