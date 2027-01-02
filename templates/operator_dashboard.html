@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Welcome to Warehouse Operations — KrishiSense</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <style>
+        :root { --bg:#f8fafc; --surface:#fff; --border:#e2e8f0; --text:#0f172a; --muted:#64748b; --blue:#2563eb; --green:#166534; }
+        * { box-sizing:border-box; }
+        body { margin:0; font-family:'Segoe UI',system-ui,sans-serif; background:var(--bg); color:var(--text); }
+        .topbar { background:#fff; border-bottom:1px solid var(--border); padding:14px 26px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+        .brand { display:flex; align-items:center; gap:10px; font-weight:800; font-size:1.08rem; }
+        .brand img { width:32px; height:32px; border-radius:8px; }
+        .nav-right { display:flex; align-items:center; gap:10px; }
+        .lang-seg { display:inline-flex; border:1px solid var(--border); border-radius:8px; overflow:hidden; }
+        .lang-seg button { border:none; background:transparent; padding:5px 10px; font-size:0.78rem; font-weight:700; cursor:pointer; }
+        .lang-seg button.active { background:#166534; color:#fff; }
+        .pill { font-size:0.74rem; font-weight:800; padding:4px 10px; border-radius:999px; background:#dbeafe; color:#1e40af; }
+        .btn-logout { text-decoration:none; padding:7px 13px; border-radius:8px; background:#fee2e2; color:#991b1b; font-weight:700; font-size:0.84rem; }
+        .container { max-width:1160px; margin:28px auto; padding:0 22px; }
+        .hero h1 { margin:0 0 6px; font-size:1.7rem; }
+        .hero p { margin:0 0 22px; color:var(--muted); }
+        .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(310px,1fr)); gap:18px; }
+        .wh-card { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:20px; text-decoration:none; color:inherit; display:block; transition:transform .2s, box-shadow .2s; border-top:4px solid var(--blue); }
+        .wh-card:hover { transform:translateY(-3px); box-shadow:0 12px 28px rgba(15,23,42,.08); }
+        .wh-head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:10px; }
+        .wh-code { font-size:0.74rem; font-weight:800; color:var(--blue); }
+        .wh-status { font-size:0.72rem; font-weight:700; padding:3px 8px; border-radius:999px; background:#dcfce7; color:#166534; }
+        .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:14px 0; }
+        .st { background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:8px; text-align:center; }
+        .st span { display:block; font-size:0.7rem; color:var(--muted); font-weight:700; }
+        .st strong { font-size:0.95rem; }
+        .open-link { font-weight:700; color:var(--blue); font-size:0.88rem; display:inline-flex; align-items:center; gap:6px; }
+    </style>
+</head>
+<body>
+<header class="topbar">
+    <div class="brand">
+        <img src="{{ url_for('static', filename='img/logo.png') }}?v=3" alt="KrishiSense">
+        <span>KrishiSense <small style="color:var(--blue);">Warehouse Operations</small></span>
+    </div>
+    <div class="nav-right">
+        <div class="lang-seg"><button type="button" data-lang="en">EN</button><button type="button" data-lang="kn">ಕನ್ನಡ</button></div>
+        <span class="pill">{{ role_name|upper }}</span>
+        <span>{{ username }}</span>
+        {% if is_admin %}<a href="{{ url_for('admin_applications') }}" style="text-decoration:none;font-weight:700;font-size:0.84rem;color:#1e40af;">Admin Home</a>{% endif %}
+        <a href="{{ url_for('logout') }}" class="btn-logout"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+    </div>
+</header>
+
+<main class="container">
+    <div class="hero">
+        <h1 data-i18n="op.welcomeTitle">Welcome to Warehouse Operations</h1>
+        <p data-i18n="op.welcomeSub">Manage your assigned warehouses and their activities.</p>
+    </div>
+
+    <h2 style="font-size:1.05rem;margin-bottom:14px;"><i class="fa-solid fa-warehouse" style="color:var(--blue);"></i> <span data-i18n="op.assignedTitle">My Assigned Warehouses</span></h2>
+
+    <div class="grid">
+        {% for w in warehouses %}
+        <a href="{{ url_for('warehouse_bp.operator_warehouse_workspace', warehouse_id=w.id) }}" class="wh-card">
+            <div class="wh-head">
+                <div>
+                    <div class="wh-code">{{ w.code }} • ID: {{ w.id[:8] }}</div>
+                    <strong style="font-size:1.12rem;">{{ w.name }}</strong>
+                    <div style="font-size:0.82rem;color:var(--muted);">{{ w.location }}, {{ w.district }}</div>
+                </div>
+                <span class="wh-status">{{ w.assigned_status|upper }}</span>
+            </div>
+            <div class="stats">
+                <div class="st"><span>Available</span><strong>{{ w.available_kg }} kg</strong></div>
+                <div class="st"><span>Occupied</span><strong>{{ w.occupied_kg }} kg</strong></div>
+                <div class="st"><span>Reserved</span><strong>{{ w.reserved_kg }} kg</strong></div>
+                <div class="st"><span>Pending Bookings</span><strong>{{ w.pending_bookings }}</strong></div>
+                <div class="st"><span>Active Lots</span><strong>{{ w.active_lots }}</strong></div>
+                <div class="st"><span>Total Cap</span><strong>{{ w.total_capacity_kg }} kg</strong></div>
+            </div>
+            <span class="open-link">Open Warehouse Workspace <i class="fa-solid fa-arrow-right"></i></span>
+        </a>
+        {% else %}
+        <div style="background:#fff;border:1px solid var(--border);border-radius:14px;padding:24px;color:var(--muted);">
+            No active warehouse assignments found for your account.
+        </div>
+        {% endfor %}
+    </div>
+</main>
+<script src="{{ url_for('static', filename='js/lang-toggle.js', v='20270101_2') }}" defer></script>
+</body>
+</html>

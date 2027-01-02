@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Training &amp; Developer Centre — KrishiSense</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}?v=3">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/krishisense-platform.css', v='20270102_1') }}">
+    <style>
+        :root { --bg:#f8fafc; --surface:#fff; --border:#e2e8f0; --text:#0f172a; --muted:#64748b; --green:#15803d; --blue:#2563eb; }
+        * { box-sizing:border-box; }
+        body { margin:0; font-family:'Inter','Segoe UI',system-ui,sans-serif; background:var(--bg); color:var(--text); }
+        .topbar { background:#fff; border-bottom:1px solid var(--border); padding:14px 26px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+        .container { max-width:1200px; margin:22px auto; padding:0 22px; }
+        .card { background:#fff; border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:18px; }
+        .tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+        .tab-btn { border:1px solid var(--border); background:#f8fafc; padding:8px 14px; border-radius:9px; font-weight:700; cursor:pointer; }
+        .tab-btn.active { background:#0f172a; color:#fff; border-color:#0f172a; }
+        .pane { display:none; }
+        .pane.active { display:block; }
+        table { width:100%; border-collapse:collapse; font-size:0.83rem; }
+        th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--border); }
+        th { color:var(--muted); font-size:0.72rem; text-transform:uppercase; }
+        .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:0.72rem; font-weight:700; }
+        .btn { border:none; border-radius:8px; padding:7px 12px; font-weight:700; font-size:0.82rem; cursor:pointer; text-decoration:none; display:inline-block; }
+    </style>
+</head>
+<body class="ks-platform">
+<header class="topbar">
+    <div style="display:flex;align-items:center;gap:12px;">
+        <img src="{{ url_for('static', filename='img/logo.png') }}?v=3" alt="KrishiSense" style="width:40px;height:40px;border-radius:10px;object-fit:contain;background:#fff;border:1px solid var(--border);padding:3px;">
+        <div>
+            <h1 style="margin:0;font-size:1.35rem;"><i class="fa-solid fa-graduation-cap" style="color:var(--blue);"></i> <span data-i18n="train.title">Admin Training &amp; Developer Centre</span></h1>
+            <small style="color:var(--muted);">Role Training Guides, Admin Developer Mode &amp; Central Feature Management</small>
+        </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a href="{{ url_for('admin_applications') }}" class="btn" style="background:#eff6ff;color:#1e40af;">Admin Home</a>
+        <a href="{{ url_for('warehouse_bp.agristore_landing') }}" class="btn" style="background:#fef3c7;color:#92400e;">AgriStore Dev Console</a>
+        <a href="{{ url_for('logout') }}" class="btn" style="background:#fee2e2;color:#991b1b;">Logout</a>
+    </div>
+</header>
+
+<main class="container">
+    <!-- 1. User Training Centre -->
+    <section class="card">
+        <h2 style="margin:0 0 10px;font-size:1.1rem;"><i class="fa-solid fa-book-open" style="color:var(--green);"></i> 1. User Training Centre</h2>
+        <div class="tabs">
+            <button type="button" class="tab-btn active" onclick="showTrain('trFarmer', this)">Farmer Training</button>
+            <button type="button" class="tab-btn" onclick="showTrain('trOperator', this)">Operator Training</button>
+            <button type="button" class="tab-btn" onclick="showTrain('trAdmin', this)">Admin Training</button>
+        </div>
+        <div id="trFarmer" class="pane active">
+            <ol style="line-height:1.8;font-size:0.88rem;">
+                <li><strong>Sign In:</strong> Select <em>Farmer</em> on the home screen → choose <strong>KrishiSense AI</strong> or <strong>KrishiSense AgriStore</strong>.</li>
+                <li><strong>Book Storage (4 Steps):</strong> Choose Crop → Enter Quantity (kg) → Choose Warehouse (or check <em>Split across multiple warehouses</em>) → Confirm Booking.</li>
+                <li><strong>Track &amp; Withdraw:</strong> View your Storage Lot ID &amp; QR code once the Operator completes physical intake; submit withdrawal requests anytime.</li>
+                <li><strong>Pay &amp; Receipts:</strong> Pay invoiced charges via <em>Pay Online (UPI)</em> or request <em>Cash</em> (Operator confirms cash at the warehouse counter).</li>
+            </ol>
+        </div>
+        <div id="trOperator" class="pane">
+            <ol style="line-height:1.8;font-size:0.88rem;">
+                <li><strong>Assigned Warehouses:</strong> Log in via <em>Operator</em> to open <strong>Welcome to Warehouse Operations</strong> showing only your assigned warehouses.</li>
+                <li><strong>Bookings:</strong> Review incoming booking requests → Approve (reserves capacity) or Reject with a clear reason.</li>
+                <li><strong>Physical Intake:</strong> When the farmer arrives, record bag count &amp; actual gross/tare weights → inspect quality → allocate rack to create Storage Lot &amp; QR (starts billing).</li>
+                <li><strong>Withdrawals &amp; Cash:</strong> Verify Storage Lot QR before releasing produce; confirm exact cash received on <code>/agristore/operator/payments</code> to issue receipts.</li>
+            </ol>
+        </div>
+        <div id="trAdmin" class="pane">
+            <ol style="line-height:1.8;font-size:0.88rem;">
+                <li><strong>Two-App Control:</strong> Manage AI/IoT in <strong>KrishiSense AI Admin</strong> and warehouses/pricing/billing/payments in <strong>AgriStore Admin</strong>.</li>
+                <li><strong>Common Crop Rates:</strong> Update per-bag-per-day rates in <em>Crop Rates</em>; active storage agreements retain their intake rate snapshot.</li>
+                <li><strong>Monitoring &amp; Audits:</strong> Use <strong>Global Platform Monitoring</strong> (<code>/admin/monitoring</code>) to inspect cross-platform health and audit logs.</li>
+            </ol>
+        </div>
+        <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+            <div>
+                <strong data-i18n="video.overviewTitle">KrishiSense Platform Walkthrough</strong>
+                <span class="badge" style="background:#dcfce7;color:#166534;margin-left:6px;">Available (MP4)</span>
+                <div style="font-size:0.82rem;color:var(--muted);" data-i18n="video.overviewDesc">Complete overview of AI advisory, Mandi price forecast, and AgriStore storage workflows.</div>
+            </div>
+            <button type="button" class="btn ks-video-trigger" style="background:#2563eb;color:#fff;" data-video-src="/static/videos/krishisense.mp4" data-title-i18n="video.overviewTitle" data-desc-i18n="video.overviewDesc" data-video-title="KrishiSense Platform Walkthrough" data-guide-target="#trFarmer" data-i18n="video.watchBtn">Watch Video</button>
+        </div>
+    </section>
+
+    <!-- 2. Developer Mode -->
+    <section class="card">
+        <h2 style="margin:0 0 10px;font-size:1.1rem;"><i class="fa-solid fa-terminal" style="color:#d97706;"></i> 2. Admin Developer Mode (Audited &amp; Server-Enforced)</h2>
+        <p style="font-size:0.85rem;color:var(--muted);margin-top:0;">Preview Farmer or Operator experiences without weakening server-side authorization. All preview switches are audit-logged.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button type="button" class="btn" style="background:#dcfce7;color:#166534;" onclick="previewAs('farmer')">Preview as Farmer</button>
+            <button type="button" class="btn" style="background:#dbeafe;color:#1e40af;" onclick="previewAs('operator')">Preview as Operator</button>
+            <button type="button" class="btn" style="background:#fef3c7;color:#92400e;" onclick="previewAs('admin')">Return to Admin Mode</button>
+            <a href="{{ url_for('warehouse_bp.agristore_landing') }}" class="btn" style="background:#f1f5f9;color:#0f172a;">Open API Inspector</a>
+        </div>
+        <div id="devMsg" style="margin-top:8px;font-size:0.84rem;font-weight:700;"></div>
+    </section>
+
+    <!-- 3. Feature Management -->
+    <section class="card">
+        <h2 style="margin:0 0 10px;font-size:1.1rem;"><i class="fa-solid fa-sliders" style="color:var(--blue);"></i> 3. <span data-i18n="train.featureMgmt">Feature Management</span></h2>
+        <div style="overflow-x:auto;"><table id="tblFeatures"><tr><td>Loading features...</td></tr></table></div>
+    </section>
+</main>
+
+<script src="{{ url_for('static', filename='js/lang-toggle.js', v='20270102_1') }}" defer></script>
+<script src="{{ url_for('static', filename='js/video-modal.js', v='20270102_1') }}" defer></script>
+<script>
+const CSRF = "{{ csrf_token }}";
+function showTrain(id, btn) {
+    document.querySelectorAll(".pane").forEach(p => p.classList.remove("active"));
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.getElementById(id).classList.add("active");
+    btn.classList.add("active");
+}
+async function previewAs(role) {
+    const res = await fetch("/api/agristore/admin/preview-role", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+        body: JSON.stringify({ role })
+    });
+    const d = await res.json();
+    document.getElementById("devMsg").textContent = res.ok ? `Preview role set to '${d.preview_role}'. Redirect: ${d.redirect_url}` : (d.error || "Error");
+}
+async function loadFeatures() {
+    const res = await fetch("/api/admin/features");
+    if (!res.ok) return;
+    const feats = (await res.json()).features || [];
+    document.getElementById("tblFeatures").innerHTML = "<tr><th>App</th><th>Module</th><th>Description</th><th>Dependencies</th><th>Status</th><th>Update</th></tr>" +
+        feats.map(f => `<tr>
+            <td><strong>${f.app}</strong></td>
+            <td>${f.name}</td>
+            <td>${f.desc}</td>
+            <td><small style="color:#64748b;">${f.deps}</small></td>
+            <td><span class="badge" style="background:#e0f2fe;color:#075985;">${f.status}</span></td>
+            <td><select onchange="setFeat('${f.id}', this.value)" style="padding:4px 8px;border-radius:6px;border:1px solid #cbd5e1;">
+                ${["available","under_development","testing","ready_for_release","temporarily_disabled"].map(st => `<option value="${st}" ${f.status===st?'selected':''}>${st}</option>`).join("")}
+            </select></td>
+        </tr>`).join("");
+}
+async function setFeat(id, status) {
+    await fetch("/api/admin/features/toggle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+        body: JSON.stringify({ feature_id: id, status })
+    });
+    await loadFeatures();
+}
+document.addEventListener("DOMContentLoaded", loadFeatures);
+</script>
+</body>
+</html>

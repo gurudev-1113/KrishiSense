@@ -13,6 +13,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/voice-assistant.css', v='20261028_1') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/krishisense-platform.css', v='20270102_1') }}">
     <style>
         :root {
             --primary: #0a3d24;
@@ -380,6 +381,12 @@
                 <div class="sol-badge"><span class="sol-dot"></span> <span data-i18n="hub.c1Badge">Market Intelligence</span></div>
                 <h2 class="sol-title" data-i18n="hub.c1Title">Price Prediction</h2>
                 <p class="sol-desc" data-i18n="hub.c1Desc">Predict market price fluctuations and commodity trends using historical data and predictive AI models, helping you time your harvest for maximum profitability.</p>
+                <div class="ks-explain-grid">
+                    <div><strong data-i18n="ai.whatToEnter">What to enter</strong>Crop, Mandi &amp; Month</div>
+                    <div><strong data-i18n="ai.whatYouGet">Result you get</strong>Actual price &amp; forecast</div>
+                    <div><strong data-i18n="ai.howItHelps">How it helps</strong>Decide Store vs Sell</div>
+                    <div><strong data-i18n="ai.whatItDoes">What it does</strong>5-Model AI Comparison</div>
+                </div>
             </div>
             <div class="sol-cta"><span data-i18n="hub.c1Cta">View market forecast</span> <i class="fa-solid fa-arrow-right"></i></div>
             <svg class="sol-art" viewBox="0 0 200 200" fill="none">
@@ -398,6 +405,12 @@
                 <div class="sol-badge"><span class="sol-dot"></span> <span data-i18n="hub.c2Badge">Agronomic Advisory</span></div>
                 <h2 class="sol-title" data-i18n="hub.c2Title">Crop Recommendation</h2>
                 <p class="sol-desc" data-i18n="hub.c2Desc">Receive tailored, data-driven suggestions for optimal crop choices, rotation strategies, and fertilizer inputs based on localized soil and climate data.</p>
+                <div class="ks-explain-grid">
+                    <div><strong data-i18n="ai.whatToEnter">What to enter</strong>Soil N-P-K, pH &amp; Weather</div>
+                    <div><strong data-i18n="ai.whatYouGet">Result you get</strong>Top-3 suitable crops</div>
+                    <div><strong data-i18n="ai.howItHelps">How it helps</strong>Higher yield &amp; soil fit</div>
+                    <div><strong data-i18n="ai.whatItDoes">What it does</strong>Scientific + Karnataka Advisor</div>
+                </div>
             </div>
             <div class="sol-cta"><span data-i18n="hub.c2Cta">Get crop advisory</span> <i class="fa-solid fa-arrow-right"></i></div>
             <svg class="sol-art" viewBox="0 0 200 200" fill="none">
@@ -416,6 +429,12 @@
                 <div class="sol-badge"><span class="sol-dot"></span> <span data-i18n="hub.c3Badge">AI Vision Scanner</span></div>
                 <h2 class="sol-title" data-i18n="hub.c3Title">Disease Detection</h2>
                 <p class="sol-desc" data-i18n="hub.c3Desc">Instantly diagnose crop diseases, pests, and nutrient deficiencies through leaf scan image recognition, paired with immediate treatment guides.</p>
+                <div class="ks-explain-grid">
+                    <div><strong data-i18n="ai.whatToEnter">What to enter</strong>Clear leaf photo</div>
+                    <div><strong data-i18n="ai.whatYouGet">Result you get</strong>Disease &amp; safe remedy</div>
+                    <div><strong data-i18n="ai.howItHelps">How it helps</strong>Early crop protection</div>
+                    <div><strong data-i18n="ai.whatItDoes">What it does</strong>Vision + CIBRC Remedies</div>
+                </div>
             </div>
             <div class="sol-cta"><span data-i18n="hub.c3Cta">Run leaf diagnosis</span> <i class="fa-solid fa-arrow-right"></i></div>
             <svg class="sol-art" viewBox="0 0 200 200" fill="none">
@@ -435,6 +454,12 @@
                 <h2 class="sol-title" data-i18n="hub.c4Title">IoT Sensor Node</h2>
                 <div class="sol-subtitle" data-i18n="hub.c4Sub">(Plant Health Monitoring)</div>
                 <p class="sol-desc" data-i18n="hub.c4Desc">Monitor soil moisture, NPK levels, ambient temperature, and weather metrics directly from connected field sensors streaming live plant health analytics.</p>
+                <div class="ks-explain-grid">
+                    <div><strong data-i18n="ai.whatToEnter">What to enter</strong>Automatic sensor stream</div>
+                    <div><strong data-i18n="ai.whatYouGet">Result you get</strong>Daily &amp; monthly health reports</div>
+                    <div><strong data-i18n="ai.howItHelps">How it helps</strong>Timely irrigation &amp; care</div>
+                    <div><strong data-i18n="ai.whatItDoes">What it does</strong>Live Soil &amp; Climate Audit</div>
+                </div>
             </div>
             <div class="sol-cta"><span data-i18n="hub.c4Cta">Monitor live sensors</span> <i class="fa-solid fa-arrow-right"></i></div>
             <svg class="sol-art" viewBox="0 0 200 200" fill="none">
@@ -448,6 +473,21 @@
                 <path d="M64 92 C58 100, 58 110, 64 118" stroke="#0d9488" stroke-width="4" stroke-linecap="round" stroke-opacity="0.55"/>
             </svg>
         </a>
+    </section>
+
+    <section class="ks-action-grid" style="margin-top:24px;">
+        <a href="{{ url_for('crop_bp.crop_form') }}?tab=regional" class="ks-action-tile">
+            <strong style="color:#15803d;"><i class="fa-solid fa-map-location-dot"></i> Regional Farming Advisor</strong>
+            <span>Karnataka-specific crop &amp; soil advisory tailored to your district.</span>
+        </a>
+        <a href="{{ url_for('client_dashboard.client_dashboard') }}" class="ks-action-tile">
+            <strong style="color:#2563eb;"><i class="fa-solid fa-qrcode"></i> Farmer Identity QR &amp; Calendar</strong>
+            <span>View your verified Farmer QR code, daily activities &amp; monthly history.</span>
+        </a>
+        <button type="button" class="ks-action-tile" onclick="if(window.toggleKrishiMitra){window.toggleKrishiMitra();}else{document.querySelector('.krishi-fab, #krishiMitraFab')?.click();}">
+            <strong style="color:#d97706;"><i class="fa-solid fa-robot"></i> AI Farming Assistant (Krishi Mitra)</strong>
+            <span>Ask farming questions in English or Kannada anytime.</span>
+        </button>
     </section>
 </main>
 

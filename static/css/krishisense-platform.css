@@ -1,0 +1,99 @@
+/* KrishiSense Scoped Platform Design System (never imported by landing.html / login.html) */
+.ks-platform,
+html[lang="kn"] body {
+    font-family: 'Inter', 'Noto Sans Kannada', 'Tunga', 'Segoe UI', system-ui, sans-serif;
+}
+.ks-platform {
+    --ks-bg: #f6f8f7;
+    --ks-surface: #ffffff;
+    --ks-border: #e2e8f0;
+    --ks-text: #0f172a;
+    --ks-muted: #475569;
+    --ks-green: #15803d;
+    --ks-green-dark: #166534;
+    --ks-green-soft: #dcfce7;
+    --ks-blue: #2563eb;
+    --ks-blue-soft: #dbeafe;
+    --ks-amber: #d97706;
+    --ks-amber-soft: #fef3c7;
+    --ks-red: #dc2626;
+    --ks-red-soft: #fee2e2;
+    --ks-radius: 14px;
+    --ks-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+}
+
+.ks-action-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+}
+
+.ks-action-tile {
+    background: var(--ks-surface, #fff);
+    border: 1px solid var(--ks-border, #e2e8f0);
+    border-radius: 14px;
+    padding: 18px 16px;
+    text-align: left;
+    cursor: pointer;
+    text-decoration: none;
+    color: inherit;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+}
+.ks-action-tile:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+    border-color: #15803d;
+}
+.ks-action-tile strong { font-size: 1rem; color: #0f172a; }
+.ks-action-tile span { font-size: 0.82rem; color: #475569; line-height: 1.45; }
+
+.ks-stepper {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+}
+.ks-step {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 9px 11px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #475569;
+}
+.ks-step.active {
+    background: #dcfce7;
+    border-color: #86efac;
+    color: #166534;
+}
+
+.ks-explain-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+    font-size: 0.79rem;
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 10px;
+    padding: 10px;
+    position: relative;
+    z-index: 2;
+}
+.ks-explain-grid div strong {
+    display: block;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    color: #334155;
+    letter-spacing: 0.03em;
+}
+
+@media (max-width: 640px) {
+    .ks-explain-grid { grid-template-columns: 1fr; }
+}

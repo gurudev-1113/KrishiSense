@@ -513,21 +513,21 @@
                 <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_landing') }}?tab=warehouses"><i class="fa-solid fa-warehouse"></i> Warehouses</a></li>
                 <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_landing') }}?tab=bookings"><i class="fa-solid fa-calendar-check"></i> Bookings</a></li>
                 {% else %}
-                <li class="nav-item"><button type="button" onclick="showPhaseNotice('Warehouses')"><i class="fa-solid fa-warehouse"></i> Warehouses</button></li>
-                <li class="nav-item"><button type="button" onclick="showPhaseNotice('Bookings')"><i class="fa-solid fa-calendar-check"></i> Bookings</button></li>
+                <li class="nav-item"><a href="{{ url_for('warehouse_bp.operator_dashboard') }}"><i class="fa-solid fa-warehouse"></i> My Warehouses</a></li>
+                <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_operator_intake') }}"><i class="fa-solid fa-calendar-check"></i> Bookings</a></li>
                 {% endif %}
                 <li class="nav-item active"><a href="{{ url_for('warehouse_bp.agristore_operator_inventory') }}"><i class="fa-solid fa-boxes-stacked"></i> Inventory</a></li>
                 <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_operator_intake') }}"><i class="fa-solid fa-truck-ramp-box"></i> Product Intake &amp; Lots</a></li>
                 <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_operator_withdrawals') }}"><i class="fa-solid fa-dolly"></i> Withdrawals</a></li>
+                <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_operator_billing') }}"><i class="fa-solid fa-file-invoice-dollar"></i> Storage Billing</a></li>
+                <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_operator_payments') }}"><i class="fa-solid fa-money-bill-wave"></i> Cash Collections</a></li>
                 {% if is_admin %}
                 <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_landing') }}?tab=zones"><i class="fa-solid fa-layer-group"></i> Warehouse Zones</a></li>
                 <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_landing') }}?tab=operators"><i class="fa-solid fa-users-gear"></i> Staff</a></li>
+                <li class="nav-item"><a href="{{ url_for('admin_global_monitoring') }}"><i class="fa-solid fa-chart-line"></i> Global Monitoring</a></li>
                 {% else %}
-                <li class="nav-item"><button type="button" onclick="showPhaseNotice('Warehouse Zones')"><i class="fa-solid fa-layer-group"></i> Warehouse Zones</button></li>
+                <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_operator_billing') }}"><i class="fa-solid fa-file-lines"></i> Billing Reports</a></li>
                 {% endif %}
-                <li class="nav-item"><button type="button" onclick="showPhaseNotice('Reports')"><i class="fa-solid fa-file-lines"></i> Reports</button></li>
-                <li class="nav-item"><button type="button" onclick="showPhaseNotice('Incidents')"><i class="fa-solid fa-triangle-exclamation"></i> Incidents</button></li>
-                <li class="nav-item"><button type="button" onclick="showPhaseNotice('Settings')"><i class="fa-solid fa-gear"></i> Settings</button></li>
             </ul>
         </div>
         <div class="sidebar-footer">
@@ -612,15 +612,6 @@
     </div>
 </div>
 
-<!-- Intake Coming Soon Modal -->
-<div class="modal-backdrop" id="intakeModal" onclick="if(event.target===this) closeIntakeModal()">
-    <div class="modal-box">
-        <h3><i class="fa-solid fa-truck-ramp-box" style="color:#2563eb;"></i> Intake Module Coming Soon</h3>
-        <p>Completed product intake will connect to confirmed farmer storage bookings in the next development phase. No inventory records are created from this preview.</p>
-        <button type="button" class="btn-primary" onclick="closeIntakeModal()">Got it</button>
-    </div>
-</div>
-
 <div class="toast" id="toast"></div>
 
 <script>
@@ -631,17 +622,6 @@ let searchTimer = null;
 function toggleSidebar() {
     document.getElementById("sidebar").classList.toggle("open");
 }
-
-function showPhaseNotice(name) {
-    const el = document.getElementById("toast");
-    el.textContent = name + " module will be enabled in an upcoming phase.";
-    el.style.display = "block";
-    clearTimeout(el._t);
-    el._t = setTimeout(() => { el.style.display = "none"; }, 2800);
-}
-
-function openIntakeModal() { document.getElementById("intakeModal").style.display = "flex"; }
-function closeIntakeModal() { document.getElementById("intakeModal").style.display = "none"; }
 
 function fmtKg(v) {
     const n = Number(v || 0);
@@ -829,5 +809,6 @@ async function selectRack(rackId) {
 
 document.addEventListener("DOMContentLoaded", initWarehouses);
 </script>
+<script src="{{ url_for('static', filename='js/lang-toggle.js', v='20270102_1') }}" defer></script>
 </body>
 </html>

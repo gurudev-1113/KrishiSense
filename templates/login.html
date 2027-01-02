@@ -438,6 +438,12 @@
                 <img src="{{ url_for('static', filename='img/logo.png') }}?v=3" alt="KrishiSense" class="auth-logo-img" onerror="this.onerror=null; this.src='/static/logo.png?v=3';">
             </div>
             <h1><span class="gold">Krishi</span>Sense</h1>
+            {% if selected_role %}
+            <div style="display:inline-flex;align-items:center;gap:8px;margin-top:8px;padding:4px 12px;border-radius:999px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font-size:0.76rem;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;">
+                <span>{{ selected_role }} Portal</span>
+                <a href="{{ url_for('landing') }}" style="color:#047857;text-decoration:underline;font-weight:700;text-transform:none;">Switch Role</a>
+            </div>
+            {% endif %}
             <p class="subtitle" id="loginSubtitle" data-i18n="auth.subtitle">Smart Farming | Better Tomorrow</p>
             <div class="divider"></div>
         </div>
@@ -458,6 +464,7 @@
 
         <form method="POST">
             <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="selected_role" value="{{ selected_role or '' }}">
             <div class="form-group">
                 <label for="username"><span id="usernameLabel" data-i18n="auth.username">Username</span> <span class="required">*</span></label>
                 <div class="input-wrapper">

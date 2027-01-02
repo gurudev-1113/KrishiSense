@@ -168,6 +168,88 @@
         "wd.statusRejected": { en: "Rejected", kn: "ತಿರಸ್ಕರಿಸಲಾಗಿದೆ" },
         "wd.statusCancelled": { en: "Cancelled", kn: "ರದ್ದುಪಡಿಸಲಾಗಿದೆ" },
 
+        // AgriStore Day 6: Storage Billing & Extensions
+        "bill.title": { en: "Storage Billing & Charges", kn: "ಸಂಗ್ರಹಣೆ ಬಿಲ್ಲಿಂಗ್ ಮತ್ತು ಶುಲ್ಕಗಳು" },
+        "bill.farmerSection": { en: "Storage Billing & Extensions", kn: "ಸಂಗ್ರಹಣೆ ಬಿಲ್ಲಿಂಗ್ ಮತ್ತು ವಿಸ್ತರಣೆಗಳು" },
+        "bill.estimatedLabel": { en: "Current Estimated Charges", kn: "ಪ್ರಸ್ತುತ ಅಂದಾಜು ಶುಲ್ಕಗಳು" },
+        "bill.finalizedLabel": { en: "Finalized Charges (Invoiced)", kn: "ಅಂತಿಮಗೊಳಿಸಿದ ಶುಲ್ಕಗಳು (ಇನ್‌ವಾಯ್ಸ್)" },
+        "bill.ratePerBagDay": { en: "Rate / Bag / Day", kn: "ದರ / ಚೀಲ / ದಿನ" },
+        "bill.billableBags": { en: "Billable Bags", kn: "ಬಿಲ್ ಮಾಡಬಹುದಾದ ಚೀಲಗಳು" },
+        "bill.billableDays": { en: "Billable Days", kn: "ಬಿಲ್ ಮಾಡಬಹುದಾದ ದಿನಗಳು" },
+        "bill.depositDate": { en: "Deposit Date", kn: "ಠೇವಣಿ ದಿನಾಂಕ" },
+        "bill.endDate": { en: "Approved End Date", kn: "ಅನುಮೋದಿತ ಅಂತ್ಯದ ದಿನಾಂಕ" },
+        "bill.requestExtension": { en: "Request Storage Extension", kn: "ಸಂಗ್ರಹಣೆ ವಿಸ್ತರಣೆ ವಿನಂತಿ" },
+        "bill.newEndDate": { en: "Requested New End Date", kn: "ಕೋರಿದ ಹೊಸ ಅಂತ್ಯದ ದಿನಾಂಕ" },
+        "bill.reason": { en: "Reason for Extension", kn: "ವಿಸ್ತರಣೆಗೆ ಕಾರಣ" },
+        "bill.submitExt": { en: "Submit Extension Request", kn: "ವಿಸ್ತರಣೆ ವಿನಂತಿ ಸಲ್ಲಿಸಿ" },
+        "bill.extRequests": { en: "Extension Requests", kn: "ವಿಸ್ತರಣೆ ವಿನಂತಿಗಳು" },
+        "bill.periodsTitle": { en: "Billing Periods Ledger", kn: "ಬಿಲ್ಲಿಂಗ್ ಅವಧಿಗಳ ಲೆಡ್ಜರ್" },
+        "bill.approveExt": { en: "Approve Extension", kn: "ವಿಸ್ತರಣೆ ಅನುಮೋದಿಸಿ" },
+        "bill.rejectExt": { en: "Reject Extension", kn: "ವಿಸ್ತರಣೆ ತಿರಸ್ಕರಿಸಿ" },
+        "bill.noAgreements": { en: "No billing agreements yet. Billing begins only after confirmed physical intake.", kn: "ಇನ್ನೂ ಯಾವುದೇ ಬಿಲ್ಲಿಂಗ್ ಒಪ್ಪಂದಗಳಿಲ್ಲ. ದೃಢೀಕರಿಸಿದ ಭೌತಿಕ ಒಳಬರುವಿಕೆಯ ನಂತರವೇ ಬಿಲ್ಲಿಂಗ್ ಪ್ರಾರಂಭವಾಗುತ್ತದೆ." },
+        "bill.noExtensions": { en: "No extension requests found.", kn: "ಯಾವುದೇ ವಿಸ್ತರಣೆ ವಿನಂತಿಗಳು ಕಂಡುಬಂದಿಲ್ಲ." },
+        "bill.cropsRates": { en: "Crop Pricing & Common Rates", kn: "ಬೆಳೆ ಬೆಲೆ ನಿಗದಿ ಮತ್ತು ಸಾಮಾನ್ಯ ದರಗಳು" },
+        "bill.billingOverview": { en: "Network Billing Overview", kn: "ನೆಟ್‌ವರ್ಕ್ ಬಿಲ್ಲಿಂಗ್ ಅವಲೋಕನ" },
+        "bill.noteNoPayment": { en: "Billing calculation only — online payments & settlements will be enabled in Day 7.", kn: "ಬಿಲ್ಲಿಂಗ್ ಲೆಕ್ಕಾಚಾರ ಮಾತ್ರ — ಆನ್‌ಲೈನ್ ಪಾವತಿಗಳು ಮತ್ತು ಇತ್ಯರ್ಥಗಳನ್ನು ದಿನ 7 ರಲ್ಲಿ ಸಕ್ರಿಯಗೊಳಿಸಲಾಗುತ್ತದೆ." },
+
+        // AgriStore Day 7: Payments & Cash Collections
+        "pay.title": { en: "Storage Payments & Receipts", kn: "ಸಂಗ್ರಹಣೆ ಪಾವತಿಗಳು ಮತ್ತು ರಸೀದಿಗಳು" },
+        "pay.cashConsole": { en: "Cash Collections", kn: "ನಗದು ಸಂಗ್ರಹಣೆಗಳು" },
+        "pay.totalOwed": { en: "Total Amount Owed", kn: "ಒಟ್ಟು ಬಾಕಿ ಮೊತ್ತ" },
+        "pay.totalPaid": { en: "Total Amount Paid", kn: "ಒಟ್ಟು ಪಾವತಿಸಿದ ಮೊತ್ತ" },
+        "pay.remaining": { en: "Remaining Balance", kn: "ಉಳಿದ ಬಾಕಿ" },
+        "pay.payOnline": { en: "Pay Online (UPI / Gateway)", kn: "ಆನ್‌ಲೈನ್ ಪಾವತಿ (UPI / ಗೇಟ್‌ವೇ)" },
+        "pay.payCash": { en: "Pay Cash at Warehouse", kn: "ಗೋದಾಮಿನಲ್ಲಿ ನಗದು ಪಾವತಿ" },
+        "pay.cashRefTitle": { en: "Warehouse Cash Payment Instructions", kn: "ಗೋದಾಮು ನಗದು ಪಾವತಿ ಸೂಚನೆಗಳು" },
+        "pay.historyTitle": { en: "Payment History & Receipts", kn: "ಪಾವತಿ ಇತಿಹಾಸ ಮತ್ತು ರಸೀದಿಗಳು" },
+        "pay.receiptTitle": { en: "Verified Payment Receipt", kn: "ಪರಿಶೀಲಿಸಿದ ಪಾವತಿ ರಸೀದಿ" },
+        "pay.confirmCash": { en: "Confirm Cash Received", kn: "ನಗದು ಸ್ವೀಕೃತಿ ದೃಢೀಕರಿಸಿ" },
+        "pay.noCharges": { en: "No invoiced storage charges awaiting payment.", kn: "ಪಾವತಿಗೆ ಬಾಕಿ ಇರುವ ಇನ್‌ವಾಯ್ಸ್ ಶುಲ್ಕಗಳಿಲ್ಲ." },
+        "pay.noPayments": { en: "No payment transactions recorded yet.", kn: "ಇನ್ನೂ ಯಾವುದೇ ಪಾವತಿ ವಹಿವಾಟುಗಳು ದಾಖಲಾಗಿಲ್ಲ." },
+
+        // Global Role Architecture
+        "role.chooseTitle": { en: "Select Your Role to Continue", kn: "ಮುಂದುವರಿಯಲು ನಿಮ್ಮ ಪಾತ್ರವನ್ನು ಆಯ್ಕೆಮಾಡಿ" },
+        "role.farmerTitle": { en: "Farmer", kn: "ರೈತ" },
+        "role.farmerDesc": { en: "Access KrishiSense AI smart farming tools and AgriStore produce storage, billing & payments.", kn: "KrishiSense AI ಸ್ಮಾರ್ಟ್ ಕೃಷಿ ಸಾಧನಗಳು ಮತ್ತು AgriStore ಸಂಗ್ರಹಣೆ, ಬಿಲ್ಲಿಂಗ್ ಮತ್ತು ಪಾವತಿಗಳನ್ನು ಪ್ರವೇಶಿಸಿ." },
+        "role.operatorTitle": { en: "Operator", kn: "ನಿರ್ವಾಹಕ (Operator)" },
+        "role.operatorDesc": { en: "Manage assigned warehouses, bookings, physical intake, lot QR, withdrawals & cash collections.", kn: "ನಿಯೋಜಿತ ಗೋದಾಮುಗಳು, ಬುಕಿಂಗ್‌ಗಳು, ಒಳಬರುವಿಕೆ, ಲಾಟ್ QR, ಹಿಂಪಡೆಯುವಿಕೆ ಮತ್ತು ನಗದು ಸಂಗ್ರಹಣೆಯನ್ನು ನಿರ್ವಹಿಸಿ." },
+        "role.adminTitle": { en: "Admin", kn: "ಆಡಳಿತಾಧಿಕಾರಿ (Admin)" },
+        "role.adminDesc": { en: "Platform-wide KrishiSense AI & AgriStore administration, rates, reports & global monitoring.", kn: "ಪ್ಲಾಟ್‌ಫಾರ್ಮ್-ವ್ಯಾಪಿ KrishiSense AI ಮತ್ತು AgriStore ಆಡಳಿತ, ದರಗಳು, ವರದಿಗಳು ಮತ್ತು ಜಾಗತಿಕ ಮೇಲ್ವಿಚಾರಣೆ." },
+        "op.welcomeTitle": { en: "Welcome to Warehouse Operations", kn: "ಗೋದಾಮು ಕಾರ್ಯಾಚರಣೆಗಳಿಗೆ ಸ್ವಾಗತ" },
+        "op.welcomeSub": { en: "Manage your assigned warehouses and their activities.", kn: "ನಿಮ್ಮ ನಿಯೋಜಿತ ಗೋದಾಮುಗಳು ಮತ್ತು ಅವುಗಳ ಚಟುವಟಿಕೆಗಳನ್ನು ನಿರ್ವಹಿಸಿ." },
+        "op.assignedTitle": { en: "My Assigned Warehouses", kn: "ನನ್ನ ನಿಯೋಜಿತ ಗೋದಾಮುಗಳು" },
+        "adm.chooseTitle": { en: "Platform Admin Control Center", kn: "ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ಆಡಳಿತ ನಿಯಂತ್ರಣ ಕೇಂದ್ರ" },
+        "adm.chooseSub": { en: "Choose KrishiSense AI Admin, AgriStore Admin, or open Unified Global Monitoring.", kn: "KrishiSense AI ಆಡಳಿತ, AgriStore ಆಡಳಿತ ಆಯ್ಕೆಮಾಡಿ ಅಥವಾ ಜಾಗತಿಕ ಮೇಲ್ವಿಚಾರಣೆ ತೆರೆಯಿರಿ." },
+
+        // Complete Platform Redesign (Farmer Hybrid, Operator Workspace, Admin AI & Training)
+        "redesign.storeMyCrop": { en: "Store My Crop", kn: "ನನ್ನ ಬೆಳೆ ಸಂಗ್ರಹಿಸಿ" },
+        "redesign.storeMyCropDesc": { en: "Book warehouse space in 4 simple steps (single or split).", kn: "4 ಸರಳ ಹಂತಗಳಲ್ಲಿ ಗೋದಾಮು ಸ್ಥಳವನ್ನು ಬುಕ್ ಮಾಡಿ." },
+        "redesign.myStoredCrops": { en: "My Stored Crops", kn: "ನನ್ನ ಸಂಗ್ರಹಿಸಿದ ಬೆಳೆಗಳು" },
+        "redesign.myStoredCropsDesc": { en: "View stored quantity, charges, QR codes & request withdrawal.", kn: "ಸಂಗ್ರಹಿಸಿದ ಪ್ರಮಾಣ, ಶುಲ್ಕ, QR ಕೋಡ್ ಮತ್ತು ಹಿಂಪಡೆಯುವಿಕೆ ವಿನಂತಿ ನೋಡಿ." },
+        "redesign.payments": { en: "Payments & Receipts", kn: "ಪಾವತಿಗಳು ಮತ್ತು ರಸೀದಿಗಳು" },
+        "redesign.paymentsDesc": { en: "Pay online via UPI or request cash collection at warehouse.", kn: "UPI ಮೂಲಕ ಆನ್‌ಲೈನ್ ಪಾವತಿಸಿ ಅಥವಾ ಗೋದಾಮಿನಲ್ಲಿ ನಗದು ಪಾವತಿ ವಿನಂತಿಸಿ." },
+        "redesign.helpSupport": { en: "Help & Support", kn: "ಸಹಾಯ ಮತ್ತು ಬೆಂಬಲ" },
+        "redesign.helpSupportDesc": { en: "Step-by-step farmer guide and quick answers.", kn: "ರೈತರಿಗೆ ಹಂತ-ಹಂತದ ಮಾರ್ಗದರ್ಶಿ ಮತ್ತು ಸಹಾಯ." },
+        "redesign.step1Crop": { en: "1. Choose Crop", kn: "1. ಬೆಳೆ ಆಯ್ಕೆಮಾಡಿ" },
+        "redesign.step2Qty": { en: "2. Enter Quantity", kn: "2. ಪ್ರಮಾಣ ನಮೂದಿಸಿ" },
+        "redesign.step3Wh": { en: "3. Choose Warehouse", kn: "3. ಗೋದಾಮು ಆಯ್ಕೆಮಾಡಿ" },
+        "redesign.step4Confirm": { en: "4. Confirm Booking", kn: "4. ಬುಕಿಂಗ್ ದೃಢೀಕರಿಸಿ" },
+        "redesign.splitToggle": { en: "Split across multiple warehouses (optional)", kn: "ಬಹು ಗೋದಾಮುಗಳಲ್ಲಿ ವಿಭಜಿಸಿ (ಐಚ್ಛಿಕ)" },
+        "opws.overview": { en: "Overview", kn: "ಅವಲೋಕನ" },
+        "opws.bookings": { en: "Bookings", kn: "ಬುಕಿಂಗ್‌ಗಳು" },
+        "opws.intake": { en: "Crop Intake", kn: "ಬೆಳೆ ಒಳಬರುವಿಕೆ" },
+        "opws.stored": { en: "Stored Crops", kn: "ಸಂಗ್ರಹಿಸಿದ ಬೆಳೆಗಳು" },
+        "opws.withdrawals": { en: "Withdrawals", kn: "ಹಿಂಪಡೆಯುವಿಕೆಗಳು" },
+        "opws.payments": { en: "Payments", kn: "ಪಾವತಿಗಳು" },
+        "opws.warehouseMgmt": { en: "Warehouse Management", kn: "ಗೋದಾಮು ನಿರ್ವಹಣೆ" },
+        "opws.reportsIncidents": { en: "Reports & Incidents", kn: "ವರದಿಗಳು ಮತ್ತು ಘಟನೆಗಳು" },
+        "train.title": { en: "Admin Training & Developer Centre", kn: "ಆಡಳಿತ ತರಬೇತಿ ಮತ್ತು ಡೆವಲಪರ್ ಕೇಂದ್ರ" },
+        "train.featureMgmt": { en: "Feature Management", kn: "ವೈಶಿಷ್ಟ್ಯ ನಿರ್ವಹಣೆ" },
+        "ai.whatItDoes": { en: "What it does", kn: "ಇದು ಏನು ಮಾಡುತ್ತದೆ" },
+        "ai.whatToEnter": { en: "What to enter", kn: "ಏನು ನಮೂದಿಸಬೇಕು" },
+        "ai.whatYouGet": { en: "Result you get", kn: "ನೀವು ಪಡೆಯುವ ಫಲಿತಾಂಶ" },
+        "ai.howItHelps": { en: "How it helps", kn: "ಇದು ಹೇಗೆ ಸಹಾಯ ಮಾಡುತ್ತದೆ" },
+
         // Crop Advisor page
         "crop.title": { en: "Crop Advisor", kn: "ಬೆಳೆ ಸಲಹೆಗಾರ" },
         "crop.subtitle": {
@@ -354,7 +436,74 @@
         "hub.c4Title": { en: "IoT Sensor Node", kn: "IoT ಸೆನ್ಸಾರ್ ನೋಡ್" },
         "hub.c4Sub": { en: "(Plant Health Monitoring)", kn: "(ಸಸ್ಯ ಆರೋಗ್ಯ ಮೇಲ್ವಿಚಾರಣೆ)" },
         "hub.c4Desc": { en: "Monitor soil moisture, NPK levels, ambient temperature, and weather metrics directly from connected field sensors streaming live plant health analytics.", kn: "ಜೋಡಿಸಲಾದ ಕ್ಷೇತ್ರ ಸೆನ್ಸಾರ್‌ಗಳಿಂದ ಮಣ್ಣಿನ ತೇವಾಂಶ, ತಾಪಮಾನ ಮತ್ತು ಸಸ್ಯ ಆರೋಗ್ಯ ವಿಶ್ಲೇಷಣೆಯನ್ನು ನೇರವಾಗಿ ಗಮನಿಸಿ." },
-        "hub.c4Cta": { en: "Monitor live sensors", kn: "ನೇರ ಸೆನ್ಸಾರ್‌ಗಳನ್ನು ನೋಡಿ" }
+        "hub.c4Cta": { en: "Monitor live sensors", kn: "ನೇರ ಸೆನ್ಸಾರ್‌ಗಳನ್ನು ನೋಡಿ" },
+
+        // Day 9 Payments, Receipts, Refunds, Statuses & Training Videos
+        "pay.title": { en: "Storage Payments & Receipts", kn: "ಸಂಗ್ರಹಣೆ ಪಾವತಿಗಳು ಮತ್ತು ರಸೀದಿಗಳು" },
+        "pay.totalOwed": { en: "Total Amount Owed", kn: "ಒಟ್ಟು ಬಾಕಿ ಮೊತ್ತ" },
+        "pay.totalPaid": { en: "Total Amount Paid", kn: "ಒಟ್ಟು ಪಾವತಿಸಿದ ಮೊತ್ತ" },
+        "pay.remaining": { en: "Remaining Balance", kn: "ಉಳಿದ ಬಾಕಿ" },
+        "pay.pendingFailed": { en: "Pending / Failed", kn: "ಬಾಕಿ / ವಿಫಲ" },
+        "pay.refunds": { en: "Refund Requests", kn: "ಮರುಪಾವತಿ ವಿನಂತಿಗಳು" },
+        "pay.onlineOrderTitle": { en: "Online UPI / Gateway Order Created", kn: "ಆನ್‌ಲೈನ್ UPI / ಗೇಟ್‌ವೇ ಆರ್ಡರ್ ರಚಿಸಲಾಗಿದೆ" },
+        "pay.sandboxNote": { en: "Gateway verification is handled server-side via Razorpay signature & webhook. Never enter card/CVV/UPI PIN on this page.", kn: "ಗೇಟ್‌ವೇ ಪರಿಶೀಲನೆಯನ್ನು Razorpay ಸಹಿ ಮತ್ತು ವೆಬ್‌ಹುಕ್ ಮೂಲಕ ಸರ್ವರ್‌ನಲ್ಲಿ ನಿರ್ವಹಿಸಲಾಗುತ್ತದೆ. ಈ ಪುಟದಲ್ಲಿ ಕಾರ್ಡ್/CVV/UPI ಪಿನ್ ನಮೂದಿಸಬೇಡಿ." },
+        "pay.cashRefTitle": { en: "Warehouse Cash Payment Instructions", kn: "ಗೋದಾಮು ನಗದು ಪಾವತಿ ಸೂಚನೆಗಳು" },
+        "pay.historyTitle": { en: "Payment History & Receipts", kn: "ಪಾವತಿ ಇತಿಹಾಸ ಮತ್ತು ರಸೀದಿಗಳು" },
+        "pay.refundHistoryTitle": { en: "Refund Requests & Status", kn: "ಮರುಪಾವತಿ ವಿನಂತಿಗಳು ಮತ್ತು ಸ್ಥಿತಿ" },
+        "pay.receiptTitle": { en: "Verified Payment Receipt", kn: "ಪರಿಶೀಲಿಸಿದ ಪಾವತಿ ರಸೀದಿ" },
+        "pay.receiptHeading": { en: "KrishiSense AgriStore — Official Payment Receipt", kn: "ಕೃಷಿಸೆನ್ಸ್ ಅಗ್ರಿಸ್ಟೋರ್ — ಅಧಿಕೃತ ಪಾವತಿ ರಸೀದಿ" },
+        "pay.receiptNo": { en: "Receipt No", kn: "ರಸೀದಿ ಸಂಖ್ಯೆ" },
+        "pay.paymentRef": { en: "Payment Ref", kn: "ಪಾವತಿ ಉಲ್ಲೇಖ" },
+        "pay.amountReceived": { en: "Amount Received", kn: "ಸ್ವೀಕರಿಸಿದ ಮೊತ್ತ" },
+        "pay.issuedAt": { en: "Issued", kn: "ನೀಡಿದ ದಿನಾಂಕ" },
+        "pay.downloadPdf": { en: "Download Official PDF Receipt", kn: "ಅಧಿಕೃತ PDF ರಸೀದಿ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ" },
+        "pay.cashConsole": { en: "Warehouse Cash Collections", kn: "ಗೋದಾಮು ನಗದು ಸಂಗ್ರಹಣೆ" },
+        "pay.confirmCashTitle": { en: "Confirm Physical Cash Collection", kn: "ನಗದು ಸ್ವೀಕೃತಿ ದೃಢೀಕರಿಸಿ" },
+        "pay.exactCashLabel": { en: "Exact Cash Received (INR)", kn: "ಸ್ವೀಕರಿಸಿದ ನಿಖರ ನಗದು (₹)" },
+        "pay.notesLabel": { en: "Counter Notes", kn: "ಕೌಂಟರ್ ಟಿಪ್ಪಣಿಗಳು" },
+        "pay.confirmCollectionBtn": { en: "Confirm Cash Received", kn: "ನಗದು ಸ್ವೀಕರಿಸಲಾಗಿದೆ ಎಂದು ದೃಢೀಕರಿಸಿ" },
+        "pay.colLot": { en: "Lot", kn: "ಲಾಟ್" },
+        "pay.colWh": { en: "Warehouse", kn: "ಗೋದಾಮು" },
+        "pay.colTotal": { en: "Total", kn: "ಒಟ್ಟು" },
+        "pay.colPaid": { en: "Paid", kn: "ಪಾವತಿಸಿದ" },
+        "pay.colOut": { en: "Outstanding", kn: "ಬಾಕಿ" },
+        "pay.colStatus": { en: "Status", kn: "ಸ್ಥಿತಿ" },
+        "pay.colPay": { en: "Pay", kn: "ಪಾವತಿ" },
+        "pay.colRef": { en: "Ref", kn: "ಉಲ್ಲೇಖ" },
+        "pay.colMethod": { en: "Method", kn: "ವಿಧಾನ" },
+        "pay.colAmount": { en: "Amount", kn: "ಮೊತ್ತ" },
+        "pay.colDate": { en: "Date", kn: "ದಿನಾಂಕ" },
+        "pay.colAction": { en: "Receipt / Action", kn: "ರಸೀದಿ / ಕ್ರಿಯೆ" },
+        "pay.colRefundRef": { en: "Refund Ref", kn: "ಮರುಪಾವತಿ ಉಲ್ಲೇಖ" },
+        "pay.colPayRef": { en: "Payment Ref", kn: "ಪಾವತಿ ಉಲ್ಲೇಖ" },
+        "pay.colReason": { en: "Reason", kn: "ಕಾರಣ" },
+        "pay.btnOnline": { en: "Pay Online", kn: "ಆನ್‌ಲೈನ್ ಪಾವತಿ" },
+        "pay.btnCash": { en: "Cash", kn: "ನಗದು" },
+        "pay.btnRefund": { en: "Request Refund", kn: "ಮರುಪಾವತಿ ವಿನಂತಿ" },
+        "pay.btnRetry": { en: "Retry Payment", kn: "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ" },
+        "pay.noCharges": { en: "No invoiced storage charges awaiting payment.", kn: "ಪಾವತಿಗೆ ಬಾಕಿ ಇರುವ ಯಾವುದೇ ಸಂಗ್ರಹಣೆ ಶುಲ್ಕಗಳಿಲ್ಲ." },
+        "pay.noPayments": { en: "No payment transactions recorded yet.", kn: "ಇನ್ನೂ ಯಾವುದೇ ಪಾವತಿ ವಹಿವಾಟುಗಳು ದಾಖಲಾಗಿಲ್ಲ." },
+        "pay.noRefunds": { en: "No refund requests submitted.", kn: "ಯಾವುದೇ ಮರುಪಾವತಿ ವಿನಂತಿಗಳನ್ನು ಸಲ್ಲಿಸಲಾಗಿಲ್ಲ." },
+        "pay.method_online_upi": { en: "Online UPI", kn: "ಆನ್‌ಲೈನ್ UPI" },
+        "pay.method_cash": { en: "Cash at Warehouse", kn: "ಗೋದಾಮಿನಲ್ಲಿ ನಗದು" },
+        "status.invoiced": { en: "Invoiced", kn: "ಬಿಲ್ ಮಾಡಲಾಗಿದೆ" },
+        "status.paid": { en: "Paid", kn: "ಪಾವತಿಸಲಾಗಿದೆ" },
+        "status.pending": { en: "Pending", kn: "ಬಾಕಿ ಇದೆ" },
+        "status.completed": { en: "Successful", kn: "ಯಶಸ್ವಿ" },
+        "status.failed": { en: "Failed", kn: "ವಿಫಲವಾಗಿದೆ" },
+        "status.requested": { en: "Refund Requested", kn: "ಮರುಪಾವತಿ ವಿನಂತಿಸಲಾಗಿದೆ" },
+        "status.approved": { en: "Refund Approved", kn: "ಮರುಪಾವತಿ ಅನುಮೋದಿಸಲಾಗಿದೆ" },
+        "status.rejected": { en: "Refund Rejected", kn: "ಮರುಪಾವತಿ ತಿರಸ್ಕರಿಸಲಾಗಿದೆ" },
+        "status.processed": { en: "Refund Processed", kn: "ಮರುಪಾವತಿ ಪೂರ್ಣಗೊಂಡಿದೆ" },
+        "status.pendingFinal": { en: "Pending Finalization", kn: "ಅಂತಿಮಗೊಳ್ಳುವ ಹಂತದಲ್ಲಿದೆ" },
+        "wd.printReceipt": { en: "Print / Save PDF", kn: "ಮುದ್ರಿಸಿ / PDF ಉಳಿಸಿ" },
+        "common.cancel": { en: "Cancel", kn: "ರದ್ದುಮಾಡಿ" },
+        "common.close": { en: "Close", kn: "ಮುಚ್ಚಿ" },
+        "video.sectionTitle": { en: "Training & Walkthrough Videos", kn: "ತರಬೇತಿ ಮತ್ತು ಮಾರ್ಗದರ್ಶಿ ವೀಡಿಯೊಗಳು" },
+        "video.watchBtn": { en: "Watch Video", kn: "ವೀಡಿಯೊ ನೋಡಿ" },
+        "video.unavailable": { en: "Video is currently unavailable. Please use the written training guide below.", kn: "ವೀಡಿಯೊ ಪ್ರಸ್ತುತ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ಕೆಳಗಿನ ಲಿಖಿತ ಮಾರ್ಗದರ್ಶಿಯನ್ನು ಬಳಸಿ." },
+        "video.overviewTitle": { en: "KrishiSense Platform Walkthrough", kn: "ಕೃಷಿಸೆನ್ಸ್ ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ಪರಿಚಯ" },
+        "video.overviewDesc": { en: "Complete overview of AI advisory, Mandi price forecast, and AgriStore storage workflows.", kn: "AI ಸಲಹೆ, ಮಂಡಿ ಬೆಲೆ ಮುನ್ಸೂಚನೆ ಮತ್ತು ಅಗ್ರಿಸ್ಟೋರ್ ಸಂಗ್ರಹಣೆ ಪ್ರಕ್ರಿಯೆಯ ಸಂಪೂರ್ಣ ಪರಿಚಯ." }
     };
 
     function currentLang() {
@@ -387,7 +536,7 @@
             const entry = DICT[el.getAttribute("data-i18n-title")];
             if (entry && entry[lang]) el.setAttribute("title", entry[lang]);
         });
-        document.querySelectorAll(".lang-btn").forEach((btn) => {
+        document.querySelectorAll(".lang-btn, .lang-seg button[data-lang]").forEach((btn) => {
             btn.classList.toggle("active", btn.getAttribute("data-lang") === lang);
         });
         document.documentElement.setAttribute("lang", lang === "kn" ? "kn" : "en");
@@ -395,12 +544,16 @@
     }
 
     // Exposed so page-specific scripts can look up a shared string
-    // (used by crop_recommend.html for its JS-generated result text).
+    // (used by crop_recommend.html, agristore_farmer.html, etc.).
+    window.ksT = function (key, fallback) {
+        const entry = DICT[key];
+        if (!entry) return fallback || key;
+        return entry[currentLang()] || entry.en || fallback || key;
+    };
+    window.ksLang = currentLang;
     window.KrishiI18n = {
-        t: function (key) {
-            const entry = DICT[key];
-            if (!entry) return key;
-            return entry[currentLang()] || entry.en || key;
+        t: function (key, fallback) {
+            return window.ksT(key, fallback);
         },
         lang: currentLang,
     };
@@ -429,9 +582,10 @@
     }
 
     function wireButtons() {
-        document.querySelectorAll(".lang-btn").forEach((btn) => {
+        document.querySelectorAll(".lang-btn, .lang-seg button[data-lang]").forEach((btn) => {
             btn.addEventListener("click", () => {
                 const lang = btn.getAttribute("data-lang");
+                if (!lang) return;
                 localStorage.setItem(STORAGE_KEY, lang);
                 applyLang(lang);
             });

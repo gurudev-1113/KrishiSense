@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgriStore — Storage Billing &amp; Extensions</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <style>
+        :root {
+            --bg: #f8fafc; --surface: #ffffff; --border: #e2e8f0;
+            --text: #0f172a; --muted: #64748b; --green: #166534;
+            --blue: #2563eb; --amber: #d97706; --red: #dc2626;
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+        .layout { display: flex; min-height: 100vh; }
+        .sidebar { width: 245px; background: #fff; border-right: 1px solid var(--border); padding: 18px 14px; display: flex; flex-direction: column; justify-content: space-between; flex-shrink: 0; }
+        .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.02rem; margin-bottom: 18px; padding: 0 6px; }
+        .brand img { width: 32px; height: 32px; border-radius: 8px; }
+        .nav-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+        .nav-item a { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; text-decoration: none; color: #334155; font-size: 0.88rem; font-weight: 600; }
+        .nav-item a:hover { background: #f1f5f9; }
+        .nav-item.active a { background: #2563eb; color: #fff; }
+        .sidebar-footer { border-top: 1px solid var(--border); padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+        .sidebar-footer a { text-decoration: none; color: #475569; font-size: 0.84rem; font-weight: 600; padding: 6px 10px; border-radius: 8px; }
+        .sidebar-footer a:hover { background: #f1f5f9; }
+        .main { flex: 1; padding: 22px 26px; overflow-x: hidden; }
+        .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+        .topbar h1 { margin: 0; font-size: 1.38rem; }
+        .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .role-pill { font-size: 0.74rem; font-weight: 800; padding: 4px 10px; border-radius: 999px; background: #dbeafe; color: #1e40af; }
+        .lang-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #fff; }
+        .lang-seg button { border: none; background: transparent; padding: 5px 10px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+        .lang-seg button.active { background: #166534; color: #fff; }
+        .notice { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; padding: 10px 14px; border-radius: 10px; font-size: 0.83rem; font-weight: 600; margin-bottom: 16px; }
+        .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 18px; }
+        .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+        .kpi span { display: block; font-size: 0.74rem; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+        .kpi strong { display: block; font-size: 1.3rem; margin-top: 4px; }
+        .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 18px; }
+        .card h2 { margin: 0 0 12px; font-size: 1.04rem; display: flex; align-items: center; gap: 8px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+        th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+        th { color: var(--muted); font-size: 0.73rem; text-transform: uppercase; }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
+        .badge-est { background: #fef3c7; color: #92400e; }
+        .badge-fin { background: #dcfce7; color: #166534; }
+        .badge-pend { background: #e0f2fe; color: #075985; }
+        .badge-rej { background: #fee2e2; color: #991b1b; }
+        .btn { border: none; border-radius: 8px; padding: 6px 11px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+        .btn-green { background: #dcfce7; color: #166534; }
+        .btn-red { background: #fee2e2; color: #991b1b; }
+        .btn-blue { background: #dbeafe; color: #1e40af; }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        @media (max-width: 900px) { .layout { flex-direction: column; } .sidebar { width: 100%; } }
+    </style>
+</head>
+<body>
+<div class="layout">
+    <aside class="sidebar">
+        <div>
+            <div class="brand">
+                <img src="{{ url_for('static', filename='img/logo.png') }}?v=3" alt="KrishiSense">
+                <span>KrishiSense<br><small style="color:var(--blue);font-weight:700;">AgriStore Ops</small></span>
+            </div>
+            <ul class="nav-list">
+                {% if is_admin %}
+                <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_landing') }}"><i class="fa-solid fa-gauge"></i> Admin Overview</a></li>
+                {% endif %}
+                <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_operator_inventory') }}"><i class="fa-solid fa-boxes-stacked"></i> Inventory</a></li>
+                <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_operator_intake') }}"><i class="fa-solid fa-truck-ramp-box"></i> Product Intake &amp; Lots</a></li>
+                <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_operator_withdrawals') }}"><i class="fa-solid fa-dolly"></i> Withdrawals</a></li>
+                <li class="nav-item active"><a href="{{ url_for('warehouse_bp.agristore_operator_billing') }}"><i class="fa-solid fa-file-invoice-dollar"></i> <span data-i18n="bill.title">Storage Billing</span></a></li>
+                <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_operator_payments') }}"><i class="fa-solid fa-money-bill-wave"></i> <span data-i18n="pay.cashConsole">Cash Collections</span></a></li>
+            </ul>
+        </div>
+        <div class="sidebar-footer">
+            <a href="{{ url_for('select_application') }}"><i class="fa-solid fa-grid-2"></i> Switch Application</a>
+            <a href="{{ url_for('logout') }}"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+        </div>
+    </aside>
+
+    <main class="main">
+        <div class="topbar">
+            <div>
+                <h1 data-i18n="bill.title">Storage Billing &amp; Charges</h1>
+                <small style="color:var(--muted);">Per-bag-per-day billing • Deposit day included • Rate snapshot locked on intake</small>
+            </div>
+            <div class="topbar-right">
+                <div class="lang-seg">
+                    <button type="button" data-lang="en">EN</button>
+                    <button type="button" data-lang="kn">ಕನ್ನಡ</button>
+                </div>
+                <span class="role-pill">{{ role_name|upper }}</span>
+                <span>{{ username }}</span>
+            </div>
+        </div>
+
+        <div class="notice">
+            <i class="fa-solid fa-circle-info"></i>
+            <span data-i18n="bill.noteNoPayment">Billing calculation only — online payments &amp; settlements will be enabled in Day 7.</span>
+        </div>
+
+        <section class="kpis">
+            <div class="kpi"><span data-i18n="bill.estimatedLabel">Current Estimated Charges</span><strong id="kpiEst">₹0.00</strong></div>
+            <div class="kpi"><span data-i18n="bill.finalizedLabel">Finalized Charges (Invoiced)</span><strong id="kpiFin">₹0.00</strong></div>
+            <div class="kpi"><span>Active Agreements</span><strong id="kpiActive">0</strong></div>
+            <div class="kpi"><span>Pending Extensions</span><strong id="kpiPendExt">0</strong></div>
+        </section>
+
+        <section class="card">
+            <h2><i class="fa-solid fa-calendar-plus" style="color:var(--amber);"></i> <span data-i18n="bill.extRequests">Extension Requests</span></h2>
+            <div id="extMsg" style="font-size:0.84rem;font-weight:700;margin-bottom:8px;"></div>
+            <div style="overflow-x:auto;"><table id="tblExtensions"><tr><td>Loading...</td></tr></table></div>
+        </section>
+
+        <section class="card">
+            <h2><i class="fa-solid fa-receipt" style="color:var(--green);"></i> Storage Billing Agreements</h2>
+            <div style="overflow-x:auto;"><table id="tblAgreements"><tr><td>Loading...</td></tr></table></div>
+        </section>
+    </main>
+</div>
+
+<script src="{{ url_for('static', filename='js/lang-toggle.js', v='20261231_2') }}" defer></script>
+<script>
+const CSRF = "{{ csrf_token }}";
+
+async function loadOperatorBilling() {
+    const res = await fetch("/api/agristore/operator/billing");
+    const d = await res.json();
+    const ags = d.agreements || [];
+    const exts = d.extensions || [];
+
+    let est = 0, fin = 0, activeCnt = 0;
+    ags.forEach(a => {
+        const amt = parseFloat(a.total_amount || 0);
+        if (a.charge_status === "invoiced" || !a.is_estimate) fin += amt;
+        else est += amt;
+        if (a.agreement_status === "active") activeCnt += 1;
+    });
+    const pendExt = exts.filter(e => e.status === "pending").length;
+
+    document.getElementById("kpiEst").textContent = "₹" + est.toFixed(2);
+    document.getElementById("kpiFin").textContent = "₹" + fin.toFixed(2);
+    document.getElementById("kpiActive").textContent = String(activeCnt);
+    document.getElementById("kpiPendExt").textContent = String(pendExt);
+
+    document.getElementById("tblExtensions").innerHTML =
+        `<tr><th>Ext Ref</th><th>Lot</th><th>Farmer</th><th>Current End</th><th>Requested End</th><th>Reason</th><th>Status</th><th>Action</th></tr>` +
+        (exts.map(e => `
+            <tr>
+                <td><strong>${e.extension_ref}</strong></td>
+                <td>${e.lot_code || e.lot_id}</td>
+                <td>${e.farmer_ref || '-'}</td>
+                <td>${e.current_end_date}</td>
+                <td><strong>${e.requested_end_date}</strong></td>
+                <td>${e.reason || '-'}</td>
+                <td><span class="badge ${e.status === 'approved' ? 'badge-fin' : e.status === 'rejected' ? 'badge-rej' : 'badge-pend'}">${e.status}</span></td>
+                <td>${e.status === 'pending' ? `
+                    <button class="btn btn-green" onclick="decideExtension('${e.id}','approve',this)">Approve</button>
+                    <button class="btn btn-red" onclick="decideExtension('${e.id}','reject',this)">Reject</button>
+                ` : (e.decision_notes || '-')}</td>
+            </tr>
+        `).join("") || '<tr><td colspan="8" style="color:#64748b;">No extension requests found.</td></tr>');
+
+    document.getElementById("tblAgreements").innerHTML =
+        `<tr><th>Lot</th><th>Warehouse</th><th>Crop / Storage</th><th>Deposit Date</th><th>End Date</th><th>Bags (Cur/Init)</th><th>Rate/Bag/Day</th><th>Days</th><th>Amount</th><th>Status</th></tr>` +
+        (ags.map(a => `
+            <tr>
+                <td><strong>${a.lot_code || a.lot_id}</strong></td>
+                <td>${a.warehouse_name}</td>
+                <td>${a.crop_name} (${a.storage_type})</td>
+                <td>${a.deposit_date}</td>
+                <td>${a.final_end_date || a.expected_end_date}</td>
+                <td>${a.current_billable_bags} / ${a.initial_bags}</td>
+                <td>₹${Number(a.rate_per_bag_day || 0).toFixed(2)}</td>
+                <td>${a.billable_days ?? 0}</td>
+                <td><strong>₹${Number(a.total_amount || 0).toFixed(2)}</strong></td>
+                <td><span class="badge ${a.is_estimate ? 'badge-est' : 'badge-fin'}">${a.is_estimate ? 'ESTIMATED' : 'INVOICED'}</span></td>
+            </tr>
+        `).join("") || '<tr><td colspan="10" style="color:#64748b;">No billing agreements yet.</td></tr>');
+}
+
+async function decideExtension(extId, decision, btn) {
+    const notes = decision === "reject" ? (prompt("Rejection reason (optional):") || "Rejected by operator") : "Approved by operator";
+    btn.disabled = true;
+    const orig = btn.textContent;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+    try {
+        const res = await fetch(`/api/agristore/extensions/${encodeURIComponent(extId)}/decision`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+            body: JSON.stringify({ decision, decision_notes: notes })
+        });
+        const d = await res.json();
+        const msg = document.getElementById("extMsg");
+        msg.style.color = res.ok ? "var(--green)" : "var(--red)";
+        msg.textContent = res.ok ? `Extension ${decision}d successfully.` : (d.error || "Failed");
+        await loadOperatorBilling();
+    } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+    }
+}
+
+document.addEventListener("DOMContentLoaded", loadOperatorBilling);
+</script>
+</body>
+</html>

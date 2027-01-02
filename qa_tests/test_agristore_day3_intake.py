@@ -109,9 +109,16 @@ class TestAgriStoreDay3Intake(unittest.TestCase):
             self.assertEqual(self.client.post(f"/api/agristore/bookings/{bk_id}/decision", json={"decision": "approve"}).status_code, 400)
 
             self._login_farmer(701)
-            self.assertEqual(self.client.post(f"/api/agristore/farmer/bookings/{bk_id}/cancel").status_code, 200)
-            wh_det = None
+            # Confirmed booking requires mandatory reason + operator approval
+            self.assertEqual(self.client.post(f"/api/agristore/farmer/bookings/{bk_id}/cancel", json={}).status_code, 400)
+            r_creq = self.client.post(f"/api/agristore/farmer/bookings/{bk_id}/cancel", json={"reason": "Harvest delayed"})
+            self.assertEqual(r_creq.status_code, 202)
+            creq_id = r_creq.get_json()["cancellation_request_id"]
+
             self._login_operator()
+            # Capacity still reserved until operator approves cancellation
+            self.assertEqual(self.client.get(f"/api/agristore/inventory/warehouses/{self.wh1}").get_json()["summary"]["reserved_kg"], 200.0)
+            self.assertEqual(self.client.post(f"/api/agristore/cancellations/{creq_id}/decision", json={"decision": "approve"}).status_code, 200)
             wh_det = self.client.get(f"/api/agristore/inventory/warehouses/{self.wh1}").get_json()
             self.assertEqual(wh_det["summary"]["reserved_kg"], 0.0)
 

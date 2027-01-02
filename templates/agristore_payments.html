@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgriStore — Cash Collections &amp; Receipts</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <style>
+        :root {
+            --bg: #f8fafc; --surface: #ffffff; --border: #e2e8f0;
+            --text: #0f172a; --muted: #64748b; --green: #166534;
+            --blue: #2563eb; --amber: #d97706; --red: #dc2626;
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+        .layout { display: flex; min-height: 100vh; }
+        .sidebar { width: 245px; background: #fff; border-right: 1px solid var(--border); padding: 18px 14px; display: flex; flex-direction: column; justify-content: space-between; flex-shrink: 0; }
+        .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.02rem; margin-bottom: 18px; padding: 0 6px; }
+        .brand img { width: 32px; height: 32px; border-radius: 8px; }
+        .nav-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+        .nav-item a { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; text-decoration: none; color: #334155; font-size: 0.88rem; font-weight: 600; }
+        .nav-item a:hover { background: #f1f5f9; }
+        .nav-item.active a { background: #2563eb; color: #fff; }
+        .sidebar-footer { border-top: 1px solid var(--border); padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+        .sidebar-footer a { text-decoration: none; color: #475569; font-size: 0.84rem; font-weight: 600; padding: 6px 10px; border-radius: 8px; }
+        .main { flex: 1; padding: 22px 26px; overflow-x: hidden; }
+        .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+        .topbar h1 { margin: 0; font-size: 1.38rem; }
+        .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .role-pill { font-size: 0.74rem; font-weight: 800; padding: 4px 10px; border-radius: 999px; background: #dbeafe; color: #1e40af; }
+        .lang-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #fff; }
+        .lang-seg button { border: none; background: transparent; padding: 5px 10px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+        .lang-seg button.active { background: #166534; color: #fff; }
+        .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 18px; }
+        .card h2 { margin: 0 0 12px; font-size: 1.04rem; display: flex; align-items: center; gap: 8px; }
+        .search-row { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+        .search-row input { padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; min-width: 240px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+        th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+        th { color: var(--muted); font-size: 0.73rem; text-transform: uppercase; }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
+        .badge-pend { background: #fef3c7; color: #92400e; }
+        .badge-conf { background: #dcfce7; color: #166534; }
+        .btn { border: none; border-radius: 8px; padding: 6px 11px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+        .btn-green { background: #dcfce7; color: #166534; }
+        .btn-blue { background: #dbeafe; color: #1e40af; }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .receipt-box { border: 1px dashed #94a3b8; border-radius: 12px; padding: 16px; background: #f8fafc; line-height: 1.65; font-size: 0.88rem; }
+        @media print { .no-print { display: none !important; } .sidebar { display: none !important; } }
+        @media (max-width: 900px) { .layout { flex-direction: column; } .sidebar { width: 100%; } }
+    </style>
+</head>
+<body>
+<div class="layout">
+    <aside class="sidebar no-print">
+        <div>
+            <div class="brand">
+                <img src="{{ url_for('static', filename='img/logo.png') }}?v=3" alt="KrishiSense">
+                <span>KrishiSense<br><small style="color:var(--blue);font-weight:700;">AgriStore Ops</small></span>
+            </div>
+            <ul class="nav-list">
+                {% if is_admin %}
+                <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_landing') }}"><i class="fa-solid fa-gauge"></i> Admin Overview</a></li>
+                {% endif %}
+                <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_operator_inventory') }}"><i class="fa-solid fa-boxes-stacked"></i> Inventory</a></li>
+                <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_operator_intake') }}"><i class="fa-solid fa-truck-ramp-box"></i> Product Intake &amp; Lots</a></li>
+                <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_operator_withdrawals') }}"><i class="fa-solid fa-dolly"></i> Withdrawals</a></li>
+                <li class="nav-item"><a href="{{ url_for('warehouse_bp.agristore_operator_billing') }}"><i class="fa-solid fa-file-invoice-dollar"></i> Storage Billing</a></li>
+                <li class="nav-item active"><a href="{{ url_for('warehouse_bp.agristore_operator_payments') }}"><i class="fa-solid fa-money-bill-wave"></i> <span data-i18n="pay.cashConsole">Cash Collections</span></a></li>
+            </ul>
+        </div>
+        <div class="sidebar-footer">
+            <a href="{{ url_for('select_application') }}"><i class="fa-solid fa-grid-2"></i> Switch Application</a>
+            <a href="{{ url_for('logout') }}"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+        </div>
+    </aside>
+
+    <main class="main">
+        <div class="topbar no-print">
+            <div>
+                <h1 data-i18n="pay.cashConsole">Warehouse Cash Collections</h1>
+                <small style="color:var(--muted);">Operators confirm physical cash collected for assigned warehouses only. Online gateway statuses cannot be edited manually.</small>
+            </div>
+            <div class="topbar-right">
+                <div class="lang-seg">
+                    <button type="button" data-lang="en">EN</button>
+                    <button type="button" data-lang="kn">ಕನ್ನಡ</button>
+                </div>
+                <span class="role-pill">{{ role_name|upper }}</span>
+                <span>{{ username }}</span>
+            </div>
+        </div>
+
+        <section class="card no-print">
+            <h2><i class="fa-solid fa-cash-register" style="color:var(--green);"></i> Pending &amp; Completed Cash Collections</h2>
+            <div class="search-row">
+                <input id="cashSearch" placeholder="Search by Cash Ref (CASH-...) or Lot Code" oninput="loadCollections()">
+                <button type="button" class="btn btn-blue" onclick="loadCollections()">Refresh</button>
+            </div>
+            <div id="cashMsg" style="font-size:0.84rem;font-weight:700;margin-bottom:8px;"></div>
+            <div style="overflow-x:auto;"><table id="tblCash"><tr><td>Loading...</td></tr></table></div>
+        </section>
+
+        <section class="card" id="rcpCard" style="display:none;">
+            <h2 data-i18n="pay.receiptTitle">Verified Payment Receipt</h2>
+            <div class="receipt-box" id="rcpBody"></div>
+            <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;" class="no-print">
+                <button type="button" class="btn btn-blue" onclick="window.print()" data-i18n="wd.printReceipt">Print / Save PDF</button>
+                <a id="btnOpPdf" class="btn btn-green" href="#" target="_blank" style="text-decoration:none;display:none;" data-i18n="pay.downloadPdf">Download PDF Receipt</a>
+            </div>
+        </section>
+    </main>
+</div>
+
+<!-- Cash Confirmation Modal -->
+<div id="cashConfirmModal" class="no-print" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:1200;align-items:center;justify-content:center;padding:16px;">
+    <div style="background:#fff;border-radius:14px;max-width:430px;width:100%;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.2);">
+        <h3 style="margin:0 0 8px;" data-i18n="pay.confirmCashTitle">Confirm Physical Cash Collection</h3>
+        <div id="cashModalSummary" style="font-size:0.84rem;color:#334155;margin-bottom:12px;"></div>
+        <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:4px;" data-i18n="pay.exactCashLabel">Exact Cash Received (INR)</label>
+        <input id="cashModalAmount" type="number" step="0.01" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:10px;">
+        <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:4px;" data-i18n="pay.notesLabel">Counter Notes</label>
+        <input id="cashModalNotes" type="text" value="Cash verified at warehouse counter" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:14px;">
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+            <button type="button" class="btn" style="background:#e2e8f0;color:#0f172a;" onclick="closeCashModal()" data-i18n="common.cancel">Cancel</button>
+            <button type="button" class="btn btn-green" id="btnCashModalSubmit" onclick="submitCashConfirm()" data-i18n="pay.confirmCollectionBtn">Confirm Cash Received</button>
+        </div>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/lang-toggle.js', v='20270101_1') }}" defer></script>
+<script>
+const CSRF = "{{ csrf_token }}";
+
+async function loadCollections() {
+    const q = encodeURIComponent(document.getElementById("cashSearch").value || "");
+    const res = await fetch(`/api/agristore/operator/cash-collections?q=${q}`);
+    const d = await res.json();
+    const rows = d.collections || [];
+    document.getElementById("tblCash").innerHTML =
+        `<tr><th>Cash Ref</th><th>Warehouse</th><th>Lot</th><th>Farmer</th><th>Amount Due</th><th>Collected</th><th>Status</th><th>Action</th></tr>` +
+        (rows.map(c => `
+            <tr>
+                <td><strong>${c.cash_collection_ref}</strong></td>
+                <td>${c.warehouse_name}</td>
+                <td>${c.lot_code}</td>
+                <td>${c.farmer_ref}</td>
+                <td><strong>₹${Number(c.amount_due || 0).toFixed(2)}</strong></td>
+                <td>${c.amount_collected != null ? '₹' + Number(c.amount_collected).toFixed(2) : '-'}</td>
+                <td><span class="badge ${c.status === 'confirmed' ? 'badge-conf' : 'badge-pend'}">${c.status}</span></td>
+                <td>${c.status === 'pending'
+                    ? `<button class="btn btn-green" onclick="confirmCash('${c.id}', '${c.amount_due}', this)">Confirm ₹${Number(c.amount_due).toFixed(2)}</button>`
+                    : (c.receipt_no ? `<button class="btn btn-blue" onclick="viewReceipt('${c.receipt_no}')">Receipt ${c.receipt_no}</button>` : 'Confirmed')}</td>
+            </tr>
+        `).join("") || '<tr><td colspan="8" style="color:#64748b;">No cash collections found.</td></tr>');
+}
+
+let activeCashCollId = null;
+
+function confirmCash(collId, due) {
+    activeCashCollId = collId;
+    document.getElementById("cashModalSummary").innerHTML = `Collection ID: <code>${collId}</code> • Amount Due: <strong>₹${Number(due).toFixed(2)}</strong>`;
+    document.getElementById("cashModalAmount").value = Number(due).toFixed(2);
+    document.getElementById("cashConfirmModal").style.display = "flex";
+}
+
+function closeCashModal() {
+    document.getElementById("cashConfirmModal").style.display = "none";
+    activeCashCollId = null;
+}
+
+async function submitCashConfirm() {
+    if (!activeCashCollId) return;
+    const btn = document.getElementById("btnCashModalSubmit");
+    const entered = document.getElementById("cashModalAmount").value;
+    const notes = document.getElementById("cashModalNotes").value || "Cash verified at warehouse counter";
+    btn.disabled = true;
+    try {
+        const res = await fetch(`/api/agristore/cash-collections/${encodeURIComponent(activeCashCollId)}/confirm`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+            body: JSON.stringify({ amount_collected: entered, notes })
+        });
+        const d = await res.json();
+        const msg = document.getElementById("cashMsg");
+        msg.style.color = res.ok ? "var(--green)" : "var(--red)";
+        msg.textContent = res.ok ? `Cash confirmed (${d.cash_collection_ref}). Receipt: ${d.receipt_no}` : (d.error || "Failed");
+        closeCashModal();
+        await loadCollections();
+        if (res.ok && d.receipt_no) await viewReceipt(d.receipt_no);
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function viewReceipt(rcpNo) {
+    const res = await fetch(`/api/agristore/payments/receipts/${encodeURIComponent(rcpNo)}`);
+    if (!res.ok) return;
+    const r = (await res.json()).receipt;
+    document.getElementById("rcpCard").style.display = "block";
+    const pdfBtn = document.getElementById("btnOpPdf");
+    if (pdfBtn) {
+        pdfBtn.href = `/api/agristore/payments/receipts/${encodeURIComponent(r.receipt_no)}/pdf`;
+        pdfBtn.style.display = "inline-block";
+    }
+    document.getElementById("rcpBody").innerHTML = `
+        <strong>KrishiSense AgriStore — Official Payment Receipt</strong><br>
+        <strong>Receipt No:</strong> ${r.receipt_no} • <strong>Method:</strong> ${r.payment_method}<br>
+        <strong>Payment Ref:</strong> ${r.payment_reference} • <strong>Farmer:</strong> ${r.farmer_ref}<br>
+        <strong>Warehouse:</strong> ${r.warehouse_name} (${r.location}, ${r.district}) • <strong>Lot:</strong> ${r.lot_code}<br>
+        <strong>Amount Received:</strong> ₹${Number(r.amount_received).toFixed(2)} ${r.currency} • <strong>Issued:</strong> ${String(r.issued_at || '').slice(0,19)}
+    `;
+}
+
+document.addEventListener("DOMContentLoaded", loadCollections);
+</script>
+</body>
+</html>

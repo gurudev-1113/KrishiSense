@@ -7,6 +7,7 @@
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}?v=3">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/krishisense-platform.css', v='20270102_1') }}">
     <style>
         :root { --bg:#f6f8f7; --surface:#fff; --border:#e2e8f0; --text:#0f172a; --muted:#64748b; --green:#15803d; --amber:#d97706; --blue:#2563eb; }
         * { margin:0; padding:0; box-sizing:border-box; }
@@ -54,17 +55,73 @@
     </div>
 </nav>
 
-<main class="wrap">
-    <section class="card no-print">
-        <h2><i class="fa-solid fa-warehouse" style="color:var(--green);"></i> Discover Active Warehouses &amp; Book Storage</h2>
+<main class="wrap ks-platform">
+    <!-- Farmer Hybrid Homepage (Option C): 4 Main Actions + Simple Overview -->
+    <section class="card no-print" style="background:linear-gradient(135deg,#f0fdf4,#ffffff);border-color:#bbf7d0;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
+            <div>
+                <h1 style="margin:0;font-size:1.35rem;color:#14532d;">Welcome to AgriStore Farmer Workspace</h1>
+                <small style="color:#475569;">Simple crop storage, live tracking, and transparent billing &amp; payments.</small>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <div class="wh-box" style="padding:8px 14px;background:#fff;"><small style="color:var(--muted);">Active Bookings</small><div id="ovActiveBk" style="font-weight:800;font-size:1.05rem;">0</div></div>
+                <div class="wh-box" style="padding:8px 14px;background:#fff;"><small style="color:var(--muted);">Stored Produce</small><div id="ovStoredKg" style="font-weight:800;font-size:1.05rem;color:var(--green);">0 kg</div></div>
+                <div class="wh-box" style="padding:8px 14px;background:#fff;"><small style="color:var(--muted);">Pending Payments</small><div id="ovPendingPay" style="font-weight:800;font-size:1.05rem;color:var(--amber);">₹0.00</div></div>
+            </div>
+        </div>
+        <div class="ks-action-grid" style="margin-bottom:0;">
+            <a href="#storeSection" class="ks-action-tile">
+                <strong style="color:#15803d;"><i class="fa-solid fa-seedling"></i> <span data-i18n="redesign.storeMyCrop">Store My Crop</span></strong>
+                <span data-i18n="redesign.storeMyCropDesc">Book warehouse space in 4 simple steps (single or split).</span>
+            </a>
+            <a href="#lotsSection" class="ks-action-tile">
+                <strong style="color:#2563eb;"><i class="fa-solid fa-boxes-stacked"></i> <span data-i18n="redesign.myStoredCrops">My Stored Crops</span></strong>
+                <span data-i18n="redesign.myStoredCropsDesc">View stored quantity, charges, QR codes &amp; request withdrawal.</span>
+            </a>
+            <a href="#paymentsSection" class="ks-action-tile">
+                <strong style="color:#d97706;"><i class="fa-solid fa-credit-card"></i> <span data-i18n="redesign.payments">Payments &amp; Receipts</span></strong>
+                <span data-i18n="redesign.paymentsDesc">Pay online via UPI or request cash collection at warehouse.</span>
+            </a>
+            <a href="#helpSection" class="ks-action-tile">
+                <strong style="color:#7c3aed;"><i class="fa-solid fa-circle-question"></i> <span data-i18n="redesign.helpSupport">Help &amp; Support</span></strong>
+                <span data-i18n="redesign.helpSupportDesc">Step-by-step farmer guide and quick answers.</span>
+            </a>
+        </div>
+    </section>
+
+    <section class="card no-print" id="storeSection">
+        <h2><i class="fa-solid fa-warehouse" style="color:var(--green);"></i> <span data-i18n="redesign.storeMyCrop">Store My Crop</span> — 4-Step Booking</h2>
+        <div class="ks-stepper">
+            <div class="ks-step active" data-i18n="redesign.step1Crop">1. Choose Crop</div>
+            <div class="ks-step active" data-i18n="redesign.step2Qty">2. Enter Quantity</div>
+            <div class="ks-step active" data-i18n="redesign.step3Wh">3. Choose Warehouse</div>
+            <div class="ks-step active" data-i18n="redesign.step4Confirm">4. Confirm Booking</div>
+        </div>
         <div class="wh-grid" id="whGrid">Loading active warehouses...</div>
-        <form class="form-grid" onsubmit="createBooking(event)">
-            <div class="field"><label>Warehouse &amp; Zone</label><select id="bkZone" required></select></div>
-            <div class="field"><label>Commodity</label><input id="bkComm" placeholder="Rice / Maize / Onion" required></div>
-            <div class="field"><label>Quantity (kg)</label><input id="bkQty" type="number" step="0.01" min="1" required></div>
-            <div class="field"><label>Expected Arrival</label><input id="bkDate" type="date" required></div>
-            <button type="submit" class="btn btn-green">Submit Booking Request</button>
+        <div style="margin:8px 0 12px;">
+            <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.86rem;font-weight:700;cursor:pointer;color:#1e293b;">
+                <input type="checkbox" id="splitBookingToggle" onchange="toggleSplitMode()">
+                <span data-i18n="redesign.splitToggle">Split across multiple warehouses (optional)</span>
+            </label>
+        </div>
+        <form class="form-grid" id="singleBookingForm" onsubmit="createBooking(event)">
+            <div class="field"><label data-i18n="redesign.step1Crop">1. Choose Crop</label><input id="bkComm" placeholder="Arecanut / Rice / Maize" required></div>
+            <div class="field"><label data-i18n="redesign.step2Qty">2. Enter Quantity (kg)</label><input id="bkQty" type="number" step="0.01" min="1" required oninput="filterSingleWarehouses()"></div>
+            <div class="field"><label data-i18n="redesign.step3Wh">3. Choose Warehouse &amp; Zone</label><select id="bkZone" required></select></div>
+            <div class="field"><label>Expected Arrival Date</label><input id="bkDate" type="date" required></div>
+            <button type="submit" class="btn btn-green" data-i18n="redesign.step4Confirm">4. Confirm Booking</button>
         </form>
+        <div id="splitBookingBox" style="display:none;border:1px dashed #94a3b8;border-radius:12px;padding:14px;background:#f8fafc;margin-top:8px;">
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+                <div class="field"><label>Crop</label><select id="spCrop"></select></div>
+                <div class="field"><label>Storage Type</label><select id="spStType"></select></div>
+                <div class="field"><label>Total Quantity (kg)</label><input id="spTotalKg" type="number" step="0.01" min="1" placeholder="500"></div>
+                <div class="field"><label>Arrival Date</label><input id="spDate" type="date"></div>
+            </div>
+            <div id="spAllocRows" style="display:grid;gap:8px;margin-bottom:10px;"></div>
+            <button type="button" class="btn btn-blue" onclick="addSplitRow()" style="margin-right:8px;">+ Add Warehouse Allocation</button>
+            <button type="button" class="btn btn-green" onclick="submitSplitBooking()">Confirm Split Booking</button>
+        </div>
         <div id="bkMsg" style="margin-top:8px;font-size:0.84rem;font-weight:700;color:var(--green);"></div>
     </section>
 
@@ -73,8 +130,8 @@
         <div style="overflow-x:auto;"><table id="tblBookings"></table></div>
     </section>
 
-    <section class="card no-print">
-        <h2><i class="fa-solid fa-boxes-stacked" style="color:var(--blue);"></i> My Storage Lots, Intake Receipts &amp; QR Codes</h2>
+    <section class="card no-print" id="lotsSection">
+        <h2><i class="fa-solid fa-boxes-stacked" style="color:var(--blue);"></i> <span data-i18n="redesign.myStoredCrops">My Stored Crops</span>, Intake Receipts &amp; QR Codes</h2>
         <div style="overflow-x:auto;"><table id="tblLots"></table></div>
     </section>
 
@@ -102,10 +159,104 @@
             <button type="button" class="btn btn-blue" onclick="window.print()" data-i18n="wd.printReceipt">Print / Save PDF</button>
         </div>
     </section>
+
+    <section class="card no-print" id="billingSection">
+        <h2><i class="fa-solid fa-file-invoice-dollar" style="color:var(--green);"></i> <span data-i18n="bill.farmerSection">Storage Billing &amp; Extensions</span></h2>
+        <p style="font-size:0.82rem;color:var(--muted);margin-top:0;" data-i18n="bill.noteNoPayment">Billing calculation only — online payments &amp; settlements will be enabled in Day 7.</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:14px;">
+            <div class="wh-box"><small style="color:var(--muted);font-weight:700;" data-i18n="bill.estimatedLabel">Current Estimated Charges</small><div id="farmerEstTotal" style="font-size:1.25rem;font-weight:800;color:var(--amber);">₹0.00</div></div>
+            <div class="wh-box"><small style="color:var(--muted);font-weight:700;" data-i18n="bill.finalizedLabel">Finalized Charges (Invoiced)</small><div id="farmerFinTotal" style="font-size:1.25rem;font-weight:800;color:var(--green);">₹0.00</div></div>
+        </div>
+        <div style="overflow-x:auto;margin-bottom:14px;"><table id="tblFarmerBilling"></table></div>
+
+        <h3 style="font-size:0.95rem;margin:14px 0 8px;" data-i18n="bill.requestExtension">Request Storage Extension</h3>
+        <form onsubmit="submitExtension(event)" class="grid-form">
+            <div class="field"><label data-i18n="wd.selectLot">Select Active Storage Lot</label><select id="extLot" required></select></div>
+            <div class="field"><label data-i18n="bill.newEndDate">Requested New End Date</label><input id="extEndDate" type="date" required></div>
+            <div class="field"><label data-i18n="bill.reason">Reason for Extension</label><input id="extReason" placeholder="Market wait / moisture curing"></div>
+            <button type="submit" class="btn btn-green" data-i18n="bill.submitExt">Submit Extension Request</button>
+        </form>
+        <div id="extMsg" style="margin-top:8px;font-size:0.84rem;font-weight:700;"></div>
+
+        <h3 style="font-size:0.95rem;margin:16px 0 8px;" data-i18n="bill.extRequests">Extension Requests</h3>
+        <div style="overflow-x:auto;margin-bottom:14px;"><table id="tblFarmerExtensions"></table></div>
+
+        <h3 style="font-size:0.95rem;margin:16px 0 8px;" data-i18n="bill.periodsTitle">Billing Periods Ledger</h3>
+        <div style="overflow-x:auto;"><table id="tblFarmerPeriods"></table></div>
+    </section>
+
+    <section class="card no-print" id="paymentsSection">
+        <h2><i class="fa-solid fa-credit-card" style="color:var(--blue);"></i> <span data-i18n="pay.title">Storage Payments &amp; Receipts</span></h2>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px;">
+            <div class="wh-box"><small style="color:var(--muted);font-weight:700;" data-i18n="pay.totalOwed">Total Amount Owed</small><div id="payTotOwed" style="font-size:1.2rem;font-weight:800;">₹0.00</div></div>
+            <div class="wh-box"><small style="color:var(--muted);font-weight:700;" data-i18n="pay.totalPaid">Total Amount Paid</small><div id="payTotPaid" style="font-size:1.2rem;font-weight:800;color:var(--green);">₹0.00</div></div>
+            <div class="wh-box"><small style="color:var(--muted);font-weight:700;" data-i18n="pay.remaining">Remaining Balance</small><div id="payTotRem" style="font-size:1.2rem;font-weight:800;color:var(--amber);">₹0.00</div></div>
+            <div class="wh-box"><small style="color:var(--muted);font-weight:700;" data-i18n="pay.pendingFailed">Pending / Failed</small><div id="payTotPf" style="font-size:1.2rem;font-weight:800;">0 / 0</div></div>
+            <div class="wh-box"><small style="color:var(--muted);font-weight:700;" data-i18n="pay.refunds">Refund Requests</small><div id="payTotRef" style="font-size:1.2rem;font-weight:800;color:#7c3aed;">0</div></div>
+        </div>
+        <div id="payActionMsg" style="font-size:0.84rem;font-weight:700;margin-bottom:8px;"></div>
+        <div style="overflow-x:auto;margin-bottom:14px;"><table id="tblFarmerCharges"></table></div>
+
+        <div id="onlineCheckoutBox" class="wh-box" style="display:none;margin-bottom:14px;border-color:#93c5fd;background:#eff6ff;">
+            <strong data-i18n="pay.onlineOrderTitle">Online UPI / Gateway Order Created</strong>
+            <div id="onlineOrderDetails" style="font-size:0.84rem;margin:6px 0;"></div>
+            <small style="color:#475569;" data-i18n="pay.sandboxNote">Gateway verification is handled server-side via Razorpay signature &amp; webhook. Never enter card/CVV/UPI PIN on this page.</small>
+        </div>
+
+        <div id="cashRefBox" class="wh-box" style="display:none;margin-bottom:14px;border-color:#fde68a;background:#fffbeb;">
+            <strong data-i18n="pay.cashRefTitle">Warehouse Cash Payment Instructions</strong>
+            <div id="cashRefDetails" style="font-size:0.84rem;margin-top:6px;"></div>
+        </div>
+
+        <h3 style="font-size:0.95rem;margin:14px 0 8px;" data-i18n="pay.historyTitle">Payment History &amp; Receipts</h3>
+        <div style="overflow-x:auto;margin-bottom:14px;"><table id="tblFarmerPayments"></table></div>
+
+        <h3 style="font-size:0.95rem;margin:14px 0 8px;" data-i18n="pay.refundHistoryTitle">Refund Requests &amp; Status</h3>
+        <div style="overflow-x:auto;"><table id="tblFarmerRefunds"></table></div>
+    </section>
+
+    <section class="card" id="payReceiptCard" style="display:none;">
+        <h2 data-i18n="pay.receiptTitle">Verified Payment Receipt</h2>
+        <div class="receipt-box" id="payReceiptBody"></div>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;" class="no-print">
+            <button type="button" class="btn btn-blue" onclick="window.print()" data-i18n="wd.printReceipt">Print / Save PDF</button>
+            <a id="btnDownloadPayPdf" class="btn btn-green" href="#" target="_blank" style="text-decoration:none;display:none;" data-i18n="pay.downloadPdf">Download Official PDF Receipt</a>
+        </div>
+    </section>
+
+    <section class="card no-print" id="helpSection">
+        <h2><i class="fa-solid fa-circle-question" style="color:#7c3aed;"></i> <span data-i18n="redesign.helpSupport">Help &amp; Support</span></h2>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;font-size:0.84rem;color:#334155;margin-bottom:14px;">
+            <div class="wh-box"><strong>How Storage Works</strong><br>1. Book storage space.<br>2. Operator approves &amp; weighs your crop on arrival.<br>3. Billing starts only after physical intake is confirmed.</div>
+            <div class="wh-box"><strong>Online vs Cash Payment</strong><br>• <strong>Online UPI:</strong> Instant verification &amp; digital receipt.<br>• <strong>Cash:</strong> Generates a <code>CASH-...</code> reference; Operator confirms collection at the warehouse counter.</div>
+            <div class="wh-box"><strong>Need Help?</strong><br>Use <strong>Krishi Mitra</strong> in KrishiSense AI or contact your assigned warehouse operator during collection hours.</div>
+        </div>
+        <h3 style="margin:0 0 10px;font-size:0.98rem;" data-i18n="video.sectionTitle">Training &amp; Walkthrough Videos</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;">
+            <div class="wh-box" style="display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+                <div>
+                    <strong data-i18n="video.overviewTitle">KrishiSense Platform Walkthrough</strong>
+                    <p style="margin:4px 0 0;font-size:0.8rem;color:var(--muted);" data-i18n="video.overviewDesc">Complete overview of AI advisory, Mandi price forecast, and AgriStore storage workflows.</p>
+                </div>
+                <button type="button" class="btn btn-blue ks-video-trigger" data-video-src="/static/videos/krishisense.mp4" data-title-i18n="video.overviewTitle" data-desc-i18n="video.overviewDesc" data-video-title="KrishiSense Platform Walkthrough" data-guide-target="#helpSection" data-i18n="video.watchBtn">Watch Video</button>
+            </div>
+            <div class="wh-box" style="display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+                <div>
+                    <strong>Payments, Cash &amp; Receipts Guide</strong>
+                    <p style="margin:4px 0 0;font-size:0.8rem;color:var(--muted);">Written guide &amp; video walkthrough for online UPI and warehouse cash collection.</p>
+                </div>
+                <button type="button" class="btn btn-amber ks-video-trigger" data-video-src="" data-video-title="Payments, Cash & Receipts Guide" data-guide-target="#paymentsSection" data-i18n="video.watchBtn">Watch Video</button>
+            </div>
+        </div>
+    </section>
 </main>
 
-<script src="{{ url_for('static', filename='js/lang-toggle.js', v='20261231_1') }}" defer></script>
+<script src="{{ url_for('static', filename='js/lang-toggle.js', v='20270102_1') }}" defer></script>
+<script src="{{ url_for('static', filename='js/video-modal.js', v='20270102_1') }}" defer></script>
 <script>
+window.addEventListener("krishisense:langchange", () => {
+    if (typeof loadFarmerPayments === "function") loadFarmerPayments();
+});
 const CSRF = "{{ csrf_token }}";
 
 async function loadFarmerPortal() {
@@ -122,14 +273,21 @@ async function loadFarmerPortal() {
 
     const whs = dWh.warehouses || [];
     const zoneOpts = [];
+    _farmerAllZones = [];
     document.getElementById("whGrid").innerHTML = whs.map(w => {
         const zHtml = (w.zones || []).map(z => {
-            zoneOpts.push(`<option value="${w.id}|${z.id}">${w.name} — ${z.name} (₹${z.rate_per_kg_day}/kg/day, Avail: ${z.available_kg} kg)</option>`);
+            const label = `${w.name} — ${z.name} (₹${z.rate_per_kg_day}/kg/day, Avail: ${z.available_kg} kg)`;
+            zoneOpts.push(`<option value="${w.id}|${z.id}">${label}</option>`);
+            _farmerAllZones.push({ wh_id: w.id, zone_id: z.id, label, available_kg: Number(z.available_kg || 0) });
             return `<div style="font-size:0.78rem;margin-top:4px;">• ${z.name} (${z.storage_type}): <strong>₹${z.rate_per_kg_day}/kg/day</strong> • Avail: <strong>${z.available_kg} kg</strong></div>`;
         }).join("") || '<div style="font-size:0.78rem;color:#64748b;">No active zones.</div>';
         return `<div class="wh-box"><strong>${w.name}</strong> (${w.code})<br><small style="color:#64748b;">${w.location}, ${w.district}</small>${zHtml}</div>`;
     }).join("") || '<p style="color:#64748b;">No active warehouses available right now.</p>';
     document.getElementById("bkZone").innerHTML = zoneOpts.join("") || '<option value="">No zones available</option>';
+
+    const bksList = dBk.bookings || [];
+    const activeBksCount = bksList.filter(b => b.status === 'pending' || b.status === 'confirmed' || b.status === 'approved').length;
+    if (document.getElementById("ovActiveBk")) document.getElementById("ovActiveBk").textContent = String(activeBksCount);
 
     document.getElementById("tblBookings").innerHTML = "<tr><th>Ref</th><th>Warehouse / Zone</th><th>Commodity</th><th>Requested</th><th>Intake Status</th><th>Status</th><th>Action</th></tr>" +
         ((dBk.bookings || []).map(b => `<tr>
@@ -154,7 +312,9 @@ async function loadFarmerPortal() {
             <td><a class="btn btn-blue" href="/api/agristore/lots/${l.id}/qr/download">Download QR</a></td>
         </tr>`).join("") || '<tr><td colspan="7">No stored lots yet.</td></tr>');
 
-    const activeLots = lots.filter(l => (l.status === "active" || l.status === "partial_withdrawn") && Number(l.remaining_quantity_kg || 0) > 0);
+    const activeLots = lots.filter(l => (l.status === "active" || l.status === "partial_withdrawn" || l.status === "stored") && Number(l.remaining_quantity_kg || 0) > 0);
+    const totalStoredKg = activeLots.reduce((acc, l) => acc + Number(l.remaining_quantity_kg || 0), 0);
+    if (document.getElementById("ovStoredKg")) document.getElementById("ovStoredKg").textContent = `${totalStoredKg.toFixed(1)} kg`;
     document.getElementById("wdLot").innerHTML = activeLots.map(l => `<option value="${l.id}">${l.lot_code} — ${l.commodity} (Avail: ${l.remaining_quantity_kg} kg @ ${l.warehouse_name})</option>`).join("") || '<option value="">No active lots available for withdrawal</option>';
 
     const wds = dWd.withdrawals || [];
@@ -265,8 +425,332 @@ async function viewWdReceipt(id) {
 document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("bkDate").valueAsDate = new Date();
     document.getElementById("wdDate").valueAsDate = new Date();
+    document.getElementById("extEndDate").valueAsDate = new Date(Date.now() + 7 * 86400000);
     loadFarmerPortal();
+    loadFarmerBilling();
+    loadFarmerPayments();
+    loadSplitMetadata();
 });
+
+let _farmerAllZones = [];
+function filterSingleWarehouses() {
+    const qty = parseFloat((document.getElementById("bkQty") || {}).value || "0") || 0;
+    const sel = document.getElementById("bkZone");
+    if (!sel || !_farmerAllZones.length) return;
+    const valid = _farmerAllZones.filter(z => qty <= 0 || z.available_kg >= qty);
+    sel.innerHTML = valid.map(z => `<option value="${z.wh_id}|${z.zone_id}">${z.label}</option>`).join("") ||
+        '<option value="">No single warehouse has enough capacity — use Split Booking</option>';
+}
+
+function toggleSplitMode() {
+    const sp = document.getElementById("splitBookingToggle").checked;
+    document.getElementById("singleBookingForm").style.display = sp ? "none" : "grid";
+    document.getElementById("splitBookingBox").style.display = sp ? "block" : "none";
+}
+
+async function loadSplitMetadata() {
+    try {
+        const res = await fetch("/api/agristore/crops");
+        if (!res.ok) return;
+        const d = await res.json();
+        document.getElementById("spCrop").innerHTML = (d.crops || []).map(c => `<option value="${c.id}">${c.name}</option>`).join("");
+        document.getElementById("spStType").innerHTML = (d.storage_types || []).map(s => `<option value="${s.id}">${s.name || s.code}</option>`).join("");
+        document.getElementById("spDate").valueAsDate = new Date();
+    } catch (e) {}
+}
+
+function addSplitRow() {
+    const box = document.getElementById("spAllocRows");
+    const opts = _farmerAllZones.map(z => `<option value="${z.wh_id}|${z.zone_id}">${z.label}</option>`).join("");
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;align-items:center;";
+    row.innerHTML = `<select class="sp-zone" style="padding:7px;border-radius:8px;border:1px solid #cbd5e1;flex:1;">${opts}</select>
+        <input class="sp-qty" type="number" step="0.01" min="1" placeholder="Qty (kg)" style="padding:7px;border-radius:8px;border:1px solid #cbd5e1;width:130px;">
+        <button type="button" class="btn" style="background:#fee2e2;color:#991b1b;" onclick="this.parentElement.remove()">Remove</button>`;
+    box.appendChild(row);
+}
+
+async function submitSplitBooking() {
+    const rows = Array.from(document.querySelectorAll("#spAllocRows > div"));
+    const allocs = rows.map(r => {
+        const [whId, zId] = (r.querySelector(".sp-zone").value || "|").split("|");
+        return { warehouse_id: whId, zone_id: zId, requested_kg: parseFloat(r.querySelector(".sp-qty").value || 0) };
+    }).filter(a => a.warehouse_id && a.requested_kg > 0);
+    const res = await fetch("/api/agristore/farmer/parent-bookings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+        body: JSON.stringify({
+            crop_id: document.getElementById("spCrop").value,
+            storage_type_id: document.getElementById("spStType").value,
+            total_requested_kg: parseFloat(document.getElementById("spTotalKg").value || 0),
+            preferred_start_date: document.getElementById("spDate").value,
+            allow_split: true,
+            allocations: allocs
+        })
+    });
+    const d = await res.json();
+    const msg = document.getElementById("bkMsg");
+    msg.style.color = res.ok ? "var(--green)" : "#dc2626";
+    msg.textContent = res.ok ? `Split booking ${d.parent_ref} submitted (${allocs.length} warehouses).` : (d.error || "Split booking failed");
+    if (res.ok) await loadFarmerPortal();
+}
+
+async function loadFarmerPayments() {
+    const res = await fetch("/api/agristore/farmer/payments");
+    if (!res.ok) return;
+    const d = await res.json();
+    const s = d.summary || {};
+    document.getElementById("payTotOwed").textContent = "₹" + (s.total_owed || "0.00");
+    document.getElementById("payTotPaid").textContent = "₹" + (s.total_paid || "0.00");
+    document.getElementById("payTotRem").textContent = "₹" + (s.remaining_balance || "0.00");
+    if (document.getElementById("payTotPf")) document.getElementById("payTotPf").textContent = `${s.pending_count || 0} / ${s.failed_count || 0}`;
+    if (document.getElementById("payTotRef")) document.getElementById("payTotRef").textContent = String(s.refund_count || 0);
+    if (document.getElementById("ovPendingPay")) document.getElementById("ovPendingPay").textContent = "₹" + (s.remaining_balance || "0.00");
+
+    const T = (k, fb) => (typeof window.ksT === "function" ? window.ksT(k, fb) : fb);
+    const chs = d.charges || [];
+    document.getElementById("tblFarmerCharges").innerHTML =
+        `<tr><th>${T("pay.colLot","Lot")}</th><th>${T("pay.colWh","Warehouse")}</th><th>${T("pay.colTotal","Total")}</th><th>${T("pay.colPaid","Paid")}</th><th>${T("pay.colOut","Outstanding")}</th><th>${T("pay.colStatus","Status")}</th><th>${T("pay.colPay","Pay")}</th></tr>` +
+        (chs.map(c => `
+            <tr>
+                <td><strong>${c.lot_code}</strong></td>
+                <td>${c.warehouse_name}</td>
+                <td>₹${Number(c.total_amount || 0).toFixed(2)}</td>
+                <td>₹${Number(c.paid_amount || 0).toFixed(2)}</td>
+                <td><strong>₹${c.outstanding_amount}</strong></td>
+                <td>${T("status." + c.status, c.status)}</td>
+                <td>${c.status === 'invoiced' && parseFloat(c.outstanding_amount) > 0 ? `
+                    <button type="button" class="btn btn-blue" onclick="startOnlinePay('${c.id}', this)">${T("pay.btnOnline","Pay Online")}</button>
+                    <button type="button" class="btn btn-amber" onclick="startCashPay('${c.id}', this)">${T("pay.btnCash","Cash")}</button>
+                ` : (c.status === 'paid' ? T("status.paid","Paid") : T("status.pendingFinal","Pending Finalization"))}</td>
+            </tr>
+        `).join("") || `<tr><td colspan="7" style="color:#64748b;">${T("pay.noCharges","No invoiced storage charges awaiting payment.")}</td></tr>`);
+
+    const pays = d.payments || [];
+    document.getElementById("tblFarmerPayments").innerHTML =
+        `<tr><th>${T("pay.colRef","Ref")}</th><th>${T("pay.colMethod","Method")}</th><th>${T("pay.colAmount","Amount")}</th><th>${T("pay.colStatus","Status")}</th><th>${T("pay.colDate","Date")}</th><th>${T("pay.colAction","Receipt / Action")}</th></tr>` +
+        (pays.map(p => {
+            const actions = [];
+            if (p.receipt_no) {
+                actions.push(`<button type="button" class="btn btn-green" onclick="viewPayReceipt('${p.receipt_no}')">${p.receipt_no}</button>`);
+                actions.push(`<a class="btn btn-blue" href="/api/agristore/payments/receipts/${encodeURIComponent(p.receipt_no)}/pdf" target="_blank" style="text-decoration:none;">PDF</a>`);
+            }
+            if (p.status === "completed") {
+                actions.push(`<button type="button" class="btn btn-amber" onclick="requestRefundPrompt('${p.id}', '${p.amount}')">${T("pay.btnRefund","Request Refund")}</button>`);
+            } else if (p.status === "failed" && p.charge_id) {
+                actions.push(`<button type="button" class="btn btn-blue" onclick="startOnlinePay('${p.charge_id}', this)">${T("pay.btnRetry","Retry Payment")}</button>`);
+            }
+            return `
+            <tr>
+                <td><strong>${p.reference_no}</strong></td>
+                <td>${T("pay.method_" + p.payment_method, p.payment_method)}</td>
+                <td>₹${Number(p.amount || 0).toFixed(2)}</td>
+                <td>${T("status." + p.status, p.status)}</td>
+                <td>${String(p.paid_at || p.created_at || '').slice(0,19)}</td>
+                <td style="display:flex;gap:6px;flex-wrap:wrap;">${actions.join("") || '-'}</td>
+            </tr>`;
+        }).join("") || `<tr><td colspan="6" style="color:#64748b;">${T("pay.noPayments","No payment transactions recorded yet.")}</td></tr>`);
+
+    const refs = d.refunds || [];
+    if (document.getElementById("tblFarmerRefunds")) {
+        document.getElementById("tblFarmerRefunds").innerHTML =
+            `<tr><th>${T("pay.colRefundRef","Refund Ref")}</th><th>${T("pay.colPayRef","Payment Ref")}</th><th>${T("pay.colMethod","Method")}</th><th>${T("pay.colAmount","Amount")}</th><th>${T("pay.colReason","Reason")}</th><th>${T("pay.colStatus","Status")}</th></tr>` +
+            (refs.map(r => `
+                <tr>
+                    <td><strong>${r.refund_ref}</strong></td>
+                    <td>${r.payment_reference}</td>
+                    <td>${r.refund_method}</td>
+                    <td>₹${Number(r.amount || 0).toFixed(2)}</td>
+                    <td>${r.reason}</td>
+                    <td>${T("status." + r.status, r.status)}</td>
+                </tr>
+            `).join("") || `<tr><td colspan="6" style="color:#64748b;">${T("pay.noRefunds","No refund requests submitted.")}</td></tr>`);
+    }
+}
+
+async function startOnlinePay(chargeId, btn) {
+    btn.disabled = true;
+    try {
+        const res = await fetch("/api/agristore/farmer/payments/online/order", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+            body: JSON.stringify({ charge_id: chargeId })
+        });
+        const d = await res.json();
+        const msg = document.getElementById("payActionMsg");
+        msg.style.color = res.ok ? "var(--blue)" : "#dc2626";
+        msg.textContent = res.ok ? `Order ${d.gateway_order_id} created (₹${d.amount}). Status: ${d.status}` : (d.error || "Error");
+        if (res.ok) {
+            document.getElementById("onlineCheckoutBox").style.display = "block";
+            document.getElementById("onlineOrderDetails").innerHTML = `
+                <strong>Payment Ref:</strong> ${d.reference_no} • <strong>Order ID:</strong> ${d.gateway_order_id}<br>
+                <strong>Amount:</strong> ₹${d.amount} INR • <strong>Mode:</strong> ${d.mode}<br>
+                <strong>UPI URI:</strong> <code>${d.upi_qr_payload}</code>
+            `;
+            await loadFarmerPayments();
+        }
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function startCashPay(chargeId, btn) {
+    btn.disabled = true;
+    try {
+        const res = await fetch("/api/agristore/farmer/payments/cash", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+            body: JSON.stringify({ charge_id: chargeId })
+        });
+        const d = await res.json();
+        const msg = document.getElementById("payActionMsg");
+        msg.style.color = res.ok ? "var(--amber)" : "#dc2626";
+        msg.textContent = res.ok ? `Cash Reference ${d.cash_collection_ref} generated. Visit warehouse to pay.` : (d.error || "Error");
+        if (res.ok) {
+            document.getElementById("cashRefBox").style.display = "block";
+            document.getElementById("cashRefDetails").innerHTML = `
+                <strong>Cash Ref:</strong> ${d.cash_collection_ref} • <strong>Amount Due:</strong> ₹${d.amount_due}<br>
+                <strong>Warehouse:</strong> ${d.warehouse_name} (${d.warehouse_address}) • <strong>Status:</strong> ${d.status}
+            `;
+            await loadFarmerPayments();
+        }
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function requestRefundPrompt(paymentId, maxAmt) {
+    const amt = prompt(`Enter refund amount in INR (max ₹${Number(maxAmt).toFixed(2)}):`, String(maxAmt));
+    if (amt === null) return;
+    const reason = prompt("Enter mandatory reason for refund (min 5 chars):", "");
+    if (reason === null) return;
+    const res = await fetch("/api/agristore/farmer/refunds", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+        body: JSON.stringify({ payment_id: paymentId, amount: amt, reason })
+    });
+    const d = await res.json();
+    const msg = document.getElementById("payActionMsg");
+    msg.style.color = res.ok ? "#7c3aed" : "#dc2626";
+    msg.textContent = res.ok ? `Refund ${d.refund_ref} requested (₹${d.amount}). Pending Admin approval.` : (d.error || "Refund request failed");
+    await loadFarmerPayments();
+}
+
+async function viewPayReceipt(rcpNo) {
+    const res = await fetch(`/api/agristore/payments/receipts/${encodeURIComponent(rcpNo)}`);
+    if (!res.ok) return;
+    const r = (await res.json()).receipt;
+    document.getElementById("payReceiptCard").style.display = "block";
+    const pdfLink = document.getElementById("btnDownloadPayPdf");
+    if (pdfLink) {
+        pdfLink.href = `/api/agristore/payments/receipts/${encodeURIComponent(r.receipt_no)}/pdf`;
+        pdfLink.style.display = "inline-block";
+    }
+    const T = (k, fb) => (typeof window.ksT === "function" ? window.ksT(k, fb) : fb);
+    document.getElementById("payReceiptBody").innerHTML = `
+        <strong>${T("pay.receiptHeading","KrishiSense AgriStore — Official Payment Receipt")}</strong><br>
+        <strong>${T("pay.receiptNo","Receipt No")}:</strong> ${r.receipt_no} • <strong>${T("pay.colMethod","Method")}:</strong> ${r.payment_method}<br>
+        <strong>${T("pay.paymentRef","Payment Ref")}:</strong> ${r.payment_reference} • <strong>Gateway Tx:</strong> ${r.gateway_transaction_ref || '-'}<br>
+        <strong>${T("pay.colWh","Warehouse")}:</strong> ${r.warehouse_name} (${r.location}, ${r.district}) • <strong>${T("pay.colLot","Lot")}:</strong> ${r.lot_code}<br>
+        <strong>${T("pay.amountReceived","Amount Received")}:</strong> ₹${Number(r.amount_received).toFixed(2)} ${r.currency} • <strong>${T("pay.issuedAt","Issued")}:</strong> ${String(r.issued_at || '').slice(0,19)}
+    `;
+}
+
+async function loadFarmerBilling() {
+    const res = await fetch("/api/agristore/farmer/billing");
+    if (!res.ok) return;
+    const d = await res.json();
+    const ags = d.agreements || [];
+    const exts = d.extensions || [];
+    const periods = d.periods || [];
+
+    let est = 0, fin = 0;
+    ags.forEach(a => {
+        const amt = parseFloat(a.total_amount || 0);
+        if (a.charge_status === "invoiced" || !a.is_estimate) fin += amt;
+        else est += amt;
+    });
+    document.getElementById("farmerEstTotal").textContent = "₹" + est.toFixed(2);
+    document.getElementById("farmerFinTotal").textContent = "₹" + fin.toFixed(2);
+
+    document.getElementById("extLot").innerHTML =
+        ags.filter(a => a.agreement_status === "active").map(a =>
+            `<option value="${a.lot_id}">${a.lot_code} — ${a.crop_name} (${a.warehouse_name}, End: ${a.expected_end_date})</option>`
+        ).join("") || '<option value="">No active billing lots</option>';
+
+    document.getElementById("tblFarmerBilling").innerHTML =
+        `<tr><th>Lot</th><th>Warehouse</th><th>Crop / Storage</th><th>Deposit</th><th>Approved End</th><th>Bags</th><th>Rate/Bag/Day</th><th>Days</th><th>Amount</th><th>Status</th></tr>` +
+        (ags.map(a => `
+            <tr>
+                <td><strong>${a.lot_code}</strong></td>
+                <td>${a.warehouse_name}</td>
+                <td>${a.crop_name} (${a.storage_type})</td>
+                <td>${a.deposit_date}</td>
+                <td>${a.final_end_date || a.expected_end_date}</td>
+                <td>${a.current_billable_bags} / ${a.initial_bags}</td>
+                <td>₹${Number(a.rate_per_bag_day || 0).toFixed(2)}</td>
+                <td>${a.billable_days ?? 0}</td>
+                <td><strong>₹${Number(a.total_amount || 0).toFixed(2)}</strong></td>
+                <td>${a.is_estimate ? 'Estimated' : 'Invoiced'}</td>
+            </tr>
+        `).join("") || '<tr><td colspan="10" style="color:#64748b;">No billing agreements yet. Billing begins only after confirmed physical intake.</td></tr>');
+
+    document.getElementById("tblFarmerExtensions").innerHTML =
+        `<tr><th>Ext Ref</th><th>Lot</th><th>Current End</th><th>Requested End</th><th>Reason</th><th>Status</th><th>Decision Notes</th></tr>` +
+        (exts.map(e => `
+            <tr>
+                <td><strong>${e.extension_ref}</strong></td>
+                <td>${e.lot_code}</td>
+                <td>${e.current_end_date}</td>
+                <td>${e.requested_end_date}</td>
+                <td>${e.reason || '-'}</td>
+                <td><strong>${e.status}</strong></td>
+                <td>${e.decision_notes || '-'}</td>
+            </tr>
+        `).join("") || '<tr><td colspan="7" style="color:#64748b;">No extension requests found.</td></tr>');
+
+    document.getElementById("tblFarmerPeriods").innerHTML =
+        `<tr><th>Lot</th><th>Period</th><th>Type</th><th>Bags</th><th>Rate</th><th>Days</th><th>Amount</th><th>Status</th></tr>` +
+        (periods.map(p => `
+            <tr>
+                <td>${p.lot_id}</td>
+                <td>${p.period_start} → ${p.period_end}</td>
+                <td>${p.period_type}</td>
+                <td>${p.billable_bags}</td>
+                <td>₹${p.rate_per_bag_day}</td>
+                <td>${p.billable_days}</td>
+                <td><strong>₹${p.amount}</strong></td>
+                <td>${p.is_finalized ? 'Finalized' : 'Active'}</td>
+            </tr>
+        `).join("") || '<tr><td colspan="8" style="color:#64748b;">No billing periods recorded yet.</td></tr>');
+}
+
+async function submitExtension(e) {
+    e.preventDefault();
+    const btn = e.target.querySelector("button[type=submit]");
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Submitting...';
+    try {
+        const res = await fetch("/api/agristore/farmer/extensions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+            body: JSON.stringify({
+                lot_id: document.getElementById("extLot").value,
+                requested_end_date: document.getElementById("extEndDate").value,
+                reason: document.getElementById("extReason").value
+            })
+        });
+        const d = await res.json();
+        const msg = document.getElementById("extMsg");
+        msg.style.color = res.ok ? "var(--green)" : "#dc2626";
+        msg.textContent = res.ok ? `Extension ${d.extension_ref} submitted (${d.status}).` : (d.error || "Error");
+        if (res.ok) await loadFarmerBilling();
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+    }
+}
 </script>
 </body>
 </html>

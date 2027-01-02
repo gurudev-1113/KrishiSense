@@ -338,12 +338,40 @@ footer { text-align:center; padding:34px; color:var(--text-muted); font-size:0.8
   <div class="badge" data-i18n="hero.badge">POT-SCALE SMART FARMING KIT &middot; IOT + MACHINE LEARNING</div>
   <h1>One plant pot. <span>Four decisions</span>, no longer made blind.</h1>
   <p data-i18n="hero.desc">KrishiSense closes the loop on what to sow, when to water, whether a leaf spot matters, and when to sell &mdash; with a live sensor node, a crop recommender, a leaf disease detector and a mandi price forecaster in one integrated system.</p>
+
+  <!-- Global Three-Role Entry Screen -->
+  <div id="roleSelection" style="max-width:980px;margin:28px auto 12px;text-align:left;">
+    <div style="text-align:center;margin-bottom:14px;">
+      <span style="font-size:0.78rem;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#15803d;" data-i18n="role.chooseTitle">Select Your Role to Continue</span>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;">
+      <a href="{{ url_for('login', role_slug='farmer') }}" class="module-card" style="border-top:4px solid #15803d;padding:22px 20px;">
+        <div class="m-code" style="color:#15803d;">ROLE 01 &middot; FARMER</div>
+        <div class="m-icon"><i class="fa-solid fa-tractor" style="color:#15803d;"></i></div>
+        <h3 data-i18n="role.farmerTitle">Farmer</h3>
+        <p data-i18n="role.farmerDesc">Access KrishiSense AI smart farming tools and AgriStore produce storage, billing &amp; payments.</p>
+      </a>
+      <a href="{{ url_for('login', role_slug='operator') }}" class="module-card" style="border-top:4px solid #2563eb;padding:22px 20px;">
+        <div class="m-code" style="color:#2563eb;">ROLE 02 &middot; OPERATOR</div>
+        <div class="m-icon"><i class="fa-solid fa-warehouse" style="color:#2563eb;"></i></div>
+        <h3 data-i18n="role.operatorTitle">Operator</h3>
+        <p data-i18n="role.operatorDesc">Manage assigned warehouses, bookings, physical intake, lot QR, withdrawals &amp; cash collections.</p>
+      </a>
+      <a href="{{ url_for('login', role_slug='admin') }}" class="module-card" style="border-top:4px solid #d97706;padding:22px 20px;">
+        <div class="m-code" style="color:#d97706;">ROLE 03 &middot; ADMIN</div>
+        <div class="m-icon"><i class="fa-solid fa-shield-halved" style="color:#d97706;"></i></div>
+        <h3 data-i18n="role.adminTitle">Admin</h3>
+        <p data-i18n="role.adminDesc">Platform-wide KrishiSense AI &amp; AgriStore administration, rates, reports &amp; global monitoring.</p>
+      </a>
+    </div>
+  </div>
+
   <div class="hero-actions">
     {% if session.get('user_id') %}
-      <a href="{{ url_for('solutions_hub') }}" class="btn btn-primary"><i class="fa-solid fa-table-columns"></i> Open Solutions</a>
+      <a href="{{ url_for('select_application') }}" class="btn btn-primary"><i class="fa-solid fa-table-columns"></i> Continue to Workspace</a>
     {% else %}
       <a href="{{ url_for('register') }}" class="btn btn-primary"><i class="fas fa-arrow-right"></i> Get Started</a>
-      <a href="{{ url_for('login') }}" class="btn btn-outline"><i class="fas fa-right-to-bracket"></i> Login</a>
+      <a href="{{ url_for('login', role_slug='farmer') }}" class="btn btn-outline"><i class="fas fa-right-to-bracket"></i> Farmer Login</a>
     {% endif %}
   </div>
   <div class="hero-video-box" id="heroVideoBox">

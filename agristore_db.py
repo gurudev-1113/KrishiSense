@@ -56,6 +56,22 @@ AGRISTORE_TABLES = [
     "storage_receipts",
     "warehouse_incidents",
     "warehouse_access_logs",
+    "storage_types",
+    "crop_catalogue",
+    "crop_varieties",
+    "crop_storage_rates",
+    "rate_history",
+    "parent_bookings",
+    "booking_allocations",
+    "allocation_approvals",
+    "cancellation_requests",
+    "withdrawal_approvals",
+    "storage_billing_agreements",
+    "storage_charge_periods",
+    "storage_extensions",
+    "payment_transactions",
+    "cash_collections",
+    "payment_receipts",
 ]
 
 
@@ -516,6 +532,343 @@ def _postgres_schema_sql() -> str:
     CREATE INDEX IF NOT EXISTS idx_storage_wd_wh ON storage_withdrawals(warehouse_id, status);
 
     ALTER TABLE storage_receipts ADD COLUMN IF NOT EXISTS withdrawal_id UUID REFERENCES storage_withdrawals(id) ON DELETE RESTRICT;
+
+    CREATE INDEX IF NOT EXISTS idx_wh_bookings_wh_status ON warehouse_bookings(warehouse_id, status);
+    CREATE INDEX IF NOT EXISTS idx_storage_wd_lot ON storage_withdrawals(lot_id);
+    CREATE INDEX IF NOT EXISTS idx_storage_receipts_lot ON storage_receipts(lot_id);
+    CREATE INDEX IF NOT EXISTS idx_storage_inspections_intake ON storage_inspections(intake_id);
+
+    CREATE TABLE IF NOT EXISTS storage_types (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        code VARCHAR(40) NOT NULL UNIQUE,
+        name VARCHAR(80) NOT NULL,
+        description TEXT
+    );
+    INSERT INTO storage_types (code, name, description) VALUES
+        ('ambient', 'Ambient Storage', 'Standard ventilated room-temperature storage'),
+        ('cold', 'Cold Storage', 'Temperature-controlled refrigerated storage'),
+        ('dry', 'Dry Storage', 'Low-humidity dry grain & pulse storage'),
+        ('controlled', 'Controlled Atmosphere', 'Regulated humidity, temperature & CO2 storage')
+    ON CONFLICT (code) DO NOTHING;
+
+    CREATE TABLE IF NOT EXISTS crop_catalogue (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        crop_code VARCHAR(40) NOT NULL UNIQUE,
+        name VARCHAR(100) NOT NULL UNIQUE,
+        category VARCHAR(60) NOT NULL DEFAULT 'Grain',
+        standard_bag_weight_kg NUMERIC(8, 2) NOT NULL DEFAULT 50.00 CHECK (standard_bag_weight_kg > 0),
+        max_safe_moisture_pct NUMERIC(5, 2) CHECK (max_safe_moisture_pct IS NULL OR (max_safe_moisture_pct >= 0 AND max_safe_moisture_pct <= 100)),
+        active BOOLEAN NOT NULL DEFAULT TRUE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS crop_varieties (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        crop_id UUID NOT NULL REFERENCES crop_catalogue(id) ON DELETE RESTRICT,
+        variety_name VARCHAR(100) NOT NULL,
+        grade_default VARCHAR(40) DEFAULT 'Standard',
+        UNIQUE (crop_id, variety_name)
+    );
+
+    CREATE TABLE IF NOT EXISTS crop_storage_rates (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        crop_id UUID NOT NULL REFERENCES crop_catalogue(id) ON DELETE RESTRICT,
+        storage_type_id UUID NOT NULL REFERENCES storage_types(id) ON DELETE RESTRICT,
+        rate_per_kg_day NUMERIC(10, 4) NOT NULL CHECK (rate_per_kg_day >= 0),
+        currency VARCHAR(8) NOT NULL DEFAULT 'INR',
+        active BOOLEAN NOT NULL DEFAULT TRUE,
+        effective_from TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE (crop_id, storage_type_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS rate_history (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        rate_id UUID NOT NULL REFERENCES crop_storage_rates(id) ON DELETE RESTRICT,
+        previous_rate NUMERIC(10, 4) NOT NULL CHECK (previous_rate >= 0),
+        new_rate NUMERIC(10, 4) NOT NULL CHECK (new_rate >= 0),
+        changed_by_admin_id INTEGER NOT NULL,
+        changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS parent_bookings (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        parent_booking_ref VARCHAR(48) NOT NULL UNIQUE,
+        farmer_user_id INTEGER NOT NULL,
+        crop_id UUID NOT NULL REFERENCES crop_catalogue(id) ON DELETE RESTRICT,
+        storage_type_id UUID NOT NULL REFERENCES storage_types(id) ON DELETE RESTRICT,
+        total_requested_kg NUMERIC(12, 2) NOT NULL CHECK (total_requested_kg > 0),
+        allow_split BOOLEAN NOT NULL DEFAULT FALSE,
+        preferred_start_date DATE NOT NULL,
+        status VARCHAR(24) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'partial', 'confirmed', 'cancelled', 'completed')),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS booking_allocations (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        allocation_ref VARCHAR(48) NOT NULL UNIQUE,
+        parent_booking_id UUID NOT NULL REFERENCES parent_bookings(id) ON DELETE RESTRICT,
+        warehouse_id UUID NOT NULL REFERENCES warehouses(id) ON DELETE RESTRICT,
+        zone_id UUID NOT NULL REFERENCES warehouse_zones(id) ON DELETE RESTRICT,
+        legacy_booking_id UUID REFERENCES warehouse_bookings(id) ON DELETE RESTRICT,
+        requested_kg NUMERIC(12, 2) NOT NULL CHECK (requested_kg > 0),
+        agreed_rate_per_kg_day NUMERIC(10, 4) NOT NULL CHECK (agreed_rate_per_kg_day >= 0),
+        status VARCHAR(24) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'cancel_requested', 'cancelled', 'completed')),
+        operator_user_id INTEGER,
+        approved_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS allocation_approvals (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        allocation_id UUID NOT NULL REFERENCES booking_allocations(id) ON DELETE RESTRICT,
+        operator_user_id INTEGER NOT NULL,
+        decision VARCHAR(24) NOT NULL CHECK (decision IN ('approved', 'rejected')),
+        remarks TEXT,
+        decided_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS cancellation_requests (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        allocation_id UUID REFERENCES booking_allocations(id) ON DELETE RESTRICT,
+        legacy_booking_id UUID REFERENCES warehouse_bookings(id) ON DELETE RESTRICT,
+        requested_by_farmer_id INTEGER NOT NULL,
+        reason TEXT NOT NULL,
+        status VARCHAR(24) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+        reviewed_by_operator_id INTEGER,
+        reviewed_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS withdrawal_approvals (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        withdrawal_id UUID NOT NULL REFERENCES storage_withdrawals(id) ON DELETE RESTRICT,
+        operator_user_id INTEGER NOT NULL,
+        decision VARCHAR(32) NOT NULL CHECK (decision IN ('approved', 'rejected', 'ready_for_collection')),
+        remarks TEXT,
+        decided_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    ALTER TABLE warehouse_zones ADD COLUMN IF NOT EXISTS storage_type_id UUID REFERENCES storage_types(id) ON DELETE RESTRICT;
+    ALTER TABLE warehouse_intakes ADD COLUMN IF NOT EXISTS allocation_id UUID REFERENCES booking_allocations(id) ON DELETE RESTRICT;
+    ALTER TABLE storage_lots ADD COLUMN IF NOT EXISTS allocation_id UUID REFERENCES booking_allocations(id) ON DELETE RESTRICT;
+    ALTER TABLE storage_charges ADD COLUMN IF NOT EXISTS allocation_id UUID REFERENCES booking_allocations(id) ON DELETE RESTRICT;
+
+    ALTER TABLE crop_storage_rates ADD COLUMN IF NOT EXISTS rate_per_bag_day NUMERIC(10, 2) NOT NULL DEFAULT 2.00 CHECK (rate_per_bag_day >= 0);
+    ALTER TABLE booking_allocations ADD COLUMN IF NOT EXISTS agreed_rate_per_bag_day NUMERIC(10, 2);
+    ALTER TABLE storage_lots ADD COLUMN IF NOT EXISTS remaining_bags INTEGER DEFAULT 0;
+    ALTER TABLE storage_withdrawals ADD COLUMN IF NOT EXISTS withdrawn_bags INTEGER DEFAULT 0;
+    ALTER TABLE storage_charges ADD COLUMN IF NOT EXISTS rate_per_bag_day NUMERIC(10, 2) DEFAULT 0;
+    ALTER TABLE storage_charges ADD COLUMN IF NOT EXISTS billable_bags INTEGER DEFAULT 0;
+    ALTER TABLE storage_charges ADD COLUMN IF NOT EXISTS billable_days INTEGER DEFAULT 0;
+    ALTER TABLE storage_charges ADD COLUMN IF NOT EXISTS is_estimate BOOLEAN NOT NULL DEFAULT TRUE;
+    ALTER TABLE storage_charges ADD COLUMN IF NOT EXISTS paid_amount NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (paid_amount >= 0);
+
+    ALTER TABLE storage_payments ADD COLUMN IF NOT EXISTS warehouse_id UUID REFERENCES warehouses(id) ON DELETE RESTRICT;
+    ALTER TABLE storage_payments ADD COLUMN IF NOT EXISTS currency VARCHAR(8) NOT NULL DEFAULT 'INR';
+    ALTER TABLE storage_payments ADD COLUMN IF NOT EXISTS gateway_provider VARCHAR(40);
+    ALTER TABLE storage_payments ADD COLUMN IF NOT EXISTS gateway_order_id VARCHAR(120);
+    ALTER TABLE storage_payments ADD COLUMN IF NOT EXISTS gateway_payment_id VARCHAR(120);
+    ALTER TABLE storage_payments ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR(120);
+    ALTER TABLE storage_payments ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+    CREATE TABLE IF NOT EXISTS payment_transactions (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        payment_id UUID NOT NULL REFERENCES storage_payments(id) ON DELETE RESTRICT,
+        charge_id UUID NOT NULL REFERENCES storage_charges(id) ON DELETE RESTRICT,
+        gateway_provider VARCHAR(40) NOT NULL,
+        gateway_order_id VARCHAR(120),
+        gateway_payment_id VARCHAR(120),
+        gateway_signature VARCHAR(255),
+        idempotency_key VARCHAR(120) UNIQUE,
+        event_type VARCHAR(40) NOT NULL,
+        status VARCHAR(24) NOT NULL CHECK (status IN ('initiated', 'pending', 'successful', 'failed', 'cancelled', 'expired', 'refunded')),
+        amount NUMERIC(12, 2) NOT NULL CHECK (amount > 0),
+        currency VARCHAR(8) NOT NULL DEFAULT 'INR',
+        raw_status_note TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_pay_tx_payment ON payment_transactions(payment_id, created_at);
+
+    CREATE TABLE IF NOT EXISTS cash_collections (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        payment_id UUID NOT NULL UNIQUE REFERENCES storage_payments(id) ON DELETE RESTRICT,
+        cash_collection_ref VARCHAR(64) NOT NULL UNIQUE,
+        charge_id UUID NOT NULL REFERENCES storage_charges(id) ON DELETE RESTRICT,
+        warehouse_id UUID NOT NULL REFERENCES warehouses(id) ON DELETE RESTRICT,
+        farmer_user_id INTEGER NOT NULL,
+        operator_user_id INTEGER,
+        amount_due NUMERIC(12, 2) NOT NULL CHECK (amount_due > 0),
+        amount_collected NUMERIC(12, 2) CHECK (amount_collected IS NULL OR amount_collected >= 0),
+        status VARCHAR(24) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'cancelled')),
+        notes TEXT,
+        collected_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_cash_coll_wh_st ON cash_collections(warehouse_id, status);
+
+    CREATE TABLE IF NOT EXISTS payment_receipts (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        receipt_no VARCHAR(64) NOT NULL UNIQUE,
+        payment_id UUID NOT NULL UNIQUE REFERENCES storage_payments(id) ON DELETE RESTRICT,
+        charge_id UUID NOT NULL REFERENCES storage_charges(id) ON DELETE RESTRICT,
+        lot_id UUID NOT NULL REFERENCES storage_lots(id) ON DELETE RESTRICT,
+        warehouse_id UUID NOT NULL REFERENCES warehouses(id) ON DELETE RESTRICT,
+        farmer_user_id INTEGER NOT NULL,
+        operator_user_id INTEGER,
+        payment_method VARCHAR(40) NOT NULL,
+        payment_reference VARCHAR(80) NOT NULL,
+        gateway_transaction_ref VARCHAR(120),
+        amount_received NUMERIC(12, 2) NOT NULL CHECK (amount_received > 0),
+        currency VARCHAR(8) NOT NULL DEFAULT 'INR',
+        receipt_status VARCHAR(24) NOT NULL DEFAULT 'issued' CHECK (receipt_status IN ('issued', 'void')),
+        issued_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_pay_receipts_farmer ON payment_receipts(farmer_user_id, issued_at);
+
+    CREATE TABLE IF NOT EXISTS payment_allocations (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        payment_id UUID NOT NULL REFERENCES storage_payments(id) ON DELETE RESTRICT,
+        charge_id UUID NOT NULL REFERENCES storage_charges(id) ON DELETE RESTRICT,
+        allocated_amount NUMERIC(12, 2) NOT NULL CHECK (allocated_amount > 0),
+        allocation_status VARCHAR(24) NOT NULL DEFAULT 'applied' CHECK (allocation_status IN ('applied', 'reversed')),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE (payment_id, charge_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_pay_alloc_charge ON payment_allocations(charge_id);
+
+    CREATE TABLE IF NOT EXISTS webhook_events (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        event_id VARCHAR(140) NOT NULL UNIQUE,
+        gateway_provider VARCHAR(40) NOT NULL DEFAULT 'razorpay',
+        event_type VARCHAR(80) NOT NULL,
+        gateway_order_id VARCHAR(120),
+        gateway_payment_id VARCHAR(120),
+        signature_valid BOOLEAN NOT NULL DEFAULT FALSE,
+        processing_status VARCHAR(32) NOT NULL DEFAULT 'received' CHECK (processing_status IN ('received', 'processed', 'duplicate', 'ignored', 'failed')),
+        payload_json TEXT,
+        received_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_webhook_events_order ON webhook_events(gateway_order_id);
+
+    CREATE TABLE IF NOT EXISTS refund_transactions (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        refund_ref VARCHAR(64) NOT NULL UNIQUE,
+        payment_id UUID NOT NULL REFERENCES storage_payments(id) ON DELETE RESTRICT,
+        charge_id UUID NOT NULL REFERENCES storage_charges(id) ON DELETE RESTRICT,
+        warehouse_id UUID NOT NULL REFERENCES warehouses(id) ON DELETE RESTRICT,
+        farmer_user_id INTEGER NOT NULL,
+        requested_by INTEGER NOT NULL,
+        approved_by INTEGER,
+        refund_method VARCHAR(24) NOT NULL CHECK (refund_method IN ('gateway', 'cash')),
+        amount NUMERIC(12, 2) NOT NULL CHECK (amount > 0),
+        currency VARCHAR(8) NOT NULL DEFAULT 'INR',
+        reason TEXT NOT NULL,
+        status VARCHAR(24) NOT NULL DEFAULT 'requested' CHECK (status IN ('requested', 'approved', 'rejected', 'processed')),
+        gateway_refund_id VARCHAR(120),
+        decision_notes TEXT,
+        requested_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        decided_at TIMESTAMPTZ,
+        processed_at TIMESTAMPTZ
+    );
+    CREATE INDEX IF NOT EXISTS idx_refund_tx_farmer ON refund_transactions(farmer_user_id, status);
+    CREATE INDEX IF NOT EXISTS idx_refund_tx_payment ON refund_transactions(payment_id, status);
+
+    CREATE TABLE IF NOT EXISTS storage_billing_agreements (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        lot_id UUID NOT NULL UNIQUE REFERENCES storage_lots(id) ON DELETE RESTRICT,
+        intake_id UUID REFERENCES warehouse_intakes(id) ON DELETE RESTRICT,
+        warehouse_id UUID NOT NULL REFERENCES warehouses(id) ON DELETE RESTRICT,
+        farmer_user_id INTEGER NOT NULL,
+        crop_name VARCHAR(100) NOT NULL,
+        storage_type VARCHAR(40) NOT NULL,
+        standard_bag_weight_kg NUMERIC(8, 2) NOT NULL DEFAULT 50.00,
+        rate_per_bag_day NUMERIC(10, 2) NOT NULL CHECK (rate_per_bag_day >= 0),
+        initial_bags INTEGER NOT NULL CHECK (initial_bags >= 0),
+        current_billable_bags INTEGER NOT NULL CHECK (current_billable_bags >= 0),
+        deposit_date DATE NOT NULL,
+        expected_end_date DATE NOT NULL,
+        final_end_date DATE,
+        status VARCHAR(24) NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'closed')),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_billing_agr_farmer ON storage_billing_agreements(farmer_user_id, status);
+
+    CREATE TABLE IF NOT EXISTS storage_charge_periods (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        agreement_id UUID NOT NULL REFERENCES storage_billing_agreements(id) ON DELETE RESTRICT,
+        lot_id UUID NOT NULL REFERENCES storage_lots(id) ON DELETE RESTRICT,
+        period_start DATE NOT NULL,
+        period_end DATE NOT NULL,
+        billable_days INTEGER NOT NULL CHECK (billable_days > 0),
+        billable_bags INTEGER NOT NULL CHECK (billable_bags >= 0),
+        rate_per_bag_day NUMERIC(10, 2) NOT NULL CHECK (rate_per_bag_day >= 0),
+        amount NUMERIC(12, 2) NOT NULL CHECK (amount >= 0),
+        period_type VARCHAR(32) NOT NULL CHECK (period_type IN ('initial', 'extension', 'partial_withdrawal_segment', 'final')),
+        is_estimate BOOLEAN NOT NULL DEFAULT TRUE,
+        status VARCHAR(24) NOT NULL DEFAULT 'accruing' CHECK (status IN ('accruing', 'finalized', 'cancelled')),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE (lot_id, period_start, period_end, period_type)
+    );
+    CREATE INDEX IF NOT EXISTS idx_charge_periods_lot ON storage_charge_periods(lot_id, status);
+
+    CREATE TABLE IF NOT EXISTS storage_extensions (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        extension_ref VARCHAR(48) NOT NULL UNIQUE,
+        lot_id UUID NOT NULL REFERENCES storage_lots(id) ON DELETE RESTRICT,
+        agreement_id UUID NOT NULL REFERENCES storage_billing_agreements(id) ON DELETE RESTRICT,
+        warehouse_id UUID NOT NULL REFERENCES warehouses(id) ON DELETE RESTRICT,
+        farmer_user_id INTEGER NOT NULL,
+        current_end_date DATE NOT NULL,
+        requested_end_date DATE NOT NULL,
+        reason TEXT,
+        status VARCHAR(24) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+        operator_user_id INTEGER,
+        decision_notes TEXT,
+        decided_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_extensions_wh_status ON storage_extensions(warehouse_id, status);
+
+    -- Enable RLS on all AgriStore tables (blocks direct anon/publishable client access; postgres backend pool continues normally)
+    ALTER TABLE warehouses ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE warehouse_zones ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE warehouse_racks ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE warehouse_staff ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE warehouse_capacity ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE warehouse_bookings ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE warehouse_intakes ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE storage_lots ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE storage_items ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE storage_movements ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE storage_inspections ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE storage_withdrawals ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE warehouse_devices ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE warehouse_readings ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE storage_charges ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE storage_payments ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE storage_receipts ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE warehouse_incidents ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE warehouse_access_logs ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE storage_types ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE crop_catalogue ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE crop_varieties ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE crop_storage_rates ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE rate_history ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE parent_bookings ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE booking_allocations ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE allocation_approvals ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE cancellation_requests ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE withdrawal_approvals ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE storage_billing_agreements ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE storage_charge_periods ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE storage_extensions ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE payment_transactions ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE cash_collections ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE payment_receipts ENABLE ROW LEVEL SECURITY;
     """
 
 
@@ -635,6 +988,7 @@ def _sqlite_test_schema_sql() -> str:
         grade TEXT,
         initial_quantity_kg REAL,
         remaining_quantity_kg REAL,
+        remaining_bags INTEGER DEFAULT 0,
         inspection_id TEXT,
         created_by_operator_id INTEGER,
         status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'partial_withdrawn', 'withdrawn', 'quarantined')),
@@ -715,7 +1069,12 @@ def _sqlite_test_schema_sql() -> str:
         billing_start TEXT NOT NULL,
         billing_end TEXT,
         rate_per_kg_day REAL NOT NULL CHECK (rate_per_kg_day >= 0),
+        rate_per_bag_day REAL DEFAULT 0,
+        billable_bags INTEGER DEFAULT 0,
+        billable_days INTEGER DEFAULT 0,
+        is_estimate INTEGER NOT NULL DEFAULT 1,
         total_amount REAL NOT NULL DEFAULT 0 CHECK (total_amount >= 0),
+        paid_amount REAL NOT NULL DEFAULT 0 CHECK (paid_amount >= 0),
         currency TEXT NOT NULL DEFAULT 'INR',
         status TEXT NOT NULL DEFAULT 'accruing' CHECK (status IN ('accruing', 'invoiced', 'paid', 'waived')),
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -724,14 +1083,117 @@ def _sqlite_test_schema_sql() -> str:
     CREATE TABLE IF NOT EXISTS storage_payments (
         id TEXT PRIMARY KEY,
         charge_id TEXT NOT NULL REFERENCES storage_charges(id) ON DELETE RESTRICT,
+        warehouse_id TEXT REFERENCES warehouses(id) ON DELETE RESTRICT,
         farmer_user_id INTEGER NOT NULL,
         amount REAL NOT NULL CHECK (amount > 0),
+        currency TEXT NOT NULL DEFAULT 'INR',
         payment_method TEXT NOT NULL,
         reference_no TEXT NOT NULL UNIQUE,
         status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'completed', 'failed', 'refunded')),
+        gateway_provider TEXT,
+        gateway_order_id TEXT,
+        gateway_payment_id TEXT,
+        idempotency_key TEXT,
         paid_at TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS payment_transactions (
+        id TEXT PRIMARY KEY,
+        payment_id TEXT NOT NULL REFERENCES storage_payments(id) ON DELETE RESTRICT,
+        charge_id TEXT NOT NULL REFERENCES storage_charges(id) ON DELETE RESTRICT,
+        gateway_provider TEXT NOT NULL,
+        gateway_order_id TEXT,
+        gateway_payment_id TEXT,
+        gateway_signature TEXT,
+        idempotency_key TEXT UNIQUE,
+        event_type TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('initiated', 'pending', 'successful', 'failed', 'cancelled', 'expired', 'refunded')),
+        amount REAL NOT NULL CHECK (amount > 0),
+        currency TEXT NOT NULL DEFAULT 'INR',
+        raw_status_note TEXT,
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+    CREATE TABLE IF NOT EXISTS cash_collections (
+        id TEXT PRIMARY KEY,
+        payment_id TEXT NOT NULL UNIQUE REFERENCES storage_payments(id) ON DELETE RESTRICT,
+        cash_collection_ref TEXT NOT NULL UNIQUE,
+        charge_id TEXT NOT NULL REFERENCES storage_charges(id) ON DELETE RESTRICT,
+        warehouse_id TEXT NOT NULL REFERENCES warehouses(id) ON DELETE RESTRICT,
+        farmer_user_id INTEGER NOT NULL,
+        operator_user_id INTEGER,
+        amount_due REAL NOT NULL CHECK (amount_due > 0),
+        amount_collected REAL CHECK (amount_collected IS NULL OR amount_collected >= 0),
+        status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'cancelled')),
+        notes TEXT,
+        collected_at TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS payment_receipts (
+        id TEXT PRIMARY KEY,
+        receipt_no TEXT NOT NULL UNIQUE,
+        payment_id TEXT NOT NULL UNIQUE REFERENCES storage_payments(id) ON DELETE RESTRICT,
+        charge_id TEXT NOT NULL REFERENCES storage_charges(id) ON DELETE RESTRICT,
+        lot_id TEXT NOT NULL REFERENCES storage_lots(id) ON DELETE RESTRICT,
+        warehouse_id TEXT NOT NULL REFERENCES warehouses(id) ON DELETE RESTRICT,
+        farmer_user_id INTEGER NOT NULL,
+        operator_user_id INTEGER,
+        payment_method TEXT NOT NULL,
+        payment_reference TEXT NOT NULL,
+        gateway_transaction_ref TEXT,
+        amount_received REAL NOT NULL CHECK (amount_received > 0),
+        currency TEXT NOT NULL DEFAULT 'INR',
+        receipt_status TEXT NOT NULL DEFAULT 'issued' CHECK (receipt_status IN ('issued', 'void')),
+        issued_at TEXT NOT NULL DEFAULT (datetime('now')),
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS payment_allocations (
+        id TEXT PRIMARY KEY,
+        payment_id TEXT NOT NULL REFERENCES storage_payments(id) ON DELETE RESTRICT,
+        charge_id TEXT NOT NULL REFERENCES storage_charges(id) ON DELETE RESTRICT,
+        allocated_amount REAL NOT NULL CHECK (allocated_amount > 0),
+        allocation_status TEXT NOT NULL DEFAULT 'applied' CHECK (allocation_status IN ('applied', 'reversed')),
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE (payment_id, charge_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_pay_alloc_charge ON payment_allocations(charge_id);
+
+    CREATE TABLE IF NOT EXISTS webhook_events (
+        id TEXT PRIMARY KEY,
+        event_id TEXT NOT NULL UNIQUE,
+        gateway_provider TEXT NOT NULL DEFAULT 'razorpay',
+        event_type TEXT NOT NULL,
+        gateway_order_id TEXT,
+        gateway_payment_id TEXT,
+        signature_valid INTEGER NOT NULL DEFAULT 0,
+        processing_status TEXT NOT NULL DEFAULT 'received' CHECK (processing_status IN ('received', 'processed', 'duplicate', 'ignored', 'failed')),
+        payload_json TEXT,
+        received_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_webhook_events_order ON webhook_events(gateway_order_id);
+
+    CREATE TABLE IF NOT EXISTS refund_transactions (
+        id TEXT PRIMARY KEY,
+        refund_ref TEXT NOT NULL UNIQUE,
+        payment_id TEXT NOT NULL REFERENCES storage_payments(id) ON DELETE RESTRICT,
+        charge_id TEXT NOT NULL REFERENCES storage_charges(id) ON DELETE RESTRICT,
+        warehouse_id TEXT NOT NULL REFERENCES warehouses(id) ON DELETE RESTRICT,
+        farmer_user_id INTEGER NOT NULL,
+        requested_by INTEGER NOT NULL,
+        approved_by INTEGER,
+        refund_method TEXT NOT NULL CHECK (refund_method IN ('gateway', 'cash')),
+        amount REAL NOT NULL CHECK (amount > 0),
+        currency TEXT NOT NULL DEFAULT 'INR',
+        reason TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'requested' CHECK (status IN ('requested', 'approved', 'rejected', 'processed')),
+        gateway_refund_id TEXT,
+        decision_notes TEXT,
+        requested_at TEXT NOT NULL DEFAULT (datetime('now')),
+        decided_at TEXT,
+        processed_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_refund_tx_farmer ON refund_transactions(farmer_user_id, status);
+    CREATE INDEX IF NOT EXISTS idx_refund_tx_payment ON refund_transactions(payment_id, status);
     CREATE TABLE IF NOT EXISTS storage_receipts (
         id TEXT PRIMARY KEY,
         receipt_no TEXT NOT NULL UNIQUE,
@@ -762,6 +1224,7 @@ def _sqlite_test_schema_sql() -> str:
         farmer_name TEXT,
         requested_kg REAL NOT NULL CHECK (requested_kg > 0),
         released_kg REAL NOT NULL DEFAULT 0 CHECK (released_kg >= 0),
+        withdrawn_bags INTEGER DEFAULT 0,
         preferred_date TEXT NOT NULL,
         farmer_notes TEXT,
         status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'ready_for_collection', 'released', 'cancelled')),
@@ -800,6 +1263,159 @@ def _sqlite_test_schema_sql() -> str:
         resource_id TEXT,
         outcome TEXT NOT NULL DEFAULT 'allowed' CHECK (outcome IN ('allowed', 'denied', 'error')),
         ip_address TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS storage_types (
+        id TEXT PRIMARY KEY,
+        code TEXT NOT NULL UNIQUE,
+        name TEXT NOT NULL,
+        description TEXT
+    );
+    INSERT OR IGNORE INTO storage_types (id, code, name, description) VALUES
+        ('st-ambient', 'ambient', 'Ambient Storage', 'Standard ventilated room-temperature storage'),
+        ('st-cold', 'cold', 'Cold Storage', 'Temperature-controlled refrigerated storage'),
+        ('st-dry', 'dry', 'Dry Storage', 'Low-humidity dry grain & pulse storage'),
+        ('st-controlled', 'controlled', 'Controlled Atmosphere', 'Regulated humidity, temperature & CO2 storage');
+    CREATE TABLE IF NOT EXISTS crop_catalogue (
+        id TEXT PRIMARY KEY,
+        crop_code TEXT NOT NULL UNIQUE,
+        name TEXT NOT NULL UNIQUE,
+        category TEXT NOT NULL DEFAULT 'Grain',
+        standard_bag_weight_kg REAL NOT NULL DEFAULT 50.0 CHECK (standard_bag_weight_kg > 0),
+        max_safe_moisture_pct REAL,
+        active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS crop_varieties (
+        id TEXT PRIMARY KEY,
+        crop_id TEXT NOT NULL REFERENCES crop_catalogue(id) ON DELETE RESTRICT,
+        variety_name TEXT NOT NULL,
+        grade_default TEXT DEFAULT 'Standard',
+        UNIQUE (crop_id, variety_name)
+    );
+    CREATE TABLE IF NOT EXISTS crop_storage_rates (
+        id TEXT PRIMARY KEY,
+        crop_id TEXT NOT NULL REFERENCES crop_catalogue(id) ON DELETE RESTRICT,
+        storage_type_id TEXT NOT NULL REFERENCES storage_types(id) ON DELETE RESTRICT,
+        rate_per_kg_day REAL NOT NULL CHECK (rate_per_kg_day >= 0),
+        rate_per_bag_day REAL NOT NULL DEFAULT 2.0 CHECK (rate_per_bag_day >= 0),
+        currency TEXT NOT NULL DEFAULT 'INR',
+        active INTEGER NOT NULL DEFAULT 1,
+        effective_from TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE (crop_id, storage_type_id)
+    );
+    CREATE TABLE IF NOT EXISTS rate_history (
+        id TEXT PRIMARY KEY,
+        rate_id TEXT NOT NULL REFERENCES crop_storage_rates(id) ON DELETE RESTRICT,
+        previous_rate REAL NOT NULL CHECK (previous_rate >= 0),
+        new_rate REAL NOT NULL CHECK (new_rate >= 0),
+        changed_by_admin_id INTEGER NOT NULL,
+        changed_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS parent_bookings (
+        id TEXT PRIMARY KEY,
+        parent_booking_ref TEXT NOT NULL UNIQUE,
+        farmer_user_id INTEGER NOT NULL,
+        crop_id TEXT NOT NULL REFERENCES crop_catalogue(id) ON DELETE RESTRICT,
+        storage_type_id TEXT NOT NULL REFERENCES storage_types(id) ON DELETE RESTRICT,
+        total_requested_kg REAL NOT NULL CHECK (total_requested_kg > 0),
+        allow_split INTEGER NOT NULL DEFAULT 0,
+        preferred_start_date TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'partial', 'confirmed', 'cancelled', 'completed')),
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS booking_allocations (
+        id TEXT PRIMARY KEY,
+        allocation_ref TEXT NOT NULL UNIQUE,
+        parent_booking_id TEXT NOT NULL REFERENCES parent_bookings(id) ON DELETE RESTRICT,
+        warehouse_id TEXT NOT NULL REFERENCES warehouses(id) ON DELETE RESTRICT,
+        zone_id TEXT NOT NULL REFERENCES warehouse_zones(id) ON DELETE RESTRICT,
+        legacy_booking_id TEXT REFERENCES warehouse_bookings(id) ON DELETE RESTRICT,
+        requested_kg REAL NOT NULL CHECK (requested_kg > 0),
+        agreed_rate_per_kg_day REAL NOT NULL CHECK (agreed_rate_per_kg_day >= 0),
+        status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'cancel_requested', 'cancelled', 'completed')),
+        operator_user_id INTEGER,
+        approved_at TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS allocation_approvals (
+        id TEXT PRIMARY KEY,
+        allocation_id TEXT NOT NULL REFERENCES booking_allocations(id) ON DELETE RESTRICT,
+        operator_user_id INTEGER NOT NULL,
+        decision TEXT NOT NULL CHECK (decision IN ('approved', 'rejected')),
+        remarks TEXT,
+        decided_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS cancellation_requests (
+        id TEXT PRIMARY KEY,
+        allocation_id TEXT REFERENCES booking_allocations(id) ON DELETE RESTRICT,
+        legacy_booking_id TEXT REFERENCES warehouse_bookings(id) ON DELETE RESTRICT,
+        requested_by_farmer_id INTEGER NOT NULL,
+        reason TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+        reviewed_by_operator_id INTEGER,
+        reviewed_at TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS withdrawal_approvals (
+        id TEXT PRIMARY KEY,
+        withdrawal_id TEXT NOT NULL REFERENCES storage_withdrawals(id) ON DELETE RESTRICT,
+        operator_user_id INTEGER NOT NULL,
+        decision TEXT NOT NULL CHECK (decision IN ('approved', 'rejected', 'ready_for_collection')),
+        remarks TEXT,
+        decided_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS storage_billing_agreements (
+        id TEXT PRIMARY KEY,
+        lot_id TEXT NOT NULL UNIQUE REFERENCES storage_lots(id) ON DELETE RESTRICT,
+        intake_id TEXT REFERENCES warehouse_intakes(id) ON DELETE RESTRICT,
+        warehouse_id TEXT NOT NULL REFERENCES warehouses(id) ON DELETE RESTRICT,
+        farmer_user_id INTEGER NOT NULL,
+        crop_name TEXT NOT NULL,
+        storage_type TEXT NOT NULL,
+        standard_bag_weight_kg REAL NOT NULL DEFAULT 50.0,
+        rate_per_bag_day REAL NOT NULL CHECK (rate_per_bag_day >= 0),
+        initial_bags INTEGER NOT NULL CHECK (initial_bags >= 0),
+        current_billable_bags INTEGER NOT NULL CHECK (current_billable_bags >= 0),
+        deposit_date TEXT NOT NULL,
+        expected_end_date TEXT NOT NULL,
+        final_end_date TEXT,
+        status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'closed')),
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS storage_charge_periods (
+        id TEXT PRIMARY KEY,
+        agreement_id TEXT NOT NULL REFERENCES storage_billing_agreements(id) ON DELETE RESTRICT,
+        lot_id TEXT NOT NULL REFERENCES storage_lots(id) ON DELETE RESTRICT,
+        period_start TEXT NOT NULL,
+        period_end TEXT NOT NULL,
+        billable_days INTEGER NOT NULL CHECK (billable_days > 0),
+        billable_bags INTEGER NOT NULL CHECK (billable_bags >= 0),
+        rate_per_bag_day REAL NOT NULL CHECK (rate_per_bag_day >= 0),
+        amount REAL NOT NULL CHECK (amount >= 0),
+        period_type TEXT NOT NULL CHECK (period_type IN ('initial', 'extension', 'partial_withdrawal_segment', 'final')),
+        is_estimate INTEGER NOT NULL DEFAULT 1,
+        status TEXT NOT NULL DEFAULT 'accruing' CHECK (status IN ('accruing', 'finalized', 'cancelled')),
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE (lot_id, period_start, period_end, period_type)
+    );
+    CREATE TABLE IF NOT EXISTS storage_extensions (
+        id TEXT PRIMARY KEY,
+        extension_ref TEXT NOT NULL UNIQUE,
+        lot_id TEXT NOT NULL REFERENCES storage_lots(id) ON DELETE RESTRICT,
+        agreement_id TEXT NOT NULL REFERENCES storage_billing_agreements(id) ON DELETE RESTRICT,
+        warehouse_id TEXT NOT NULL REFERENCES warehouses(id) ON DELETE RESTRICT,
+        farmer_user_id INTEGER NOT NULL,
+        current_end_date TEXT NOT NULL,
+        requested_end_date TEXT NOT NULL,
+        reason TEXT,
+        status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+        operator_user_id INTEGER,
+        decision_notes TEXT,
+        decided_at TEXT,
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
     """

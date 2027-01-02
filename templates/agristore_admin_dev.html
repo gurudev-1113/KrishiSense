@@ -304,7 +304,12 @@
             <button type="button" class="tab-btn" onclick="openTab('tabCapacity', this)">Capacity</button>
             <button type="button" class="tab-btn" onclick="openTab('tabOperators', this)">Operators</button>
             <button type="button" class="tab-btn" onclick="openTab('tabBookings', this)">Bookings</button>
+            <button type="button" class="tab-btn" onclick="openTab('tabRates', this)">Crop Rates</button>
+            <button type="button" class="tab-btn" onclick="openTab('tabBilling', this)">Billing Overview</button>
+            <button type="button" class="tab-btn" onclick="openTab('tabPayments', this)">Payments</button>
             <button type="button" class="tab-btn" onclick="openTab('tabAudit', this)">Audit Logs</button>
+            <a href="{{ url_for('warehouse_bp.agristore_operator_billing') }}" class="tab-btn" style="text-decoration:none;background:#eff6ff;color:#1e40af;">Billing Console</a>
+            <a href="{{ url_for('warehouse_bp.agristore_operator_payments') }}" class="tab-btn" style="text-decoration:none;background:#dcfce7;color:#166534;">Cash Console</a>
         </div>
 
         <!-- Warehouses -->
@@ -374,6 +379,69 @@
                 <button type="submit" class="btn-submit">Create Test Booking</button>
             </form>
             <div style="overflow-x:auto;"><table id="tblBookings"></table></div>
+        </div>
+
+        <!-- Crop Rates (Day 6) -->
+        <div id="tabRates" class="tab-pane">
+            <form class="form-grid" onsubmit="upsertCommonRate(event)">
+                <div class="field"><label>Crop Name</label><input id="rtCrop" placeholder="Arecanut" required></div>
+                <div class="field"><label>Storage Type</label><select id="rtStorage"><option value="dry">Dry Storage</option><option value="ambient">Ambient Storage</option><option value="cold">Cold Storage</option><option value="controlled">Controlled Storage</option></select></div>
+                <div class="field"><label>Rate / Bag / Day (₹)</label><input id="rtBagRate" type="number" step="0.01" min="0.01" placeholder="2.00" required></div>
+                <div class="field"><label>Standard Bag Weight (kg)</label><input id="rtBagKg" type="number" step="0.01" min="1" value="50" required></div>
+                <div class="field"><label>Reason (for rate history)</label><input id="rtReason" placeholder="Admin common rate"></div>
+                <button type="submit" class="btn btn-green">Save Common Rate</button>
+            </form>
+            <div style="overflow-x:auto;margin-bottom:14px;"><table id="tblRates"></table></div>
+            <h4 style="margin:12px 0 6px;font-size:0.86rem;">Rate History</h4>
+            <div style="overflow-x:auto;"><table id="tblRateHistory"></table></div>
+        </div>
+
+        <!-- Billing Overview (Day 6) -->
+        <div id="tabBilling" class="tab-pane">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px;">
+                <div class="kpi"><span>Total Calculated</span><strong id="admBillTot">₹0.00</strong></div>
+                <div class="kpi"><span>Estimated (Active)</span><strong id="admBillEst">₹0.00</strong></div>
+                <div class="kpi"><span>Finalized (Invoiced)</span><strong id="admBillFin">₹0.00</strong></div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;">
+                <div style="overflow-x:auto;"><table id="tblBillByCrop"></table></div>
+                <div style="overflow-x:auto;"><table id="tblBillByWh"></table></div>
+            </div>
+        </div>
+
+        <!-- Payments Overview (Day 7 + Day 9 Financial System) -->
+        <div id="tabPayments" class="tab-pane">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px;">
+                <div class="kpi"><span>Total Charges</span><strong id="admPayCharges">₹0.00</strong></div>
+                <div class="kpi"><span>Total Collected</span><strong id="admPayTot">₹0.00</strong></div>
+                <div class="kpi"><span>Online (UPI/GW)</span><strong id="admPayOnl">₹0.00</strong></div>
+                <div class="kpi"><span>Cash Collected</span><strong id="admPayCash">₹0.00</strong></div>
+                <div class="kpi"><span>Pending / Failed</span><strong id="admPayPf">0 / 0</strong></div>
+                <div class="kpi"><span>Outstanding</span><strong id="admPayOut">₹0.00</strong></div>
+                <div class="kpi"><span>Refunded</span><strong id="admPayRef" style="color:#7c3aed;">₹0.00</strong></div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                <button type="button" class="btn" onclick="setPayDatePreset('today')">Today</button>
+                <button type="button" class="btn" onclick="setPayDatePreset('7d')">Last 7 Days</button>
+                <button type="button" class="btn" onclick="setPayDatePreset('30d')">Last 30 Days</button>
+                <button type="button" class="btn" onclick="setPayDatePreset('')">All Time</button>
+            </div>
+            <div class="form-grid" style="margin-bottom:12px;">
+                <div class="field"><label>Method</label><select id="fltPayMethod" onchange="loadAdminPayments()"><option value="">All</option><option value="online_upi">Online UPI</option><option value="cash">Cash</option></select></div>
+                <div class="field"><label>Status</label><select id="fltPayStatus" onchange="loadAdminPayments()"><option value="">All</option><option value="completed">Completed</option><option value="pending">Pending</option><option value="failed">Failed</option></select></div>
+                <div class="field"><label>From</label><input id="fltPayFrom" type="date" onchange="loadAdminPayments()"></div>
+                <div class="field"><label>To</label><input id="fltPayTo" type="date" onchange="loadAdminPayments()"></div>
+                <div class="field"><label>Reference</label><input id="fltPayRef" placeholder="PAY-..." oninput="loadAdminPayments()"></div>
+            </div>
+            <div style="overflow-x:auto;margin-bottom:14px;"><table id="tblAdminPayments"></table></div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-bottom:14px;">
+                <div style="overflow-x:auto;"><table id="tblAdminPayByWh"></table></div>
+                <div style="overflow-x:auto;"><table id="tblAdminPayByOp"></table></div>
+            </div>
+            <h3 style="margin:12px 0 8px;font-size:0.96rem;">Refund Requests &amp; Approvals</h3>
+            <div style="overflow-x:auto;margin-bottom:14px;"><table id="tblAdminRefunds"></table></div>
+            <h3 style="margin:12px 0 8px;font-size:0.96rem;">Webhook &amp; Reconciliation Audit</h3>
+            <div style="overflow-x:auto;"><table id="tblAdminWebhooks"></table></div>
         </div>
 
         <!-- Audit Logs -->
@@ -503,6 +571,116 @@ async function loadOverview() {
 
     document.getElementById("tblAudit").innerHTML = "<tr><th>Time</th><th>Role</th><th>Action</th><th>Resource</th><th>Outcome</th></tr>" +
         ((data.audit_logs || []).map(a => `<tr><td>${String(a.created_at||'').slice(0,19)}</td><td>${a.actor_role}</td><td>${a.action}</td><td>${a.resource_type||''}</td><td>${a.outcome}</td></tr>`).join("") || '<tr><td colspan="5">No audit logs yet.</td></tr>');
+
+    await loadAdminRatesAndBilling();
+    await loadAdminPayments();
+}
+
+function setPayDatePreset(preset) {
+    const today = new Date();
+    const fmt = d => d.toISOString().slice(0, 10);
+    const fromEl = document.getElementById("fltPayFrom");
+    const toEl = document.getElementById("fltPayTo");
+    if (!preset) {
+        fromEl.value = ""; toEl.value = "";
+    } else if (preset === "today") {
+        fromEl.value = fmt(today); toEl.value = fmt(today);
+    } else if (preset === "7d") {
+        const d = new Date(today); d.setDate(d.getDate() - 7);
+        fromEl.value = fmt(d); toEl.value = fmt(today);
+    } else if (preset === "30d") {
+        const d = new Date(today); d.setDate(d.getDate() - 30);
+        fromEl.value = fmt(d); toEl.value = fmt(today);
+    }
+    loadAdminPayments();
+}
+
+async function decideRefund(refundId, decision) {
+    const notes = decision === "reject" ? (prompt("Rejection reason:", "Does not meet refund policy") || "") : "Approved by Platform Admin";
+    const res = await fetch(`/api/agristore/admin/refunds/${encodeURIComponent(refundId)}/decision`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+        body: JSON.stringify({ decision, decision_notes: notes })
+    });
+    const d = await res.json();
+    document.getElementById("apiLog").textContent = JSON.stringify(d, null, 2);
+    await loadAdminPayments();
+}
+
+async function loadAdminPayments() {
+    try {
+        const params = new URLSearchParams({
+            payment_method: (document.getElementById("fltPayMethod") || {}).value || "",
+            status: (document.getElementById("fltPayStatus") || {}).value || "",
+            date_from: (document.getElementById("fltPayFrom") || {}).value || "",
+            date_to: (document.getElementById("fltPayTo") || {}).value || "",
+            reference_no: (document.getElementById("fltPayRef") || {}).value || ""
+        });
+        const res = await fetch(`/api/agristore/admin/payments/overview?${params.toString()}`);
+        if (!res.ok) return;
+        const d = await res.json();
+        const s = d.summary || {};
+        if (document.getElementById("admPayCharges")) document.getElementById("admPayCharges").textContent = "₹" + (s.total_charges_generated || "0.00");
+        document.getElementById("admPayTot").textContent = "₹" + (s.total_successful_amount || "0.00");
+        document.getElementById("admPayOnl").textContent = "₹" + (s.total_online_payments || "0.00");
+        document.getElementById("admPayCash").textContent = "₹" + (s.total_cash_payments || "0.00");
+        document.getElementById("admPayPf").textContent = `${s.pending_count || 0} / ${s.failed_count || 0}`;
+        document.getElementById("admPayOut").textContent = "₹" + (s.outstanding_charges_amount || "0.00");
+        if (document.getElementById("admPayRef")) document.getElementById("admPayRef").textContent = "₹" + (s.total_refunded_amount || "0.00");
+        document.getElementById("tblAdminPayments").innerHTML = "<tr><th>Ref</th><th>Warehouse</th><th>Method</th><th>Amount</th><th>Status</th><th>Receipt</th></tr>" +
+            ((d.payments || []).map(p => `<tr><td><strong>${p.reference_no}</strong></td><td>${p.warehouse_name || '-'}</td><td>${p.payment_method}</td><td>₹${Number(p.amount||0).toFixed(2)}</td><td>${p.status}</td><td>${p.receipt_no ? `<a href="/api/agristore/payments/receipts/${encodeURIComponent(p.receipt_no)}/pdf" target="_blank">${p.receipt_no} (PDF)</a>` : '-'}</td></tr>`).join("") || '<tr><td colspan="6">No payment records yet.</td></tr>');
+        document.getElementById("tblAdminPayByWh").innerHTML = "<tr><th>Warehouse</th><th>Collected (₹)</th></tr>" +
+            (Object.entries(d.warehouse_report || {}).map(([k, v]) => `<tr><td>${k}</td><td><strong>₹${v}</strong></td></tr>`).join("") || '<tr><td colspan="2">No warehouse collections yet.</td></tr>');
+        if (document.getElementById("tblAdminPayByOp")) {
+            document.getElementById("tblAdminPayByOp").innerHTML = "<tr><th>Operator ID</th><th>Cash Collected (₹)</th><th>Count</th></tr>" +
+                ((d.operator_collections || []).map(o => `<tr><td>${o.operator_id}</td><td><strong>₹${Number(o.total_collected||0).toFixed(2)}</strong></td><td>${o.cnt}</td></tr>`).join("") || '<tr><td colspan="3">No operator cash collections yet.</td></tr>');
+        }
+        if (document.getElementById("tblAdminRefunds")) {
+            document.getElementById("tblAdminRefunds").innerHTML = "<tr><th>Refund Ref</th><th>Method</th><th>Amount</th><th>Reason</th><th>Status</th><th>Action</th></tr>" +
+                ((d.refunds || []).map(r => `<tr><td><strong>${r.refund_ref}</strong></td><td>${r.refund_method}</td><td>₹${Number(r.amount||0).toFixed(2)}</td><td>${r.reason}</td><td>${r.status}</td><td>${r.status === 'requested' ? `<button type="button" class="btn" style="background:#dcfce7;color:#166534;" onclick="decideRefund('${r.id}','approve')">Approve</button> <button type="button" class="btn" style="background:#fee2e2;color:#991b1b;" onclick="decideRefund('${r.id}','reject')">Reject</button>` : (r.gateway_refund_id || '-')}</td></tr>`).join("") || '<tr><td colspan="6">No refund requests yet.</td></tr>');
+        }
+        if (document.getElementById("tblAdminWebhooks")) {
+            document.getElementById("tblAdminWebhooks").innerHTML = "<tr><th>Event ID</th><th>Provider</th><th>Type</th><th>Status</th><th>Received</th></tr>" +
+                ((d.webhook_events || []).map(w => `<tr><td><code>${w.event_id}</code></td><td>${w.gateway_provider}</td><td>${w.event_type}</td><td>${w.processing_status}</td><td>${String(w.received_at||'').slice(0,19)}</td></tr>`).join("") || '<tr><td colspan="5">No webhook events recorded yet.</td></tr>');
+        }
+    } catch (e) {}
+}
+
+async function loadAdminRatesAndBilling() {
+    try {
+        const [rCr, rBl] = await Promise.all([
+            fetch("/api/agristore/crops"),
+            fetch("/api/agristore/admin/billing/overview")
+        ]);
+        if (rCr.ok) {
+            const dc = await rCr.json();
+            document.getElementById("tblRates").innerHTML = "<tr><th>Crop</th><th>Storage Type</th><th>Rate / Bag / Day</th></tr>" +
+                ((dc.rates || []).map(r => `<tr><td><strong>${r.crop_name}</strong></td><td>${r.storage_type}</td><td>₹${r.rate_per_bag_day}</td></tr>`).join("") || '<tr><td colspan="3">No common rates configured yet.</td></tr>');
+            document.getElementById("tblRateHistory").innerHTML = "<tr><th>Crop</th><th>Storage Type</th><th>Old Rate</th><th>New Rate</th><th>Changed At</th></tr>" +
+                ((dc.rate_history || []).map(h => `<tr><td>${h.crop_name}</td><td>${h.storage_type}</td><td>₹${h.previous_rate ?? '-'}</td><td><strong>₹${h.new_rate ?? '-'}</strong></td><td>${String(h.changed_at||'').slice(0,19)}</td></tr>`).join("") || '<tr><td colspan="5">No rate changes yet.</td></tr>');
+        }
+        if (rBl.ok) {
+            const db = await rBl.json();
+            document.getElementById("admBillTot").textContent = "₹" + (db.total_amount || "0.00");
+            document.getElementById("admBillEst").textContent = "₹" + (db.estimated_amount || "0.00");
+            document.getElementById("admBillFin").textContent = "₹" + (db.finalized_amount || "0.00");
+            document.getElementById("tblBillByCrop").innerHTML = "<tr><th>Crop</th><th>Amount (₹)</th></tr>" +
+                Object.entries(db.by_crop || {}).map(([k, v]) => `<tr><td>${k}</td><td><strong>₹${v}</strong></td></tr>`).join("");
+            document.getElementById("tblBillByWh").innerHTML = "<tr><th>Warehouse</th><th>Amount (₹)</th></tr>" +
+                Object.entries(db.by_warehouse || {}).map(([k, v]) => `<tr><td>${k}</td><td><strong>₹${v}</strong></td></tr>`).join("");
+        }
+    } catch (e) {}
+}
+
+function upsertCommonRate(e) {
+    e.preventDefault();
+    postApi("/api/agristore/admin/rates", {
+        crop_name: document.getElementById("rtCrop").value,
+        storage_type_code: document.getElementById("rtStorage").value,
+        rate_per_bag_day: document.getElementById("rtBagRate").value,
+        standard_bag_weight_kg: document.getElementById("rtBagKg").value,
+        change_reason: document.getElementById("rtReason").value || "Admin common rate"
+    });
 }
 
 async function postApi(url, body, btn) {
@@ -607,14 +785,15 @@ function decideBooking(bookingId, decision) {
 document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("bkDate").valueAsDate = new Date();
     const tabParam = new URLSearchParams(window.location.search).get("tab");
-    const tabMap = { warehouses: 0, zones: 1, capacity: 2, operators: 3, bookings: 4, audit: 5 };
+    const tabMap = { warehouses: 0, zones: 1, capacity: 2, operators: 3, bookings: 4, rates: 5, billing: 6, payments: 7, audit: 8 };
     if (tabParam && tabMap[tabParam] !== undefined) {
         const btns = document.querySelectorAll(".tab-btn");
-        const ids = ["tabWarehouses", "tabZones", "tabCapacity", "tabOperators", "tabBookings", "tabAudit"];
+        const ids = ["tabWarehouses", "tabZones", "tabCapacity", "tabOperators", "tabBookings", "tabRates", "tabBilling", "tabPayments", "tabAudit"];
         openTab(ids[tabMap[tabParam]], btns[tabMap[tabParam]]);
     }
     loadOverview();
 });
 </script>
+<script src="{{ url_for('static', filename='js/lang-toggle.js', v='20270102_1') }}" defer></script>
 </body>
 </html>

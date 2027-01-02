@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KrishiSense AI — Admin Workspace</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}?v=3">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/krishisense-platform.css', v='20270102_1') }}">
+    <style>
+        :root { --bg:#f8fafc; --surface:#fff; --border:#e2e8f0; --text:#0f172a; --muted:#64748b; --green:#15803d; --blue:#2563eb; }
+        * { box-sizing:border-box; }
+        body { margin:0; font-family:'Inter','Segoe UI',system-ui,sans-serif; background:var(--bg); color:var(--text); }
+        .topbar { background:#fff; border-bottom:1px solid var(--border); padding:14px 26px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+        .container { max-width:1200px; margin:22px auto; padding:0 22px; }
+        .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:12px; margin-bottom:20px; }
+        .kpi { background:#fff; border:1px solid var(--border); border-radius:12px; padding:14px; }
+        .kpi span { display:block; font-size:0.72rem; color:var(--muted); font-weight:700; text-transform:uppercase; }
+        .kpi strong { font-size:1.3rem; }
+        .card { background:#fff; border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:18px; }
+        table { width:100%; border-collapse:collapse; font-size:0.82rem; }
+        th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); }
+        th { color:var(--muted); font-size:0.72rem; text-transform:uppercase; }
+        .nav-links { display:flex; gap:8px; flex-wrap:wrap; }
+        .nav-links a { text-decoration:none; padding:7px 12px; border-radius:8px; font-weight:700; font-size:0.83rem; background:#ecfdf5; color:#065f46; }
+    </style>
+</head>
+<body class="ks-platform">
+<header class="topbar">
+    <div style="display:flex;align-items:center;gap:12px;">
+        <img src="{{ url_for('static', filename='img/logo.png') }}?v=3" alt="KrishiSense" style="width:40px;height:40px;border-radius:10px;object-fit:contain;background:#fff;border:1px solid var(--border);padding:3px;">
+        <div>
+            <h1 style="margin:0;font-size:1.35rem;"><i class="fa-solid fa-microchip" style="color:var(--green);"></i> KrishiSense AI Administration</h1>
+            <small style="color:var(--muted);">AI module availability, prediction activity, IoT device health &amp; user monitoring (read-safe)</small>
+        </div>
+    </div>
+    <div class="nav-links">
+        <a href="{{ url_for('admin_applications') }}">Admin Home</a>
+        <a href="{{ url_for('admin_dashboard') }}">User &amp; Mandi Console</a>
+        <a href="{{ url_for('admin_global_monitoring') }}">Global Monitoring</a>
+        <a href="{{ url_for('admin_training_dev') }}">Training &amp; Dev</a>
+        <a href="{{ url_for('logout') }}" style="background:#fee2e2;color:#991b1b;">Logout</a>
+    </div>
+</header>
+
+<main class="container">
+    <section class="kpis">
+        <div class="kpi"><span>Registered Farmers</span><strong id="aiFarmers">0</strong></div>
+        <div class="kpi"><span>AI Modules Active</span><strong>4 / 4</strong></div>
+        <div class="kpi"><span>Recent AI Events</span><strong id="aiEvents">0</strong></div>
+        <div class="kpi"><span>Recent IoT Readings</span><strong id="aiIot">0</strong></div>
+    </section>
+
+    <section class="ks-action-grid">
+        <a href="{{ url_for('crop_bp.crop_form') }}" class="ks-action-tile"><strong><i class="fa-solid fa-seedling" style="color:var(--green);"></i> Crop Recommendation</strong><span>22-crop scientific + Karnataka regional advisor.</span></a>
+        <a href="{{ url_for('disease_bp.disease_index') }}" class="ks-action-tile"><strong><i class="fa-solid fa-leaf" style="color:#7c3aed;"></i> Plant Disease Detection</strong><span>MobileNetV2 + Gemini Vision + CIBRC safe remedies.</span></a>
+        <a href="{{ url_for('dashboard') }}" class="ks-action-tile"><strong><i class="fa-solid fa-chart-line" style="color:#d97706;"></i> Mandi Price Prediction</strong><span>ARIMA, LSTM, LR, RF, XGBoost + AGMARKNET sync.</span></a>
+        <a href="{{ url_for('telemetry_bp.telemetry_dashboard') }}" class="ks-action-tile"><strong><i class="fa-solid fa-tower-broadcast" style="color:var(--blue);"></i> IoT Plant Health</strong><span>Live ESP32 sensor stream &amp; daily/monthly reports.</span></a>
+    </section>
+
+    <section class="card">
+        <h2 style="margin:0 0 10px;font-size:1.05rem;">Recent Prediction &amp; User Activity</h2>
+        <div style="overflow-x:auto;"><table id="tblAiAct"></table></div>
+    </section>
+
+    <section class="card">
+        <h2 style="margin:0 0 10px;font-size:1.05rem;">Latest IoT Sensor Readings</h2>
+        <div style="overflow-x:auto;"><table id="tblAiIot"></table></div>
+    </section>
+</main>
+
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+    const res = await fetch("/api/admin/global-monitoring");
+    if (!res.ok) return;
+    const ai = (await res.json()).ai || {};
+    document.getElementById("aiFarmers").textContent = ai.farmers_count ?? 0;
+    document.getElementById("aiEvents").textContent = (ai.ai_activities || []).length;
+    document.getElementById("aiIot").textContent = (ai.recent_telemetry || []).length;
+    document.getElementById("tblAiAct").innerHTML = "<tr><th>User</th><th>Action</th><th>Details</th><th>Page</th><th>Time</th></tr>" +
+        ((ai.ai_activities || []).map(a => `<tr><td>${a.username}</td><td>${a.action}</td><td>${a.details || '-'}</td><td>${a.page || '-'}</td><td>${String(a.created_at||'').slice(0,19)}</td></tr>`).join("") || '<tr><td colspan="5">No AI activity yet.</td></tr>');
+    document.getElementById("tblAiIot").innerHTML = "<tr><th>Device</th><th>Soil Moisture</th><th>Temp</th><th>Humidity</th><th>pH</th><th>Time</th></tr>" +
+        ((ai.recent_telemetry || []).map(t => `<tr><td>${t.device_id}</td><td>${t.soil_moisture}%</td><td>${t.temperature}°C</td><td>${t.humidity}%</td><td>${t.ph}</td><td>${String(t.created_at||'').slice(0,19)}</td></tr>`).join("") || '<tr><td colspan="6">No IoT readings yet.</td></tr>');
+});
+</script>
+<script src="{{ url_for('static', filename='js/lang-toggle.js', v='20270102_1') }}" defer></script>
+</body>
+</html>

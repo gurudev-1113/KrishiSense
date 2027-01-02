@@ -8,6 +8,7 @@ and returns a Sell / Store / Wait recommendation with a plain-language reason.
 import sys
 import os
 import re
+import hmac
 
 # Ensure Keras and TensorFlow use local project cache and avoid permission issues
 os.environ.setdefault("KERAS_HOME", os.path.join(os.path.dirname(os.path.abspath(__file__)), ".keras"))
@@ -1410,39 +1411,99 @@ def get_stats():
 # ------------------------------------------------------------
 # Authentication Routes
 # ------------------------------------------------------------
+def _get_operator_assignments_safe(uid):
+    try:
+        from blueprints.warehouse_module import get_assigned_warehouses
+        from agristore_db import is_agristore_db_configured
+        if not is_agristore_db_configured():
+            return []
+        return get_assigned_warehouses(uid)
+    except Exception:
+        return []
+
+
+def _resolve_post_login_redirect(active_role: str, explicit_role_slug: bool = True):
+    if not explicit_role_slug:
+        return redirect(url_for('select_application'))
+    if active_role == 'admin':
+        return redirect(url_for('admin_applications'))
+    if active_role == 'operator':
+        return redirect(url_for('warehouse_bp.operator_dashboard'))
+    return redirect(url_for('farmer_applications'))
+
+
 @app.route('/login', methods=['GET', 'POST'])
-def login():
+@app.route('/login/<role_slug>', methods=['GET', 'POST'])
+def login(role_slug=None):
+    selected_role = (role_slug or request.form.get('selected_role') or '').strip().lower()
+    if role_slug and selected_role not in ('farmer', 'operator', 'admin'):
+        abort(404)
+
     if request.method == 'POST':
         username = request.form.get('username')
         password = request.form.get('password')
 
-        # --- Hardcoded admin shortcut: no registration needed ---
-        if username == 'admin123' and password == 'admin123':
+        # --- Environment-configured Platform Admin login ---
+        admin_user = os.getenv('KRISHISENSE_ADMIN_USER', '').strip()
+        admin_pass = os.getenv('KRISHISENSE_ADMIN_PASSWORD', '')
+        admin_hash = os.getenv('KRISHISENSE_ADMIN_PASSWORD_HASH', '').strip()
+        admin_user_ok = bool(admin_user) and hmac.compare_digest(username, admin_user)
+        admin_pass_ok = False
+        if admin_user_ok:
+            if admin_hash:
+                admin_pass_ok = check_password_hash(admin_hash, password)
+            elif admin_pass:
+                admin_pass_ok = hmac.compare_digest(password, admin_pass)
+        if admin_user_ok and admin_pass_ok:
+            if selected_role in ('farmer', 'operator'):
+                session.clear()
+                flash(f'Access denied: Admin account must sign in through the Admin portal.', 'danger')
+                return render_template('login.html', selected_role=selected_role), 403
             session['user_id'] = 'admin'
             session['username'] = 'admin'
             session['is_admin'] = True
+            session['active_role'] = 'admin'
             session['profile_image'] = '/static/img/avatars/tech.png'
             from blueprints.assistant_module import log_activity
-            log_activity("admin", "login", "Admin logged in", page="/admin", profile_image='/static/img/avatars/tech.png')
+            log_activity("admin", "login", "Admin logged in", page="/admin/applications", profile_image='/static/img/avatars/tech.png')
             flash('Welcome back, Admin!', 'success')
-            return redirect(url_for('select_application'))
-        # --- end admin shortcut ---
+            return _resolve_post_login_redirect('admin', bool(role_slug))
+        # --- end env-configured admin login ---
 
         user = verify_user(username, password)
         if user:
-            session['user_id'] = user[0]
+            uid = user[0]
+            if selected_role == 'admin':
+                session.clear()
+                flash('Access denied: this account does not have Admin privileges.', 'danger')
+                return render_template('login.html', selected_role='admin'), 403
+
+            if selected_role == 'operator':
+                assignments = _get_operator_assignments_safe(uid)
+                if not assignments:
+                    session.clear()
+                    flash('Access denied: no active Warehouse Operator assignment found for this account.', 'danger')
+                    return render_template('login.html', selected_role='operator'), 403
+                active_role = 'operator'
+            else:
+                active_role = 'farmer'
+
+            session['user_id'] = uid
             session['username'] = user[1]
+            session['is_admin'] = False
+            session['active_role'] = active_role
+            session.pop('agristore_preview_role', None)
             user_avatar = user[2] if len(user) > 2 and user[2] else get_user_profile_image(user[1])
             session['profile_image'] = user_avatar
             update_last_login(username)
             from blueprints.assistant_module import log_activity
-            log_activity(user[1], "login", f"User {user[1]} logged in", page="/dashboard", profile_image=user_avatar)
+            log_activity(user[1], "login", f"User {user[1]} logged in as {active_role}", page=f"/login/{active_role}", profile_image=user_avatar)
             flash('Login successful!', 'success')
-            return redirect(url_for('select_application'))
+            return _resolve_post_login_redirect(active_role, bool(role_slug))
         else:
             flash('Invalid username or password!', 'danger')
-    
-    return render_template('login.html')
+
+    return render_template('login.html', selected_role=selected_role)
 
 @app.route('/register', methods=['GET', 'POST'])
 def register():
@@ -1496,6 +1557,7 @@ def register():
                     session['username'] = urow[1]
                     session['profile_image'] = urow[2] or profile_image_url
                     session['is_admin'] = False
+                    session['active_role'] = 'farmer'
                     flash('Registration successful! Choose your application below.', 'success')
                     return redirect(url_for('select_application'))
             except Exception:
@@ -1692,10 +1754,197 @@ def landing():
 
 @app.route("/select-application")
 def select_application():
-    """Two-product application selection page (KrishiSense AI vs KrishiSense AgriStore)."""
+    """Role-aware post-login router: Farmer -> 2 cards, Operator -> warehouses, Admin -> Admin 2 cards."""
     if 'user_id' not in session:
-        return redirect(url_for('login'))
+        return redirect(url_for('landing'))
+    role = (session.get('active_role') or '').lower()
+    if session.get('is_admin') and role != 'farmer':
+        return redirect(url_for('admin_applications'))
+    if role == 'operator':
+        return redirect(url_for('warehouse_bp.operator_dashboard'))
     return render_template("select_application.html")
+
+
+@app.route("/farmer/applications")
+def farmer_applications():
+    """Dedicated Farmer two-card application selection (KrishiSense AI vs KrishiSense AgriStore)."""
+    if 'user_id' not in session:
+        return redirect(url_for('login', role_slug='farmer'))
+    if (session.get('active_role') or '').lower() == 'operator' and not session.get('is_admin'):
+        return jsonify({"error": "Forbidden: Operator accounts cannot open Farmer application selection."}), 403
+    return render_template("select_application.html")
+
+
+@app.route("/admin/applications")
+def admin_applications():
+    """Dedicated Admin two-card application selection (KrishiSense AI Admin vs AgriStore Admin + Global Monitoring)."""
+    if 'user_id' not in session:
+        return redirect(url_for('login', role_slug='admin'))
+    if not session.get('is_admin'):
+        return jsonify({"error": "Forbidden: Platform Admin required."}), 403
+    return render_template("admin_applications.html", username=session.get("username", "admin"))
+
+
+@app.route("/admin/monitoring")
+def admin_global_monitoring():
+    """Unified Global Platform Monitoring for Platform Admin."""
+    if 'user_id' not in session:
+        return redirect(url_for('login', role_slug='admin'))
+    if not session.get('is_admin'):
+        return jsonify({"error": "Forbidden: Platform Admin required."}), 403
+    return render_template("admin_monitoring.html", username=session.get("username", "admin"))
+
+
+@app.route("/api/admin/global-monitoring")
+def api_admin_global_monitoring():
+    """Aggregated read-only global monitoring feed across KrishiSense AI and AgriStore."""
+    if 'user_id' not in session:
+        return jsonify({"error": "Unauthorized"}), 401
+    if not session.get('is_admin'):
+        return jsonify({"error": "Forbidden: Platform Admin required."}), 403
+
+    ai_stats = {"farmers_count": 0, "ai_activities": [], "recent_telemetry": []}
+    try:
+        uconn = get_connection(USER_DB_PATH, timeout=15.0)
+        ai_stats["farmers_count"] = uconn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+        try:
+            rows = uconn.execute(
+                "SELECT username, action, details, page, created_at FROM client_activities ORDER BY id DESC LIMIT 25"
+            ).fetchall()
+            ai_stats["ai_activities"] = [
+                {"username": r[0], "action": r[1], "details": r[2], "page": r[3], "created_at": r[4]}
+                for r in rows
+            ]
+        except Exception:
+            pass
+        uconn.close()
+    except Exception:
+        pass
+
+    try:
+        tconn = get_connection(TELEMETRY_DB_PATH, timeout=15.0)
+        trows = tconn.execute(
+            "SELECT device_id, soil_moisture, temperature, humidity, ph, created_at FROM sensor_readings ORDER BY id DESC LIMIT 15"
+        ).fetchall()
+        ai_stats["recent_telemetry"] = [
+            {"device_id": r[0], "soil_moisture": r[1], "temperature": r[2], "humidity": r[3], "ph": r[4], "created_at": r[5]}
+            for r in trows
+        ]
+        tconn.close()
+    except Exception:
+        pass
+
+    ag_stats = {
+        "warehouses": [],
+        "operators": [],
+        "bookings_count": 0,
+        "lots_count": 0,
+        "payments_total": "0.00",
+        "audit_logs": [],
+        "incidents": [],
+    }
+    try:
+        from agristore_db import get_agristore_connection, is_agristore_db_configured, release_agristore_connection
+        import sqlite3 as _sq
+        if is_agristore_db_configured():
+            aconn = get_agristore_connection()
+            try:
+                def _af(pg, sq):
+                    if isinstance(aconn, _sq.Connection):
+                        return [dict(r) for r in aconn.execute(sq).fetchall()]
+                    with aconn.cursor() as cur:
+                        cur.execute(pg)
+                        cols = [d[0] for d in cur.description]
+                        return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+                ag_stats["warehouses"] = _af(
+                    "SELECT id::text AS id, code, name, location, district, status FROM warehouses ORDER BY name",
+                    "SELECT id, code, name, location, district, status FROM warehouses ORDER BY name",
+                )
+                ag_stats["operators"] = _af(
+                    "SELECT ws.krishisense_user_id, ws.username, ws.role, ws.status, w.name AS warehouse_name FROM warehouse_staff ws JOIN warehouses w ON w.id = ws.warehouse_id ORDER BY ws.assigned_at DESC",
+                    "SELECT ws.krishisense_user_id, ws.username, ws.role, ws.status, w.name AS warehouse_name FROM warehouse_staff ws JOIN warehouses w ON w.id = ws.warehouse_id ORDER BY ws.assigned_at DESC",
+                )
+                ag_stats["bookings_count"] = _af("SELECT COUNT(*) AS c FROM warehouse_bookings", "SELECT COUNT(*) AS c FROM warehouse_bookings")[0]["c"]
+                ag_stats["lots_count"] = _af("SELECT COUNT(*) AS c FROM storage_lots", "SELECT COUNT(*) AS c FROM storage_lots")[0]["c"]
+                pt = _af("SELECT COALESCE(SUM(amount),0) AS s FROM storage_payments WHERE status = 'completed'", "SELECT COALESCE(SUM(amount),0) AS s FROM storage_payments WHERE status = 'completed'")[0]["s"]
+                ag_stats["payments_total"] = f"{float(pt or 0):.2f}"
+                ag_stats["audit_logs"] = _af(
+                    "SELECT actor_role, action, resource_type, outcome, created_at::text AS created_at FROM warehouse_access_logs ORDER BY created_at DESC LIMIT 30",
+                    "SELECT actor_role, action, resource_type, outcome, created_at FROM warehouse_access_logs ORDER BY created_at DESC LIMIT 30",
+                )
+                ag_stats["incidents"] = _af(
+                    "SELECT severity, category, description, status, created_at::text AS created_at FROM warehouse_incidents ORDER BY created_at DESC LIMIT 15",
+                    "SELECT severity, category, description, status, created_at FROM warehouse_incidents ORDER BY created_at DESC LIMIT 15",
+                )
+            finally:
+                release_agristore_connection(aconn)
+    except Exception:
+        pass
+
+    return jsonify({"ai": ai_stats, "agristore": ag_stats})
+
+
+PLATFORM_FEATURES = [
+    {"id": "ai_crop", "app": "KrishiSense AI", "name": "Crop Recommendation", "status": "available", "deps": "RandomForest + Karnataka Regional Dataset", "desc": "Top-3 crop advisory from NPK, pH, rainfall & climate."},
+    {"id": "ai_disease", "app": "KrishiSense AI", "name": "Plant Disease Detection", "status": "available", "deps": "MobileNetV2 + Gemini Vision + CIBRC DB", "desc": "Leaf image diagnosis with safe pesticide guidance."},
+    {"id": "ai_price", "app": "KrishiSense AI", "name": "Mandi Price Prediction", "status": "available", "deps": "ARIMA + LSTM + LR + RF + XGBoost", "desc": "5-model commodity forecasting with anti-hallucination provenance."},
+    {"id": "ai_iot", "app": "KrishiSense AI", "name": "IoT Plant Health Monitoring", "status": "available", "deps": "ESP32 / Serial Telemetry + Daily/Monthly Reports", "desc": "Live soil moisture, temperature, humidity & pH analytics."},
+    {"id": "ag_booking", "app": "KrishiSense AgriStore", "name": "Warehouse Discovery & Split Booking", "status": "available", "deps": "warehouses, parent_bookings, booking_allocations", "desc": "4-step single & split-warehouse storage booking."},
+    {"id": "ag_intake", "app": "KrishiSense AgriStore", "name": "Physical Intake, Weighing & Lot QR", "status": "available", "deps": "warehouse_intakes, storage_lots", "desc": "Weighing, quality inspection, rack allocation & Lot QR."},
+    {"id": "ag_withdraw", "app": "KrishiSense AgriStore", "name": "Withdrawals & QR Release", "status": "available", "deps": "storage_withdrawals, storage_movements", "desc": "Partial & full release with inventory & capacity sync."},
+    {"id": "ag_billing", "app": "KrishiSense AgriStore", "name": "Per-Bag/Day Storage Billing", "status": "available", "deps": "storage_billing_agreements, storage_charge_periods", "desc": "Decimal-safe billing starting on confirmed intake with rate snapshots."},
+    {"id": "ag_payments", "app": "KrishiSense AgriStore", "name": "Online UPI & Warehouse Cash Payments", "status": "testing", "deps": "PaymentGatewayAdapter, cash_collections, payment_receipts", "desc": "Sandbox UPI gateway & Operator-confirmed cash collections."},
+    {"id": "ag_incidents", "app": "KrishiSense AgriStore", "name": "Warehouse Incidents & Complaints UI", "status": "under_development", "deps": "warehouse_incidents", "desc": "Dedicated Farmer/Operator incident reporting workflow (Day 8)."},
+]
+_VALID_FEATURE_STATUSES = {"available", "under_development", "testing", "ready_for_release", "temporarily_disabled"}
+
+
+@app.route("/admin/ai")
+def admin_ai_workspace():
+    """Redesigned KrishiSense AI Administration Workspace."""
+    if 'user_id' not in session:
+        return redirect(url_for('login', role_slug='admin'))
+    if not session.get('is_admin'):
+        return jsonify({"error": "Forbidden: Platform Admin required."}), 403
+    return render_template("admin_ai.html", username=session.get("username", "admin"))
+
+
+@app.route("/admin/training-dev")
+def admin_training_dev():
+    """Admin Training & Developer Centre (Farmer/Operator/Admin guides, Developer Mode, Feature Management)."""
+    if 'user_id' not in session:
+        return redirect(url_for('login', role_slug='admin'))
+    if not session.get('is_admin'):
+        return jsonify({"error": "Forbidden: Platform Admin required."}), 403
+    return render_template("admin_training_dev.html", username=session.get("username", "admin"), csrf_token=session.get("_csrf_token", ""))
+
+
+@app.route("/api/admin/features")
+def api_admin_list_features():
+    if 'user_id' not in session:
+        return jsonify({"error": "Unauthorized"}), 401
+    if not session.get('is_admin'):
+        return jsonify({"error": "Forbidden: Platform Admin required."}), 403
+    return jsonify({"features": PLATFORM_FEATURES})
+
+
+@app.route("/api/admin/features/toggle", methods=["POST"])
+def api_admin_toggle_feature():
+    if 'user_id' not in session:
+        return jsonify({"error": "Unauthorized"}), 401
+    if not session.get('is_admin'):
+        return jsonify({"error": "Forbidden: Platform Admin required."}), 403
+    data = request.get_json(silent=True) or {}
+    fid = str(data.get("feature_id") or "").strip()
+    new_status = str(data.get("status") or "").strip().lower()
+    if new_status not in _VALID_FEATURE_STATUSES:
+        return jsonify({"error": f"Invalid status. Must be one of {sorted(_VALID_FEATURE_STATUSES)}."}), 400
+    for f in PLATFORM_FEATURES:
+        if f["id"] == fid:
+            f["status"] = new_status
+            return jsonify({"ok": True, "feature": f})
+    return jsonify({"error": "Feature not found."}), 404
 
 
 @app.route("/solutions")
